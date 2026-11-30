@@ -1,0 +1,7 @@
+{
+  "versionCode": 8,
+  "versionName": "0.5.0",
+  "apk": "AZAuto-0.5.0.apk",
+  "sha256": "aa9a284c47138771620343de39a216cee686a38a04c77342cad41175b77681a4",
+  "notes": "First public GitHub release. Adds news and weather, MM-matched Android Auto projection, live car connection state, in-app updates, and creator credit."
+}

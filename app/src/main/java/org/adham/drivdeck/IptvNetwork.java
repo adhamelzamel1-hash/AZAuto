@@ -1,0 +1,144 @@
+package org.adham.drivdeck;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+public final class IptvNetwork {
+    private static final int MAX_BYTES = 40 * 1024 * 1024;
+
+    public String fetch(String url, IptvSource source) throws IOException {
+        HttpURLConnection connection = open(url, source);
+        try (InputStream input = connection.getInputStream();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            int total = 0;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > MAX_BYTES) {
+                    throw new IOException("Playlist response is too large");
+                }
+                output.write(buffer, 0, read);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    public List<IptvParser.Category> loadCategories(IptvSource source) throws Exception {
+        String content = fetch(xtreamUrl(source, "get_live_categories", null, null), source);
+        return IptvParser.parseXtreamCategories(content);
+    }
+
+    public List<IptvParser.Channel> loadChannels(IptvSource source, String categoryId)
+            throws Exception {
+        String content = fetch(xtreamUrl(source, "get_live_streams", categoryId, null), source);
+        return IptvParser.parseXtreamChannels(content, source);
+    }
+
+    public List<IptvParser.Category> loadVodCategories(IptvSource source) throws Exception {
+        String content = fetch(xtreamUrl(source, "get_vod_categories", null, null), source);
+        return IptvParser.parseXtreamCategories(content);
+    }
+
+    public List<IptvParser.Video> loadVod(IptvSource source, String categoryId)
+            throws Exception {
+        String content = fetch(xtreamUrl(source, "get_vod_streams", categoryId, null), source);
+        return IptvParser.parseXtreamVod(content, source);
+    }
+
+    public List<IptvParser.Category> loadSeriesCategories(IptvSource source) throws Exception {
+        String content = fetch(xtreamUrl(source, "get_series_categories", null, null), source);
+        return IptvParser.parseXtreamCategories(content);
+    }
+
+    public List<IptvParser.Series> loadSeries(IptvSource source, String categoryId)
+            throws Exception {
+        String content = fetch(xtreamUrl(source, "get_series", categoryId, null), source);
+        return IptvParser.parseXtreamSeries(content, source);
+    }
+
+    public List<IptvParser.Episode> loadEpisodes(IptvSource source, String seriesId)
+            throws Exception {
+        String content = fetch(xtreamUrl(source, "get_series_info", null, seriesId), source);
+        return IptvParser.parseXtreamEpisodes(content, source, seriesId);
+    }
+
+    private static String xtreamUrl(IptvSource source, String action, String categoryId,
+                                   String seriesId) throws Exception {
+        String base = source.url.endsWith("/")
+                ? source.url.substring(0, source.url.length() - 1) : source.url;
+        StringBuilder url = new StringBuilder(base)
+                .append("/player_api.php?username=")
+                .append(URLEncoder.encode(source.username, "UTF-8"))
+                .append("&password=")
+                .append(URLEncoder.encode(source.password, "UTF-8"))
+                .append("&action=")
+                .append(URLEncoder.encode(action, "UTF-8"));
+        if (categoryId != null && !categoryId.isEmpty()) {
+            url.append("&category_id=").append(URLEncoder.encode(categoryId, "UTF-8"));
+        }
+        if (seriesId != null && !seriesId.isEmpty()) {
+            url.append("&series_id=").append(URLEncoder.encode(seriesId, "UTF-8"));
+        }
+        return url.toString();
+    }
+
+    private static HttpURLConnection open(String url, IptvSource source) throws IOException {
+        URI current = URI.create(url);
+        for (int redirect = 0; redirect < 6; redirect++) {
+            validateScheme(current, source);
+            HttpURLConnection connection = (HttpURLConnection) current.toURL().openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(20_000);
+            connection.setReadTimeout(20_000);
+            connection.setRequestProperty("User-Agent", "AZAuto/0.4 (Android)");
+            connection.setRequestProperty("Accept", "*/*");
+            int code = connection.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == 303
+                    || code == 307
+                    || code == 308) {
+                String location = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (location == null) {
+                    throw new IOException("Redirect without a destination");
+                }
+                current = current.resolve(location);
+                continue;
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                connection.disconnect();
+                throw new IOException("HTTP " + code);
+            }
+            return connection;
+        }
+        throw new IOException("Too many redirects");
+    }
+
+    private static void validateScheme(URI uri, IptvSource source) throws IOException {
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            throw new IOException("Invalid provider URL");
+        }
+        scheme = scheme.toLowerCase(java.util.Locale.US);
+        if (scheme.equals("https")) {
+            return;
+        }
+        if (scheme.equals("http") && source.allowHttp) {
+            return;
+        }
+        if (scheme.equals("http")) {
+            throw new IOException("HTTP is blocked. Enable the explicit HTTP option for this source.");
+        }
+        throw new IOException("Only HTTP and HTTPS provider URLs are supported");
+    }
+}

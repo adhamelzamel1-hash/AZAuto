@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+android {
+    namespace 'org.adham.drivdeck'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'org.adham.drivdeck'
+        minSdk 30
+        targetSdk 36
+        versionCode 8
+        versionName '0.5.0'
+    }
+
+    signingConfigs {
+        release {
+            storeFile rootProject.file('keystore/drivdeck-release.jks')
+            storePassword keystoreProperties['storePassword']
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/androidx.media_media.version']
+        }
+    }
+}
+
+configurations.all {
+    resolutionStrategy.dependencySubstitution {
+        substitute module('androidx.core:core') using module('androidx.core:core:1.9.0-azauto')
+        substitute module('androidx.media:media') using module('androidx.media:media:1.7.0-azauto')
+    }
+}
+
+dependencies {
+    implementation 'com.github.martoreto:aauto-sdk:4.5-legacy'
+    implementation 'com.android.support:support-v4:25.3.1'
+    implementation 'androidx.core:core:1.9.0-azauto'
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    implementation 'androidx.media3:media3-session:1.6.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

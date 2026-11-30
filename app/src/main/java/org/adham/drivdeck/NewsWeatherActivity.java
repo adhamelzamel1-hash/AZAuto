@@ -1,0 +1,416 @@
+package org.adham.drivdeck;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.CheckedTextView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class NewsWeatherActivity extends android.app.Activity {
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final NewsWeatherRepository repository = new NewsWeatherRepository();
+    private final List<NewsWeatherRepository.NewsItem> newsItems = new ArrayList<>();
+    private final List<String> countryCodes = new ArrayList<>();
+    private final List<String> countryNames = new ArrayList<>();
+
+    private Spinner countrySpinner;
+    private ArrayAdapter<String> countryAdapter;
+    private TextView locationStatus;
+    private Button allowLocationButton;
+    private TextView weatherTemperature;
+    private TextView weatherCondition;
+    private TextView weatherDetails;
+    private TextView newsStatus;
+    private LinearLayout newsContainer;
+    private boolean countriesReady;
+    private int loadGeneration;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ScrollView screen = new ScrollView(this);
+        screen.setFillViewport(true);
+        screen.setClipToPadding(false);
+        screen.setBackgroundColor(getColor(R.color.deck_background));
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(28));
+        screen.addView(content, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        content.addView(UiKit.eyebrow(this, "AZAUTO"));
+        content.addView(UiKit.title(this, getString(R.string.news_weather_title)));
+
+        LinearLayout countryCard = UiKit.card(this);
+        countryCard.addView(UiKit.section(this, getString(R.string.news_country)));
+        countrySpinner = UiKit.spinner(this);
+        populateCountries();
+        countryAdapter = new ArrayAdapter<String>(this, 0, countryNames) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                return countryView(position, convertView, parent, false);
+            }
+
+            @Override
+            public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                return countryView(position, convertView, parent, true);
+            }
+
+            private View countryView(int position, View convertView, ViewGroup parent,
+                                     boolean dropDown) {
+                TextView view = convertView instanceof TextView
+                        ? (TextView) convertView
+                        : UiKit.text(NewsWeatherActivity.this, "", 15,
+                        getColor(R.color.deck_text), false);
+                view.setText(countryNames.get(position));
+                view.setPadding(dp(14), dp(12), dp(14), dp(12));
+                if (dropDown) {
+                    view.setBackground(UiKit.shape(getColor(R.color.deck_surface_elevated),
+                            dp(8), 0, 0));
+                }
+                return view;
+            }
+        };
+        countrySpinner.setAdapter(countryAdapter);
+        String savedCountry = NewsWeatherStore.getCountryIso(this);
+        int selected = countryCodes.indexOf(savedCountry);
+        countrySpinner.setSelection(Math.max(0, selected));
+        TextView countryNote = UiKit.muted(this, getString(R.string.news_country_note));
+        countryNote.setPadding(0, dp(8), 0, 0);
+        countryCard.addView(countrySpinner, UiKit.fullWidth(this));
+        countryCard.addView(countryNote, UiKit.fullWidth(this));
+        content.addView(countryCard);
+
+        LinearLayout locationCard = UiKit.card(this);
+        locationCard.addView(UiKit.section(this, getString(R.string.weather_location)));
+        locationStatus = UiKit.status(this, getString(R.string.weather_location_getting));
+        locationCard.addView(locationStatus, UiKit.fullWidth(this));
+        LinearLayout locationButtons = UiKit.row(this);
+        allowLocationButton = UiKit.button(this, getString(R.string.weather_allow_location),
+                UiKit.ButtonStyle.PRIMARY);
+        allowLocationButton.setOnClickListener(v -> requestLocationPermission());
+        locationButtons.addView(allowLocationButton, UiKit.weighted(this));
+        Button refresh = UiKit.button(this, getString(R.string.refresh),
+                UiKit.ButtonStyle.SECONDARY);
+        refresh.setOnClickListener(v -> loadAll());
+        locationButtons.addView(refresh, UiKit.weighted(this));
+        locationCard.addView(locationButtons, UiKit.fullWidth(this));
+        content.addView(locationCard);
+
+        LinearLayout weatherCard = UiKit.card(this);
+        weatherCard.addView(UiKit.section(this, getString(R.string.weather_current_location)));
+        weatherTemperature = UiKit.text(this, "—", 36, getColor(R.color.deck_accent), true);
+        weatherCard.addView(weatherTemperature, UiKit.fullWidth(this));
+        weatherCondition = UiKit.body(this, "");
+        weatherCondition.setPadding(0, dp(2), 0, 0);
+        weatherCard.addView(weatherCondition, UiKit.fullWidth(this));
+        weatherDetails = UiKit.muted(this, "");
+        weatherDetails.setPadding(0, dp(6), 0, 0);
+        weatherCard.addView(weatherDetails, UiKit.fullWidth(this));
+        content.addView(weatherCard);
+
+        LinearLayout newsCard = UiKit.card(this);
+        newsCard.addView(UiKit.section(this, getString(R.string.news_weather_title)));
+        newsStatus = UiKit.status(this, getString(R.string.news_loading));
+        newsCard.addView(newsStatus, UiKit.fullWidth(this));
+        newsContainer = new LinearLayout(this);
+        newsContainer.setOrientation(LinearLayout.VERTICAL);
+        newsContainer.setPadding(0, dp(10), 0, 0);
+        newsCard.addView(newsContainer, UiKit.fullWidth(this));
+        content.addView(newsCard);
+
+        setContentView(screen);
+        UiKit.applySystemBarInsets(screen);
+        countriesReady = true;
+        countrySpinner.setOnItemSelectedListener(new android.widget.AdapterView
+                .OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                       int position, long id) {
+                if (countriesReady && position >= 0 && position < countryCodes.size()) {
+                    String countryIso = countryCodes.get(position);
+                    NewsWeatherStore.setCountryIso(NewsWeatherActivity.this, countryIso);
+                    loadAll();
+                }
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        if (!PhoneLocation.hasPermission(this)) {
+            allowLocationButton.setVisibility(View.VISIBLE);
+            locationStatus.setText(R.string.weather_location_permission);
+            locationStatus.setTextColor(getColor(R.color.deck_danger));
+        } else {
+            allowLocationButton.setVisibility(View.GONE);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadAll();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        executor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void populateCountries() {
+        Locale displayLocale = Locale.getDefault();
+        List<Country> countries = new ArrayList<>();
+        for (String code : Locale.getISOCountries()) {
+            String name = new Locale(displayLocale.getLanguage(), code)
+                    .getDisplayCountry(displayLocale);
+            countries.add(new Country(code, name));
+        }
+        Collections.sort(countries, (left, right) -> Collator.getInstance(displayLocale)
+                .compare(left.name, right.name));
+        for (Country country : countries) {
+            countryCodes.add(country.code);
+            countryNames.add(country.name);
+        }
+    }
+
+    private void requestLocationPermission() {
+        requestPermissions(new String[]{
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION
+        }, 31);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != 31) {
+            return;
+        }
+        if (PhoneLocation.hasPermission(this)) {
+            allowLocationButton.setVisibility(View.GONE);
+            loadAll();
+        } else {
+            allowLocationButton.setVisibility(View.VISIBLE);
+            locationStatus.setText(R.string.weather_location_permission);
+            locationStatus.setTextColor(getColor(R.color.deck_danger));
+        }
+    }
+
+    private void loadAll() {
+        if (!countriesReady || countrySpinner == null) {
+            return;
+        }
+        final int generation = ++loadGeneration;
+        int position = countrySpinner.getSelectedItemPosition();
+        if (position < 0 || position >= countryCodes.size()) {
+            return;
+        }
+        String countryIso = countryCodes.get(position);
+        NewsWeatherStore.setCountryIso(this, countryIso);
+        loadNews(generation);
+        loadWeather(generation);
+    }
+
+    private void loadNews(final int generation) {
+        if (countrySpinner == null || !countriesReady) {
+            return;
+        }
+        int position = countrySpinner.getSelectedItemPosition();
+        if (position < 0 || position >= countryCodes.size()) {
+            return;
+        }
+        final String countryIso = countryCodes.get(position);
+        final String countryName = countryNames.get(position);
+        final String language = NewsWeatherStore.getNewsLanguage(this);
+        newsStatus.setText(R.string.news_loading);
+        executor.execute(() -> {
+            if (!repository.hasInternet(NewsWeatherActivity.this)) {
+                handler.post(() -> {
+                    if (generation == loadGeneration) {
+                        newsStatus.setText(R.string.news_no_internet);
+                        newsStatus.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+                return;
+            }
+            try {
+                List<NewsWeatherRepository.NewsItem> loaded =
+                        repository.loadNews(countryIso, countryName, language);
+                handler.post(() -> {
+                    if (generation == loadGeneration) {
+                        renderNews(loaded);
+                    }
+                });
+            } catch (Exception error) {
+                handler.post(() -> {
+                    if (generation == loadGeneration) {
+                        newsStatus.setText(getString(R.string.news_load_failed,
+                                safeError(error)));
+                        newsStatus.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+            }
+        });
+    }
+
+    private void loadWeather(final int generation) {
+        if (!PhoneLocation.hasPermission(this)) {
+            allowLocationButton.setVisibility(View.VISIBLE);
+            locationStatus.setText(R.string.weather_location_permission);
+            locationStatus.setTextColor(getColor(R.color.deck_danger));
+            weatherTemperature.setText("—");
+            weatherCondition.setText("");
+            weatherDetails.setText("");
+            return;
+        }
+        allowLocationButton.setVisibility(View.GONE);
+        locationStatus.setText(R.string.weather_location_getting);
+        locationStatus.setTextColor(getColor(R.color.deck_accent));
+        PhoneLocation.getCurrent(this, executor, handler, new PhoneLocation.Callback() {
+            @Override
+            public void onLocation(double latitude, double longitude) {
+                if (generation != loadGeneration) {
+                    return;
+                }
+                NewsWeatherStore.saveLocation(NewsWeatherActivity.this, latitude, longitude);
+                locationStatus.setText(R.string.weather_location_ready);
+                locationStatus.setTextColor(getColor(R.color.deck_accent));
+                fetchWeather(generation, latitude, longitude);
+            }
+
+            @Override
+            public void onError(int messageResource) {
+                if (generation != loadGeneration) {
+                    return;
+                }
+                locationStatus.setText(messageResource);
+                locationStatus.setTextColor(getColor(R.color.deck_danger));
+                weatherCondition.setText(messageResource);
+                weatherCondition.setTextColor(getColor(R.color.deck_danger));
+            }
+        });
+    }
+
+    private void fetchWeather(final int generation, double latitude, double longitude) {
+        weatherTemperature.setText("—");
+        weatherCondition.setText(R.string.weather_loading);
+        weatherCondition.setTextColor(getColor(R.color.deck_text));
+        weatherDetails.setText("");
+        executor.execute(() -> {
+            if (!repository.hasInternet(NewsWeatherActivity.this)) {
+                handler.post(() -> {
+                    if (generation == loadGeneration) {
+                        weatherCondition.setText(R.string.weather_no_internet);
+                        weatherCondition.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+                return;
+            }
+            try {
+                NewsWeatherRepository.Weather weather =
+                        repository.loadWeather(latitude, longitude);
+                handler.post(() -> {
+                    if (generation == loadGeneration) {
+                        weatherTemperature.setText(WeatherFormat.temperature(
+                                NewsWeatherActivity.this, weather.temperature));
+                        weatherCondition.setText(WeatherFormat.condition(
+                                NewsWeatherActivity.this, weather));
+                        weatherCondition.setTextColor(getColor(R.color.deck_text));
+                        weatherDetails.setText(WeatherFormat.details(
+                                NewsWeatherActivity.this, weather));
+                    }
+                });
+            } catch (Exception error) {
+                handler.post(() -> {
+                    if (generation == loadGeneration) {
+                        weatherCondition.setText(getString(R.string.weather_load_failed,
+                                safeError(error)));
+                        weatherCondition.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+            }
+        });
+    }
+
+    private void renderNews(List<NewsWeatherRepository.NewsItem> loaded) {
+        newsItems.clear();
+        newsItems.addAll(loaded);
+        newsContainer.removeAllViews();
+        if (loaded.isEmpty()) {
+            newsStatus.setText(R.string.news_empty);
+            newsStatus.setTextColor(getColor(R.color.deck_muted));
+            return;
+        }
+        newsStatus.setText(getString(R.string.news_loaded, loaded.size()));
+        newsStatus.setTextColor(getColor(R.color.deck_accent));
+        for (NewsWeatherRepository.NewsItem item : loaded) {
+            CheckedTextView row = UiKit.listItem(this, item.title, newsSubtitle(item));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = dp(8);
+            row.setLayoutParams(params);
+            row.setOnClickListener(v -> openArticle(item.link));
+            newsContainer.addView(row, params);
+        }
+    }
+
+    private String newsSubtitle(NewsWeatherRepository.NewsItem item) {
+        String date = NewsWeatherRepository.formatPubDate(item.publishedAt);
+        if (item.source.isEmpty()) {
+            return date;
+        }
+        return date.isEmpty() ? item.source : item.source + " · " + date;
+    }
+
+    private void openArticle(String link) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+        } catch (Exception error) {
+            Toast.makeText(this, R.string.news_no_browser, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String safeError(Exception error) {
+        String message = error.getMessage();
+        return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private static final class Country {
+        final String code;
+        final String name;
+
+        Country(String code, String name) {
+            this.code = code;
+            this.name = name;
+        }
+    }
+}

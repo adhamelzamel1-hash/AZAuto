@@ -1,0 +1,343 @@
+package org.adham.drivdeck;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class IptvParser {
+    private static final Pattern ATTRIBUTE = Pattern.compile(
+            "([A-Za-z0-9_-]+)=\\\"([^\\\"]*)\\\"|([A-Za-z0-9_-]+)=([^\\s]+)");
+
+    public static final class Channel {
+        public final String id;
+        public final String name;
+        public final String group;
+        public final String logo;
+        public final String uri;
+        public final String categoryId;
+
+        public Channel(String id, String name, String group, String logo, String uri,
+                       String categoryId) {
+            this.id = id;
+            this.name = name;
+            this.group = group;
+            this.logo = logo;
+            this.uri = uri;
+            this.categoryId = categoryId;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    public static final class Category {
+        public final String id;
+        public final String name;
+
+        public Category(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+    }
+
+    public static final class Video {
+        public final String id;
+        public final String name;
+        public final String categoryId;
+        public final String logo;
+        public final String uri;
+        public final String extension;
+        public final String plot;
+        public final String genre;
+        public final String rating;
+
+        public Video(String id, String name, String categoryId, String logo, String uri,
+                     String extension, String plot, String genre, String rating) {
+            this.id = id;
+            this.name = name;
+            this.categoryId = categoryId;
+            this.logo = logo;
+            this.uri = uri;
+            this.extension = extension;
+            this.plot = plot;
+            this.genre = genre;
+            this.rating = rating;
+        }
+    }
+
+    public static final class Series {
+        public final String id;
+        public final String providerId;
+        public final String name;
+        public final String categoryId;
+        public final String logo;
+        public final String plot;
+        public final String genre;
+        public final String rating;
+
+        public Series(String id, String providerId, String name, String categoryId, String logo,
+                      String plot, String genre, String rating) {
+            this.id = id;
+            this.providerId = providerId;
+            this.name = name;
+            this.categoryId = categoryId;
+            this.logo = logo;
+            this.plot = plot;
+            this.genre = genre;
+            this.rating = rating;
+        }
+    }
+
+    public static final class Episode {
+        public final String id;
+        public final String title;
+        public final String uri;
+        public final int season;
+        public final int number;
+        public final String plot;
+
+        public Episode(String id, String title, String uri, int season, int number, String plot) {
+            this.id = id;
+            this.title = title;
+            this.uri = uri;
+            this.season = season;
+            this.number = number;
+            this.plot = plot;
+        }
+    }
+
+    public static List<Channel> parseM3u(String content, String playlistUrl, String sourceId) {
+        return parseM3u(content, playlistUrl, sourceId, false);
+    }
+
+    public static List<Channel> parseM3u(String content, String playlistUrl, String sourceId,
+                                         boolean allowHttp) {
+        List<Channel> channels = new ArrayList<>();
+        String[] lines = content.replace("\r", "").split("\n");
+        String name = null;
+        String group = "";
+        String logo = "";
+        String tvgId = "";
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.startsWith("#EXTINF:")) {
+                Map<String, String> attributes = parseAttributes(line);
+                name = line.substring(line.lastIndexOf(',') + 1).trim();
+                group = attributes.getOrDefault("group-title", "");
+                logo = attributes.getOrDefault("tvg-logo", "");
+                tvgId = attributes.getOrDefault("tvg-id", "");
+            } else if (!line.isEmpty() && !line.startsWith("#")) {
+                if (name == null) {
+                    name = line;
+                }
+                String resolved = resolveUrl(playlistUrl, line);
+                validateStreamUrl(resolved, allowHttp);
+                String id = stableId(sourceId, tvgId + "|" + name + "|" + resolved);
+                channels.add(new Channel(id, name, group, logo, resolved, group));
+                name = null;
+                group = "";
+                logo = "";
+                tvgId = "";
+            }
+        }
+        return channels;
+    }
+
+    public static List<Category> parseXtreamCategories(String content) throws Exception {
+        JSONArray array = new JSONArray(content);
+        List<Category> categories = new ArrayList<>();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject object = array.getJSONObject(i);
+            categories.add(new Category(
+                    object.optString("category_id", ""),
+                    object.optString("category_name", "")));
+        }
+        return categories;
+    }
+
+    public static List<Channel> parseXtreamChannels(String content, IptvSource source)
+            throws Exception {
+        JSONArray array = new JSONArray(content);
+        List<Channel> channels = new ArrayList<>();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject object = array.getJSONObject(i);
+            String streamId = object.optString("stream_id", "");
+            if (streamId.isEmpty()) {
+                continue;
+            }
+            String name = object.optString("name", "Channel " + streamId);
+            String categoryId = object.optString("category_id", "");
+            String logo = object.optString("stream_icon", "");
+            String id = stableId(source.id, "live|" + streamId);
+            channels.add(new Channel(id, name, "", logo,
+                    source.liveUrl(streamId), categoryId));
+        }
+        return channels;
+    }
+
+    public static List<Video> parseXtreamVod(String content, IptvSource source)
+            throws Exception {
+        JSONArray array = new JSONArray(content);
+        List<Video> videos = new ArrayList<>();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject object = array.getJSONObject(i);
+            String streamId = object.optString("stream_id", "");
+            if (streamId.isEmpty()) {
+                continue;
+            }
+            String name = object.optString("name", "Movie " + streamId);
+            String categoryId = object.optString("category_id", "");
+            String logo = object.optString("stream_icon", "");
+            String extension = object.optString("container_extension", "mp4");
+            String id = stableId(source.id, "movie|" + streamId);
+            videos.add(new Video(id, name, categoryId, logo,
+                    source.movieUrl(streamId, extension), extension,
+                    object.optString("plot", ""), object.optString("genre", ""),
+                    object.optString("rating", "")));
+        }
+        return videos;
+    }
+
+    public static List<Series> parseXtreamSeries(String content, IptvSource source)
+            throws Exception {
+        JSONArray array = new JSONArray(content);
+        List<Series> series = new ArrayList<>();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject object = array.getJSONObject(i);
+            String seriesId = object.optString("series_id", "");
+            if (seriesId.isEmpty()) {
+                continue;
+            }
+            series.add(new Series(stableId(source.id, "series|" + seriesId), seriesId,
+                    object.optString("name", "Series " + seriesId),
+                    object.optString("category_id", ""), object.optString("cover", ""),
+                    object.optString("plot", ""), object.optString("genre", ""),
+                    object.optString("rating", "")));
+        }
+        return series;
+    }
+
+    public static List<Episode> parseXtreamEpisodes(String content, IptvSource source,
+                                                    String seriesId) throws Exception {
+        List<Episode> episodes = new ArrayList<>();
+        JSONObject root = new JSONObject(content);
+        Object rawEpisodes = root.opt("episodes");
+        if (rawEpisodes instanceof JSONArray) {
+            parseEpisodeArray((JSONArray) rawEpisodes, source, seriesId, 0, episodes);
+        } else if (rawEpisodes instanceof JSONObject) {
+            JSONObject seasons = (JSONObject) rawEpisodes;
+            java.util.Iterator<String> keys = seasons.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                Object value = seasons.opt(key);
+                int season = parseInt(key);
+                if (value instanceof JSONArray) {
+                    parseEpisodeArray((JSONArray) value, source, seriesId, season, episodes);
+                } else if (value instanceof JSONObject) {
+                    addEpisode((JSONObject) value, source, seriesId, season, episodes);
+                }
+            }
+        }
+        return episodes;
+    }
+
+    private static void parseEpisodeArray(JSONArray array, IptvSource source, String seriesId,
+                                          int fallbackSeason, List<Episode> episodes)
+            throws Exception {
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (value instanceof JSONObject) {
+                addEpisode((JSONObject) value, source, seriesId, fallbackSeason, episodes);
+            }
+        }
+    }
+
+    private static void addEpisode(JSONObject object, IptvSource source, String seriesId,
+                                   int fallbackSeason, List<Episode> episodes) {
+        String episodeId = object.optString("id", "");
+        if (episodeId.isEmpty()) {
+            return;
+        }
+        String extension = object.optString("container_extension", "mp4");
+        int season = object.has("season") ? parseInt(object.opt("season")) : fallbackSeason;
+        int number = parseInt(object.opt("episode_num"));
+        String title = object.optString("title", "");
+        if (title.isEmpty()) {
+            title = "S" + season + " E" + number;
+        }
+        episodes.add(new Episode(stableId(source.id, "episode|" + seriesId + "|" + episodeId),
+                title, source.episodeUrl(episodeId, extension), season, number,
+                object.optString("plot", "")));
+    }
+
+    private static int parseInt(Object value) {
+        if (value == null) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(value.toString().trim());
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static Map<String, String> parseAttributes(String line) {
+        Map<String, String> attributes = new LinkedHashMap<>();
+        Matcher matcher = ATTRIBUTE.matcher(line);
+        while (matcher.find()) {
+            String key = matcher.group(1) != null ? matcher.group(1) : matcher.group(3);
+            String value = matcher.group(2) != null ? matcher.group(2) : matcher.group(4);
+            attributes.put(key, value);
+        }
+        return attributes;
+    }
+
+    private static void validateStreamUrl(String value, boolean allowHttp) {
+        URI uri = URI.create(value);
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            throw new IllegalArgumentException("Stream URL has no scheme");
+        }
+        scheme = scheme.toLowerCase(java.util.Locale.US);
+        if (scheme.equals("https") || (scheme.equals("http") && allowHttp)) {
+            return;
+        }
+        if (scheme.equals("http")) {
+            throw new IllegalArgumentException("HTTP stream is blocked for this source");
+        }
+        throw new IllegalArgumentException("Only HTTP and HTTPS stream URLs are supported");
+    }
+
+    private static String resolveUrl(String baseUrl, String value) {
+        try {
+            return URI.create(baseUrl).resolve(value).toString();
+        } catch (Exception ignored) {
+            return value;
+        }
+    }
+
+    private static String stableId(String sourceId, String value) {
+        try {
+            byte[] bytes = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder builder = new StringBuilder(sourceId).append('-');
+            for (int i = 0; i < 8; i++) {
+                builder.append(String.format("%02x", bytes[i] & 0xff));
+            }
+            return builder.toString();
+        } catch (Exception e) {
+            return sourceId + "-" + Integer.toHexString(value.hashCode());
+        }
+    }
+}

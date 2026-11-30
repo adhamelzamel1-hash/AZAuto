@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.github.martoreto</groupId>
+  <artifactId>aauto-sdk</artifactId>
+  <version>4.5-legacy</version>
+  <packaging>aar</packaging>
+  <name>Android Auto legacy SDK 4.5</name>
+  <description>Vendored legacy Android Auto SDK used by AZAuto custom projection.</description>
+</project>
