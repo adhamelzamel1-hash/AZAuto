@@ -132,11 +132,6 @@ public final class MainActivity extends android.app.Activity {
 
         LinearLayout appCard = UiKit.card(this);
         appCard.addView(UiKit.section(this, getString(R.string.app_name)));
-        Button updates = UiKit.button(this, getString(R.string.updates_open),
-                UiKit.ButtonStyle.SECONDARY);
-        updates.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, UpdateActivity.class)));
-        appCard.addView(updates, UiKit.fullWidth(this, 52));
         TextView creator = UiKit.muted(this, getString(R.string.created_by));
         creator.setGravity(android.view.Gravity.CENTER);
         creator.setPadding(0, dp(8), 0, 0);

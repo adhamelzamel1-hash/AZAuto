@@ -221,21 +221,5 @@
     <string name="car_news_weather_note">عناوين البلد الذي اخترته وطقس موقع هذا الهاتف.</string>
     <string name="car_news_weather_settings">إعدادات البلد والموقع</string>
     <string name="refresh">تحديث</string>
-    <string name="updates_open">التحديثات</string>
-    <string name="updates_title">تحديثات التطبيق</string>
-    <string name="updates_current">الإصدار المثبت: %1$s</string>
-    <string name="updates_ready">تحقّق من GitHub لأحدث إصدار من AZAuto.</string>
-    <string name="updates_check">التحقّق من التحديثات</string>
-    <string name="updates_checking">جارٍ التحقّق من أحدث إصدار على GitHub…</string>
-    <string name="updates_latest">AZAuto محدّث بالفعل.</string>
-    <string name="updates_available">الإصدار %1$s متاح.</string>
-    <string name="updates_download_install">تنزيل وتثبيت</string>
-    <string name="updates_downloading_zero">جارٍ تنزيل التحديث…</string>
-    <string name="updates_downloading">جارٍ تنزيل التحديث… %1$d%%</string>
-    <string name="updates_download_failed">تعذّر تنزيل التحديث: %1$s</string>
-    <string name="updates_check_failed">تعذّر التحقّق من التحديثات: %1$s</string>
-    <string name="updates_install_permission">اسمح لـ AZAuto بتثبيت التحديثات ثم عد إلى هنا.</string>
-    <string name="updates_install_started">جارٍ فتح أداة تثبيت Android…</string>
-    <string name="updates_no_installer">لا يوجد تطبيق متاح لتثبيت تحديثات APK.</string>
     <string name="created_by">من إنشاء Adham Elzamel</string>
 </resources>

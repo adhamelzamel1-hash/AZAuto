@@ -14,25 +14,23 @@ AZAuto is an Android Auto projection app for watching IPTV, official YouTube vid
 - Phone playback controls and car-side source menus.
 - Country-specific news headlines and phone-location weather.
 - English and Arabic interface.
-- In-app updates from public GitHub Releases.
+- Verified AZAuto installation and updates through the companion Az installer.
 
 ## Install
 
-1. Open the [latest release](https://github.com/adhamelzamel1-hash/AZAuto/releases/latest).
-2. Download `AZAuto-<version>.apk`.
-3. Open the APK on your Android phone and allow installation from this source if Android asks.
+1. Install the Az installer APK on your Android phone.
+2. Open Az installer and choose **Install AZAuto**.
+3. Confirm the installation in Android’s package installer.
 4. Connect the phone to the car with Android Auto and choose AZAuto.
 
 AZAuto requires Android 10 or newer. Custom projection support depends on the car head unit and Android Auto version.
+Installing through Az installer does not change Android Auto's trusted-store requirements or guarantee that AZAuto appears on a car display.
 
-## Update inside the app
+## Install and update AZAuto
 
-1. Open AZAuto on the phone.
-2. Tap **Updates**.
-3. Tap **Check for updates**.
-4. If a newer version is available, tap **Download and install**.
+Open Az installer and tap **Check for AZAuto updates**. When an update is available, choose **Download and update**, then confirm the installation in Android’s package installer.
 
-No GitHub account is required. AZAuto verifies the downloaded APK checksum, package version, and signing certificate before opening the Android installer.
+No GitHub account is required. Az installer verifies the GitHub release checksum, package name, version, and signing certificate before installation. The standard option opens Android’s installer. The optional Shizuku route requires Shizuku authorization and an additional in-app confirmation; it does not spoof installer-source attribution or change Android Auto’s trusted-store status.
 
 ## Media and privacy
 
@@ -50,8 +48,10 @@ The project uses Java 17, Android Gradle Plugin 8.9.3, Gradle 8.14.3, compile SD
 The `third_party/maven` directory contains the legacy Android Auto SDK and small AndroidX compatibility builds required to keep the working `android.support.v4` car stack while using Media3. Release signing keys are intentionally not included in the repository.
 
 ```bash
-./gradlew :app:assembleRelease :app:testReleaseUnitTest
+./gradlew :app:assembleRelease :app:testReleaseUnitTest :manager:assembleDebug
 ```
+
+The companion manager can be installed from `manager/build/outputs/apk/debug/manager-debug.apk` for testing. Sign a manager release with your own release key before distributing it.
 
 ## Credits
 
