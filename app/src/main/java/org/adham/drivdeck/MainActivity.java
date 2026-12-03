@@ -21,7 +21,7 @@ import androidx.media3.session.MediaController;
 
 import java.util.Locale;
 
-public final class MainActivity extends android.app.Activity {
+public final class MainActivity extends LocalizedActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PlaybackClient client;
     private TextView carConnection;
@@ -136,6 +136,10 @@ public final class MainActivity extends android.app.Activity {
         creator.setGravity(android.view.Gravity.CENTER);
         creator.setPadding(0, dp(8), 0, 0);
         appCard.addView(creator, UiKit.fullWidth(this));
+        Button language = UiKit.button(this, getString(R.string.language_setting),
+                UiKit.ButtonStyle.SECONDARY);
+        language.setOnClickListener(v -> showLanguagePicker());
+        appCard.addView(language, UiKit.fullWidth(this, 52));
         content.addView(appCard);
 
         LinearLayout nowPlayingCard = UiKit.card(this);
@@ -212,6 +216,20 @@ public final class MainActivity extends android.app.Activity {
             controller.addListener(playerListener);
             render();
         });
+    }
+
+    private void showLanguagePicker() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.language_setting)
+                .setSingleChoiceItems(R.array.app_language_names,
+                        LanguageManager.selectedIndex(this), (dialog, selectedIndex) -> {
+                            LanguageManager.setLanguage(this,
+                                    LanguageManager.languageAt(selectedIndex));
+                            dialog.dismiss();
+                            recreate();
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     @Override

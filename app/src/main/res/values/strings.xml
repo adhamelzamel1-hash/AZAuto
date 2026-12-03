@@ -189,7 +189,7 @@
     <string name="news_weather_open">News and weather</string>
     <string name="news_weather_title">News and weather</string>
     <string name="news_country">News country</string>
-    <string name="news_country_note">Headlines use this country and your phone language.</string>
+    <string name="news_country_note">Headlines use this country and your selected app language.</string>
     <string name="news_loading">Loading headlines…</string>
     <string name="news_no_internet">No internet connection. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="news_load_failed">Could not load news: %1$s</string>
@@ -222,4 +222,10 @@
     <string name="car_news_weather_settings">Country and location settings</string>
     <string name="refresh">Refresh</string>
     <string name="created_by">Created by Adham Elzamel</string>
+    <string name="language_setting">App language</string>
+    <string-array name="app_language_names">
+        <item>العربية</item>
+        <item>English</item>
+        <item>Deutsch</item>
+    </string-array>
 </resources>

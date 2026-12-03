@@ -189,7 +189,7 @@
     <string name="news_weather_open">الأخبار والطقس</string>
     <string name="news_weather_title">الأخبار والطقس</string>
     <string name="news_country">بلد الأخبار</string>
-    <string name="news_country_note">تعرض العناوين أخبار هذا البلد بلغة هاتفك.</string>
+    <string name="news_country_note">تعرض العناوين أخبار هذا البلد بلغة التطبيق المحددة.</string>
     <string name="news_loading">جارٍ تحميل العناوين…</string>
     <string name="news_no_internet">لا يوجد اتصال بالإنترنت. اتصل بشبكة Wi-Fi أو بيانات الجوال وحاول مرة أخرى.</string>
     <string name="news_load_failed">تعذّر تحميل الأخبار: %1$s</string>
@@ -222,4 +222,10 @@
     <string name="car_news_weather_settings">إعدادات البلد والموقع</string>
     <string name="refresh">تحديث</string>
     <string name="created_by">من إنشاء Adham Elzamel</string>
+    <string name="language_setting">لغة التطبيق</string>
+    <string-array name="app_language_names">
+        <item>العربية</item>
+        <item>English</item>
+        <item>Deutsch</item>
+    </string-array>
 </resources>
