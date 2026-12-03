@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مثبّت Az</string>
+    <string name="manager_title">مثبّت Az</string>
+    <string name="manager_current_not_installed">AZAuto غير مثبّت</string>
+    <string name="manager_current">الإصدار المثبّت: %1$s</string>
+    <string name="manager_ready">تحقّق من GitHub للعثور على أحدث إصدار موثوق من AZAuto.</string>
+    <string name="manager_check">التحقّق من تحديثات AZAuto</string>
+    <string name="manager_checking">جارٍ التحقّق من أحدث إصدار…</string>
+    <string name="manager_latest">لديك أحدث إصدار من AZAuto.</string>
+    <string name="manager_available">الإصدار %1$s متاح.</string>
+    <string name="manager_install">تثبيت AZAuto</string>
+    <string name="manager_update">تنزيل وتحديث</string>
+    <string name="manager_install_shizuku">التثبيت أو التحديث عبر Shizuku</string>
+    <string name="manager_downloading">جارٍ التنزيل… %1$d%%</string>
+    <string name="manager_download_start">جارٍ تنزيل حزمة AZAuto والتحقّق منها…</string>
+    <string name="manager_check_failed">تعذّر التحقّق من التحديثات: %1$s</string>
+    <string name="manager_download_failed">تعذّر تنزيل التحديث: %1$s</string>
+    <string name="manager_install_permission">اسمح لمثبّت Az بتثبيت التطبيقات ثم عُد إلى هنا. سيطلب Android تأكيد التثبيت.</string>
+    <string name="manager_install_started">جارٍ فتح أداة تثبيت Android. أكّد التثبيت هناك.</string>
+    <string name="manager_no_installer">لا تتوفر أداة تثبيت حزم Android.</string>
+    <string name="manager_no_browser">لا يتوفر متصفح لفتح رابط Shizuku.</string>
+    <string name="manager_notes_title">ملاحظات الإصدار</string>
+    <string name="manager_modes_note">يستخدم التثبيت العادي أداة Android. التثبيت عبر Shizuku اختياري ويتطلب موافقتك، ولا يغيّر مصدر تثبيت AZAuto أو حالة الثقة في Android Auto.</string>
+    <string name="manager_shizuku_title">التثبيت عبر Shizuku؟</string>
+    <string name="manager_shizuku_confirmation">يمنح Shizuku تطبيق Az installer صلاحية النظام لتثبيت حزمة AZAuto التي تم التحقق منها دون تأكيد أداة تثبيت Android المعتاد. تابع فقط إذا كنت تريد تثبيت هذا التحديث المتحقق منه. لن يجعل ذلك AZAuto موثوقًا لدى Android Auto.</string>
+    <string name="manager_shizuku_continue">متابعة</string>
+    <string name="manager_shizuku_setup_title">إعداد Shizuku</string>
+    <string name="manager_shizuku_not_running">Shizuku لا يعمل. ثبّت Shizuku وشغّله ثم حاول مجددًا.</string>
+    <string name="manager_shizuku_unsupported">إصدار Shizuku قديم جدًا. حدّث Shizuku إلى الإصدار 11 أو أحدث.</string>
+    <string name="manager_shizuku_open">فتح Shizuku أو تنزيله</string>
+    <string name="manager_shizuku_guide">دليل الإعداد</string>
+    <string name="manager_shizuku_permission_request">امنح Az installer الصلاحية في Shizuku ثم عُد إلى هنا.</string>
+    <string name="manager_shizuku_permission_denied">لم يتم منح صلاحية Shizuku.</string>
+    <string name="manager_shizuku_installing">جارٍ تثبيت حزمة AZAuto التي تم التحقق منها عبر Shizuku…</string>
+    <string name="manager_shizuku_failed">فشل التثبيت عبر Shizuku: %1$s</string>
+    <string name="manager_shizuku_success">تم تثبيت AZAuto أو تحديثه عبر Shizuku.</string>
+    <string name="manager_shizuku_version_mismatch">أفاد مدير الحزم بنجاح العملية، لكن إصدار AZAuto المثبّت غير مطابق.</string>
+</resources>

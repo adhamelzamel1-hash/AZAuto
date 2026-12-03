@@ -1,7 +1,6 @@
 package org.adham.drivdeck;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.ContentUris;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -29,7 +28,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class LocalMediaActivity extends Activity {
+public final class LocalMediaActivity extends LocalizedActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final List<LocalVideo> videos = new ArrayList<>();

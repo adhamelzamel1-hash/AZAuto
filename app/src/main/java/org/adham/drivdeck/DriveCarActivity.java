@@ -2,6 +2,7 @@ package org.adham.drivdeck;
 
 import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -56,6 +57,11 @@ public final class DriveCarActivity extends CarActivity {
     private int youtubeGeneration = -1;
     private int youtubeCommandGeneration = -1;
     private boolean youtubeReady;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LanguageManager.wrap(base));
+    }
 
     private final Player.Listener playerListener = new Player.Listener() {
         @Override

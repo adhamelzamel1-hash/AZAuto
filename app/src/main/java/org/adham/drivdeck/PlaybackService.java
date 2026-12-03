@@ -1,6 +1,7 @@
 package org.adham.drivdeck;
 
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
@@ -32,6 +33,11 @@ public final class PlaybackService extends MediaSessionService {
             handler.postDelayed(this, 1000);
         }
     };
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LanguageManager.wrap(base));
+    }
 
     @Override
     public void onCreate() {

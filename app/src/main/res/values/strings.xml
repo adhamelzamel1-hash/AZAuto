@@ -189,7 +189,7 @@
     <string name="news_weather_open">News and weather</string>
     <string name="news_weather_title">News and weather</string>
     <string name="news_country">News country</string>
-    <string name="news_country_note">Headlines use this country and your phone language.</string>
+    <string name="news_country_note">Headlines use this country and your selected app language.</string>
     <string name="news_loading">Loading headlines…</string>
     <string name="news_no_internet">No internet connection. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="news_load_failed">Could not load news: %1$s</string>
@@ -221,21 +221,11 @@
     <string name="car_news_weather_note">Headlines for your selected country and weather from this phone.</string>
     <string name="car_news_weather_settings">Country and location settings</string>
     <string name="refresh">Refresh</string>
-    <string name="updates_open">Updates</string>
-    <string name="updates_title">App updates</string>
-    <string name="updates_current">Installed version: %1$s</string>
-    <string name="updates_ready">Check GitHub for the latest AZAuto release.</string>
-    <string name="updates_check">Check for updates</string>
-    <string name="updates_checking">Checking GitHub for the latest release…</string>
-    <string name="updates_latest">AZAuto is up to date.</string>
-    <string name="updates_available">Version %1$s is available.</string>
-    <string name="updates_download_install">Download and install</string>
-    <string name="updates_downloading_zero">Downloading update…</string>
-    <string name="updates_downloading">Downloading update… %1$d%%</string>
-    <string name="updates_download_failed">Could not download the update: %1$s</string>
-    <string name="updates_check_failed">Could not check for updates: %1$s</string>
-    <string name="updates_install_permission">Allow AZAuto to install updates, then return here.</string>
-    <string name="updates_install_started">Opening the Android installer…</string>
-    <string name="updates_no_installer">No app is available to install APK updates.</string>
     <string name="created_by">Created by Adham Elzamel</string>
+    <string name="language_setting">App language</string>
+    <string-array name="app_language_names">
+        <item>العربية</item>
+        <item>English</item>
+        <item>Deutsch</item>
+    </string-array>
 </resources>

@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class NewsWeatherActivity extends android.app.Activity {
+public final class NewsWeatherActivity extends LocalizedActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final NewsWeatherRepository repository = new NewsWeatherRepository();
@@ -182,7 +182,7 @@ public final class NewsWeatherActivity extends android.app.Activity {
     }
 
     private void populateCountries() {
-        Locale displayLocale = Locale.getDefault();
+        Locale displayLocale = LanguageManager.getLocale(this);
         List<Country> countries = new ArrayList<>();
         for (String code : Locale.getISOCountries()) {
             String name = new Locale(displayLocale.getLanguage(), code)

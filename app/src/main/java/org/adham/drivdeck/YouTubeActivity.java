@@ -1,6 +1,5 @@
 package org.adham.drivdeck;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -15,7 +14,7 @@ import android.widget.Toast;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-public final class YouTubeActivity extends Activity {
+public final class YouTubeActivity extends LocalizedActivity {
     private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
 
     private EditText videoInput;

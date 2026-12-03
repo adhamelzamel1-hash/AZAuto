@@ -1,6 +1,5 @@
 package org.adham.drivdeck;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.net.Uri;
 import android.os.Bundle;
@@ -34,7 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class IptvActivity extends Activity {
+public final class IptvActivity extends LocalizedActivity {
     private enum Mode {
         LIVE,
         MOVIES,

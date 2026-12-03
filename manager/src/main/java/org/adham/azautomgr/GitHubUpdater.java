@@ -1,4 +1,4 @@
-package org.adham.drivdeck;
+package org.adham.azautomgr;
 
 import android.content.Context;
 import android.content.Intent;
@@ -31,6 +31,7 @@ import java.util.concurrent.Executors;
 public final class GitHubUpdater {
     public static final String REPO_OWNER = "adhamelzamel1-hash";
     public static final String REPO_NAME = "AZAuto";
+    public static final String TARGET_PACKAGE = "org.adham.drivdeck";
     private static final String RELEASE_API = "https://api.github.com/repos/"
             + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
     private static final String MANIFEST_ASSET = "AZAuto-release.json";
@@ -309,7 +310,7 @@ public final class GitHubUpdater {
         PackageManager manager = context.getPackageManager();
         PackageInfo info = manager.getPackageArchiveInfo(file.getAbsolutePath(),
                 PackageManager.GET_SIGNING_CERTIFICATES);
-        if (info == null || !context.getPackageName().equals(info.packageName)
+        if (info == null || !TARGET_PACKAGE.equals(info.packageName)
                 || info.versionCode != release.versionCode) {
             return false;
         }

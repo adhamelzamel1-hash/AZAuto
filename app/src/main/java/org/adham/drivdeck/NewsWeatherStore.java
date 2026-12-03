@@ -28,14 +28,14 @@ public final class NewsWeatherStore {
     }
 
     public static String getCountryName(Context context, String countryIso) {
-        Locale displayLocale = Locale.getDefault();
+        Locale displayLocale = LanguageManager.getLocale(context);
         String name = new Locale(displayLocale.getLanguage(), countryIso)
                 .getDisplayCountry(displayLocale);
         return name == null || name.isEmpty() ? countryIso : name;
     }
 
     public static String getNewsLanguage(Context context) {
-        return "ar".equals(Locale.getDefault().getLanguage()) ? "ar" : "en";
+        return LanguageManager.getLanguage(context);
     }
 
     public static double[] getLastLocation(Context context) {
