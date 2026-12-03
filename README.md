@@ -13,7 +13,7 @@ AZAuto is an Android Auto projection app for watching IPTV, official YouTube vid
 - Phone video library playback.
 - Phone playback controls and car-side source menus.
 - Country-specific news headlines and phone-location weather.
-- English and Arabic interface.
+- Arabic, English, and German interface with an in-app language selector.
 - Verified AZAuto installation and updates through the companion Az installer.
 
 ## Install
