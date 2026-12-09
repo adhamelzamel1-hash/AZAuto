@@ -12,12 +12,17 @@ android {
     namespace 'org.adham.drivdeck'
     compileSdk 36
 
+    buildFeatures {
+        aidl true
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId 'org.adham.drivdeck'
         minSdk 30
         targetSdk 36
-        versionCode 10
-        versionName '0.6.0'
+        versionCode 11
+        versionName '0.6.1'
     }
 
     signingConfigs {

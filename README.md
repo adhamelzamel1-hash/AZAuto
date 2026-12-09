@@ -16,6 +16,7 @@ AZAuto is an Android Auto projection app for watching IPTV, official YouTube vid
 - English, Arabic, and German interface.
 - AZAuto launch screen.
 - In-app updates from public GitHub Releases.
+- Optional Shizuku installation for updates, with Android's normal installer as fallback.
 
 ## Install
 
@@ -34,6 +35,8 @@ AZAuto requires Android 10 or newer. Custom projection support depends on the ca
 4. If a newer version is available, tap **Download and install**.
 
 No GitHub account is required. AZAuto verifies the downloaded APK checksum, package version, and signing certificate before opening the Android installer.
+
+If Shizuku is installed, running, and authorized for AZAuto, the update can be installed directly through Shizuku. Otherwise AZAuto opens Android's normal package installer.
 
 ## Media and privacy
 

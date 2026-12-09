@@ -271,10 +271,12 @@
     <string name="shizuku_status_permission">Shizuku يعمل. اضغط لمنح الإذن.</string>
     <string name="shizuku_status_unavailable">خدمة Shizuku لا تعمل.</string>
     <string name="shizuku_btn_request">تفويض Shizuku</string>
-    <string name="shizuku_btn_set_playstore">تعيين هوية Google Play (تخطي قيود Android Auto)</string>
-    <string name="shizuku_setting_identity">جارٍ تعيين هوية مثبت Play Store…</string>
-    <string name="shizuku_identity_success">تم تعيين مصدر التثبيت كـ Google Play Store بنجاح!</string>
-    <string name="shizuku_identity_failed">فشل تعيين الهوية: %1$s</string>
+    <string name="shizuku_btn_open">فتح Shizuku</string>
+    <string name="shizuku_open_failed">Shizuku غير مثبّت ولا يوجد متصفح متاح.</string>
+    <string name="shizuku_install_start">جارٍ تثبيت التحديث عبر Shizuku…</string>
+    <string name="shizuku_install_success">تم تثبيت التحديث عبر Shizuku.</string>
+    <string name="shizuku_install_failed">فشل التثبيت عبر Shizuku: %1$s</string>
+    <string name="shizuku_note">يثبّت Shizuku ملف APK الذي تم التحقق منه ويحافظ على بيانات التطبيق.</string>
     <string name="created_by">من إنشاء Adham Elzamel</string>
     <string name="language_open">اللغة</string>
     <string name="language_title">لغة التطبيق</string>

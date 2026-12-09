@@ -271,10 +271,12 @@
     <string name="shizuku_status_permission">Shizuku is running. Tap to grant permission.</string>
     <string name="shizuku_status_unavailable">Shizuku service is not running.</string>
     <string name="shizuku_btn_request">Authorize Shizuku</string>
-    <string name="shizuku_btn_set_playstore">Set Google Play Identity (Bypass AA restriction)</string>
-    <string name="shizuku_setting_identity">Setting Play Store installer identity…</string>
-    <string name="shizuku_identity_success">Successfully set as Google Play Store package!</string>
-    <string name="shizuku_identity_failed">Failed to set identity: %1$s</string>
+    <string name="shizuku_btn_open">Open Shizuku</string>
+    <string name="shizuku_open_failed">Shizuku is not installed and no browser is available.</string>
+    <string name="shizuku_install_start">Installing the update through Shizuku…</string>
+    <string name="shizuku_install_success">Update installed through Shizuku.</string>
+    <string name="shizuku_install_failed">Shizuku install failed: %1$s</string>
+    <string name="shizuku_note">Shizuku installs the verified APK and keeps your app data.</string>
     <string name="created_by">Created by Adham Elzamel</string>
     <string name="language_open">Language</string>
     <string name="language_title">App language</string>

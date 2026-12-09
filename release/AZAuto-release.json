@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "0.6.0",
-  "apk": "AZAuto-0.6.0.apk",
-  "sha256": "1a3e0147e48303dd3c4f38e05477de95ec12e3345e63449edad38c9826de962c",
-  "notes": "Adds an offline video folder picker with remembered access shared by the phone and car screens, an AZAuto launch screen, and a new bundled demo video."
+  "versionCode": 11,
+  "versionName": "0.6.1",
+  "apk": "AZAuto-0.6.1.apk",
+  "sha256": "f84bee0938d41d89c20fa7aabf49fafcc3234c4c486c97d2cd2fe1dae8e89c63",
+  "notes": "Adds direct update installation through Shizuku when it is running and authorized, with Android's normal installer as the fallback. Shizuku installs the verified APK and keeps app data."
 }

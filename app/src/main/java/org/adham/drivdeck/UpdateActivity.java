@@ -31,7 +31,6 @@ public final class UpdateActivity extends LocaleActivity {
 
     private TextView shizukuStatus;
     private Button shizukuAuthButton;
-    private Button shizukuSetPlayStoreButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,16 +79,14 @@ public final class UpdateActivity extends LocaleActivity {
         shizukuCard.addView(UiKit.title(this, getString(R.string.shizuku_title)), UiKit.fullWidth(this));
         shizukuStatus = UiKit.status(this, "");
         shizukuCard.addView(shizukuStatus, UiKit.fullWidth(this));
+        TextView shizukuNote = UiKit.muted(this, getString(R.string.shizuku_note));
+        shizukuNote.setPadding(0, 0, 0, UiKit.dp(this, 10));
+        shizukuCard.addView(shizukuNote, UiKit.fullWidth(this));
 
         shizukuAuthButton = UiKit.button(this, getString(R.string.shizuku_btn_request),
                 UiKit.ButtonStyle.SECONDARY);
         shizukuAuthButton.setOnClickListener(v -> requestShizukuPermission());
         shizukuCard.addView(shizukuAuthButton, UiKit.fullWidth(this, 52));
-
-        shizukuSetPlayStoreButton = UiKit.button(this, getString(R.string.shizuku_btn_set_playstore),
-                UiKit.ButtonStyle.PRIMARY);
-        shizukuSetPlayStoreButton.setOnClickListener(v -> setPlayStoreIdentity());
-        shizukuCard.addView(shizukuSetPlayStoreButton, UiKit.fullWidth(this, 52));
 
         root.addView(shizukuCard);
 
@@ -118,18 +115,19 @@ public final class UpdateActivity extends LocaleActivity {
         if (!ShizukuManager.isShizukuAvailable()) {
             shizukuStatus.setText(R.string.shizuku_status_unavailable);
             shizukuStatus.setTextColor(getColor(R.color.deck_muted));
-            shizukuAuthButton.setVisibility(View.GONE);
-            shizukuSetPlayStoreButton.setVisibility(View.GONE);
+            shizukuAuthButton.setText(R.string.shizuku_btn_open);
+            shizukuAuthButton.setOnClickListener(v -> openShizuku());
+            shizukuAuthButton.setVisibility(View.VISIBLE);
         } else if (!ShizukuManager.hasPermission()) {
             shizukuStatus.setText(R.string.shizuku_status_permission);
             shizukuStatus.setTextColor(getColor(R.color.deck_accent));
+            shizukuAuthButton.setText(R.string.shizuku_btn_request);
+            shizukuAuthButton.setOnClickListener(v -> requestShizukuPermission());
             shizukuAuthButton.setVisibility(View.VISIBLE);
-            shizukuSetPlayStoreButton.setVisibility(View.GONE);
         } else {
             shizukuStatus.setText(R.string.shizuku_status_running);
             shizukuStatus.setTextColor(getColor(R.color.deck_accent));
             shizukuAuthButton.setVisibility(View.GONE);
-            shizukuSetPlayStoreButton.setVisibility(View.VISIBLE);
         }
     }
 
@@ -137,31 +135,20 @@ public final class UpdateActivity extends LocaleActivity {
         ShizukuManager.requestPermission((requestCode, grantResult) -> runOnUiThread(this::updateShizukuUi));
     }
 
-    private void setPlayStoreIdentity() {
-        shizukuStatus.setText(R.string.shizuku_setting_identity);
-        shizukuStatus.setTextColor(getColor(R.color.deck_accent));
-        shizukuSetPlayStoreButton.setEnabled(false);
-
-        ShizukuManager.adoptPlayStoreInstaller(getPackageName(), new ShizukuManager.InstallCallback() {
-            @Override
-            public void onProgress(String message) {
-                runOnUiThread(() -> shizukuStatus.setText(message));
-            }
-
-            @Override
-            public void onFinished(boolean success, String message) {
-                runOnUiThread(() -> {
-                    shizukuSetPlayStoreButton.setEnabled(true);
-                    if (success) {
-                        shizukuStatus.setText(R.string.shizuku_identity_success);
-                        shizukuStatus.setTextColor(getColor(R.color.deck_accent));
-                    } else {
-                        shizukuStatus.setText(getString(R.string.shizuku_identity_failed, message));
-                        shizukuStatus.setTextColor(getColor(R.color.deck_danger));
-                    }
-                });
-            }
-        });
+    private void openShizuku() {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(
+                ShizukuManager.SHIZUKU_PACKAGE);
+        if (launch != null) {
+            startActivity(launch);
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://shizuku.rikka.app/download/")));
+        } catch (RuntimeException unavailable) {
+            shizukuStatus.setText(R.string.shizuku_open_failed);
+            shizukuStatus.setTextColor(getColor(R.color.deck_danger));
+        }
     }
 
     private void showInstalledVersion() {
@@ -272,11 +259,11 @@ public final class UpdateActivity extends LocaleActivity {
             return;
         }
 
-        // If Shizuku is authorized, install directly as Play Store package!
+        // Install directly through Shizuku when the user has authorized it.
         if (ShizukuManager.hasPermission()) {
-            status.setText("Installing update via Shizuku with Play Store identity...");
+            status.setText(R.string.shizuku_install_start);
             status.setTextColor(getColor(R.color.deck_accent));
-            ShizukuManager.installAsPlayStore(this, pendingInstall, new ShizukuManager.InstallCallback() {
+            ShizukuManager.install(this, pendingInstall, new ShizukuManager.InstallCallback() {
                 @Override
                 public void onProgress(String message) {
                     runOnUiThread(() -> status.setText(message));
@@ -286,11 +273,12 @@ public final class UpdateActivity extends LocaleActivity {
                 public void onFinished(boolean success, String message) {
                     runOnUiThread(() -> {
                         if (success) {
-                            status.setText(message);
+                            status.setText(R.string.shizuku_install_success);
                             status.setTextColor(getColor(R.color.deck_accent));
                             pendingInstall = null;
                         } else {
-                            // Fallback to standard installer
+                            status.setText(getString(R.string.shizuku_install_failed, message));
+                            status.setTextColor(getColor(R.color.deck_danger));
                             fallbackStandardInstall();
                         }
                     });
