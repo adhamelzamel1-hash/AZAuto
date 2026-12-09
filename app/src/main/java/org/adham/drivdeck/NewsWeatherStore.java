@@ -10,6 +10,8 @@ public final class NewsWeatherStore {
     private static final String KEY_COUNTRY = "country_iso";
     private static final String KEY_LATITUDE = "last_latitude";
     private static final String KEY_LONGITUDE = "last_longitude";
+    private static final String KEY_REFRESH_MINUTES = "refresh_minutes";
+    private static final int DEFAULT_REFRESH_MINUTES = 30;
 
     private NewsWeatherStore() {
     }
@@ -25,6 +27,20 @@ public final class NewsWeatherStore {
 
     public static void setCountryIso(Context context, String countryIso) {
         preferences(context).edit().putString(KEY_COUNTRY, countryIso).apply();
+    }
+
+    public static int getRefreshMinutes(Context context) {
+        int saved = preferences(context).getInt(KEY_REFRESH_MINUTES,
+                DEFAULT_REFRESH_MINUTES);
+        return saved == 15 || saved == 30 || saved == 60
+                ? saved : DEFAULT_REFRESH_MINUTES;
+    }
+
+    public static void setRefreshMinutes(Context context, int minutes) {
+        if (minutes != 15 && minutes != 30 && minutes != 60) {
+            return;
+        }
+        preferences(context).edit().putInt(KEY_REFRESH_MINUTES, minutes).apply();
     }
 
     public static String getCountryName(Context context, String countryIso) {

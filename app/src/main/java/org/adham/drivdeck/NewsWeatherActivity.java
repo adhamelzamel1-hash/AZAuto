@@ -26,16 +26,21 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class NewsWeatherActivity extends android.app.Activity {
+public final class NewsWeatherActivity extends LocaleActivity {
+    private static final int[] REFRESH_MINUTES = {15, 30, 60};
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final NewsWeatherRepository repository = new NewsWeatherRepository();
     private final List<NewsWeatherRepository.NewsItem> newsItems = new ArrayList<>();
     private final List<String> countryCodes = new ArrayList<>();
     private final List<String> countryNames = new ArrayList<>();
+    private final Runnable refreshNewsWeather = this::loadAll;
 
     private Spinner countrySpinner;
     private ArrayAdapter<String> countryAdapter;
+    private Spinner refreshSpinner;
+    private int selectedRefreshMinutes;
     private TextView locationStatus;
     private Button allowLocationButton;
     private TextView weatherTemperature;
@@ -66,32 +71,7 @@ public final class NewsWeatherActivity extends android.app.Activity {
         countryCard.addView(UiKit.section(this, getString(R.string.news_country)));
         countrySpinner = UiKit.spinner(this);
         populateCountries();
-        countryAdapter = new ArrayAdapter<String>(this, 0, countryNames) {
-            @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
-                return countryView(position, convertView, parent, false);
-            }
-
-            @Override
-            public View getDropDownView(int position, View convertView, ViewGroup parent) {
-                return countryView(position, convertView, parent, true);
-            }
-
-            private View countryView(int position, View convertView, ViewGroup parent,
-                                     boolean dropDown) {
-                TextView view = convertView instanceof TextView
-                        ? (TextView) convertView
-                        : UiKit.text(NewsWeatherActivity.this, "", 15,
-                        getColor(R.color.deck_text), false);
-                view.setText(countryNames.get(position));
-                view.setPadding(dp(14), dp(12), dp(14), dp(12));
-                if (dropDown) {
-                    view.setBackground(UiKit.shape(getColor(R.color.deck_surface_elevated),
-                            dp(8), 0, 0));
-                }
-                return view;
-            }
-        };
+        countryAdapter = createLabelAdapter(countryNames);
         countrySpinner.setAdapter(countryAdapter);
         String savedCountry = NewsWeatherStore.getCountryIso(this);
         int selected = countryCodes.indexOf(savedCountry);
@@ -100,6 +80,51 @@ public final class NewsWeatherActivity extends android.app.Activity {
         countryNote.setPadding(0, dp(8), 0, 0);
         countryCard.addView(countrySpinner, UiKit.fullWidth(this));
         countryCard.addView(countryNote, UiKit.fullWidth(this));
+
+        TextView refreshLabel = UiKit.section(this,
+                getString(R.string.news_refresh_interval));
+        refreshLabel.setPadding(0, dp(14), 0, 0);
+        countryCard.addView(refreshLabel, UiKit.fullWidth(this));
+        refreshSpinner = UiKit.spinner(this);
+        List<String> refreshLabels = new ArrayList<>();
+        Collections.addAll(refreshLabels,
+                getResources().getStringArray(R.array.news_refresh_intervals));
+        refreshSpinner.setAdapter(createLabelAdapter(refreshLabels));
+        selectedRefreshMinutes = NewsWeatherStore.getRefreshMinutes(this);
+        int refreshSelection = 0;
+        for (int index = 0; index < REFRESH_MINUTES.length; index++) {
+            if (REFRESH_MINUTES[index] == selectedRefreshMinutes) {
+                refreshSelection = index;
+                break;
+            }
+        }
+        refreshSpinner.setSelection(refreshSelection);
+        refreshSpinner.setOnItemSelectedListener(new android.widget.AdapterView
+                .OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                       int position, long id) {
+                if (position < 0 || position >= REFRESH_MINUTES.length) {
+                    return;
+                }
+                int minutes = REFRESH_MINUTES[position];
+                if (minutes == selectedRefreshMinutes) {
+                    return;
+                }
+                selectedRefreshMinutes = minutes;
+                NewsWeatherStore.setRefreshMinutes(NewsWeatherActivity.this, minutes);
+                loadAll();
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        TextView refreshNote = UiKit.muted(this,
+                getString(R.string.news_refresh_interval_note));
+        refreshNote.setPadding(0, dp(8), 0, 0);
+        countryCard.addView(refreshSpinner, UiKit.fullWidth(this));
+        countryCard.addView(refreshNote, UiKit.fullWidth(this));
         content.addView(countryCard);
 
         LinearLayout locationCard = UiKit.card(this);
@@ -175,10 +200,45 @@ public final class NewsWeatherActivity extends android.app.Activity {
     }
 
     @Override
+    protected void onPause() {
+        handler.removeCallbacks(refreshNewsWeather);
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
         super.onDestroy();
+    }
+
+    private ArrayAdapter<String> createLabelAdapter(List<String> labels) {
+        return new ArrayAdapter<String>(this, 0, labels) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                return labelView(position, convertView, parent, false);
+            }
+
+            @Override
+            public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                return labelView(position, convertView, parent, true);
+            }
+
+            private View labelView(int position, View convertView, ViewGroup parent,
+                                   boolean dropDown) {
+                TextView view = convertView instanceof TextView
+                        ? (TextView) convertView
+                        : UiKit.text(NewsWeatherActivity.this, "", 15,
+                        getColor(R.color.deck_text), false);
+                view.setText(labels.get(position));
+                view.setPadding(dp(14), dp(12), dp(14), dp(12));
+                if (dropDown) {
+                    view.setBackground(UiKit.shape(getColor(R.color.deck_surface_elevated),
+                            dp(8), 0, 0));
+                }
+                return view;
+            }
+        };
     }
 
     private void populateCountries() {
@@ -234,6 +294,13 @@ public final class NewsWeatherActivity extends android.app.Activity {
         NewsWeatherStore.setCountryIso(this, countryIso);
         loadNews(generation);
         loadWeather(generation);
+        scheduleNextRefresh();
+    }
+
+    private void scheduleNextRefresh() {
+        handler.removeCallbacks(refreshNewsWeather);
+        long delayMinutes = NewsWeatherStore.getRefreshMinutes(this);
+        handler.postDelayed(refreshNewsWeather, delayMinutes * 60_000L);
     }
 
     private void loadNews(final int generation) {

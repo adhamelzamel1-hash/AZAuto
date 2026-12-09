@@ -6,6 +6,9 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -149,6 +152,32 @@ public final class GitHubUpdater {
 
     public static boolean canInstall(Context context) {
         return context.getPackageManager().canRequestPackageInstalls();
+    }
+
+    public static boolean hasInternet(Context context) {
+        ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+        Network network = manager.getActiveNetwork();
+        if (network == null) {
+            return false;
+        }
+        NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+        return capabilities != null
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    public static boolean isNetworkError(String error) {
+        if (error == null) {
+            return false;
+        }
+        String value = error.toLowerCase(Locale.US);
+        return value.contains("unknownhost")
+                || value.contains("unable to resolve host")
+                || value.contains("no address associated")
+                || value.contains("network is unreachable")
+                || value.contains("failed to connect")
+                || value.contains("timeout")
+                || value.contains("timed out");
     }
 
     public static boolean install(Context context, File apk) {

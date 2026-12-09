@@ -21,7 +21,7 @@ import androidx.media3.session.MediaController;
 
 import java.util.Locale;
 
-public final class MainActivity extends android.app.Activity {
+public final class MainActivity extends LocaleActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PlaybackClient client;
     private TextView carConnection;
@@ -132,11 +132,18 @@ public final class MainActivity extends android.app.Activity {
 
         LinearLayout appCard = UiKit.card(this);
         appCard.addView(UiKit.section(this, getString(R.string.app_name)));
+        LinearLayout appButtons = UiKit.row(this);
+        Button language = UiKit.button(this, getString(R.string.language_open),
+                UiKit.ButtonStyle.SECONDARY);
+        language.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, LanguageActivity.class)));
         Button updates = UiKit.button(this, getString(R.string.updates_open),
                 UiKit.ButtonStyle.SECONDARY);
         updates.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, UpdateActivity.class)));
-        appCard.addView(updates, UiKit.fullWidth(this, 52));
+        appButtons.addView(language, UiKit.weighted(this));
+        appButtons.addView(updates, UiKit.weighted(this));
+        appCard.addView(appButtons, UiKit.fullWidth(this));
         TextView creator = UiKit.muted(this, getString(R.string.created_by));
         creator.setGravity(android.view.Gravity.CENTER);
         creator.setPadding(0, dp(8), 0, 0);

@@ -19,8 +19,8 @@
     <string name="android_auto_missing">Android Auto غير مثبت على هذا الهاتف.</string>
     <string name="sources">الوسائط</string>
     <string name="demo_source_note">شغّل المقطع التجريبي أو IPTV أو الفيديوهات المحفوظة على هذا الهاتف أو روابط YouTube الرسمية.</string>
-    <string name="demo_title">مقطع زهرة برية</string>
-    <string name="demo_subtitle">فيديو CC0 · اختبار تشغيل دون إنترنت</string>
+    <string name="demo_title">مقطع AZAuto التجريبي</string>
+    <string name="demo_subtitle">فيديو مرفق · اختبار تشغيل دون إنترنت</string>
     <string name="play_demo">تشغيل الفيديو التجريبي</string>
     <string name="now_playing">يُشغّل الآن</string>
     <string name="playback_controls">أدوات التشغيل</string>
@@ -49,9 +49,9 @@
     <string name="car_choose_iptv_source">اختر مصدر IPTV</string>
     <string name="car_iptv_sources_note">تُفكّ المصادر المحفوظة على هذا الهاتف فقط، ولا تظهر بيانات الدخول على شاشة السيارة.</string>
     <string name="car_iptv_sources_loaded">%1$d مصادر محفوظة</string>
-    <string name="car_youtube_note">اختر فيديو شغّلته مؤخرًا في AZAuto. يمكنك إضافة روابط جديدة من الهاتف.</string>
-    <string name="car_youtube_add_phone">إضافة رابط YouTube من الهاتف</string>
-    <string name="car_youtube_empty">لا توجد فيديوهات YouTube بعد. أضف رابطًا من الهاتف مرة واحدة، ثم اختره هنا.</string>
+    <string name="car_youtube_note">اختر فيديو حديثًا، أو تصفّح YouTube وسجّل الدخول من الهاتف.</string>
+    <string name="car_youtube_add_phone">تصفّح YouTube من الهاتف</string>
+    <string name="car_youtube_empty">لا توجد فيديوهات YouTube بعد. تصفّح YouTube من الهاتف واختر فيديو.</string>
     <string name="car_youtube_loaded">%1$d فيديوهات حديثة</string>
     <string name="car_back">رجوع</string>
     <string name="car_loading">جارٍ التحميل…</string>
@@ -155,6 +155,15 @@
     <string name="local_open">فيديوهات هذا الهاتف</string>
     <string name="local_title">فيديوهات الهاتف</string>
     <string name="local_note">يشغّل الفيديوهات المحفوظة أصلًا على هذا الهاتف. تبقى الملفات في المعرض ولا يتم نسخها أو رفعها.</string>
+    <string name="local_folder">مجلد الفيديو</string>
+    <string name="local_choose_folder">اختر مجلدًا</string>
+    <string name="local_choose_folder_phone">اختر على الهاتف</string>
+    <string name="local_all_videos">كل الفيديوهات</string>
+    <string name="local_folder_selected">المجلد المحدد</string>
+    <string name="local_folder_note">يشمل الفيديوهات داخل المجلدات الفرعية. يُحفظ الوصول إلى المجلد حتى تغيّره.</string>
+    <string name="local_folder_empty">لا توجد فيديوهات في هذا المجلد</string>
+    <string name="local_folder_picker_failed">تعذّر فتح منتقي المجلدات: %1$s</string>
+    <string name="local_folder_access_failed">تعذّر الاحتفاظ بالوصول إلى هذا المجلد. يُرجى اختياره مرة أخرى.</string>
     <string name="local_refresh">تحديث الفيديوهات</string>
     <string name="local_loading">جارٍ تحميل فيديوهات الهاتف…</string>
     <string name="local_loaded">تم العثور على %1$d فيديو</string>
@@ -162,11 +171,23 @@
     <string name="local_permission_denied">اسمح بالوصول إلى الفيديو لعرض فيديوهات هاتفك</string>
     <string name="local_load_failed">تعذّر تحميل فيديوهات الهاتف: %1$s</string>
     <string name="local_started">بدأ تشغيل فيديو الهاتف</string>
-    <string name="youtube_open">مشغّل YouTube</string>
+    <string name="youtube_open">YouTube</string>
     <string name="youtube_title">YouTube</string>
-    <string name="youtube_note">ابحث عن فيديو في تطبيق YouTube وانسخ رابطه ثم شغّله على شاشة السيارة. يستخدم AZAuto مشغّل YouTube الرسمي ولا ينزّل الفيديوهات.</string>
+    <string name="youtube_note">سجّل الدخول مرة واحدة، ثم تصفّح YouTube أو ابحث فيه واختر فيديو لتشغيله على شاشة السيارة. يبقى التشغيل في السيارة.</string>
+    <string name="youtube_home">الرئيسية</string>
+    <string name="youtube_back">رجوع</string>
+    <string name="youtube_reload">تحديث</string>
+    <string name="youtube_search_hint">البحث في YouTube</string>
+    <string name="youtube_search">بحث</string>
+    <string name="youtube_paste_link">لصق رابط</string>
+    <string name="youtube_hide_link">إخفاء حقل الرابط</string>
+    <string name="youtube_controller_only">تحكّم YouTube — يُرسل تشغيل الفيديو إلى السيارة.</string>
+    <string name="youtube_car_connected">السيارة متصلة — اختر فيديو للتشغيل.</string>
+    <string name="youtube_selected">التشغيل في السيارة: %1$s</string>
+    <string name="youtube_choose_video">اختر فيديو من الأعلى لبدء التشغيل.</string>
+    <string name="youtube_phone_controls">أزرار التحكم من الهاتف</string>
     <string name="youtube_link_hint">رابط YouTube أو معرّف الفيديو</string>
-    <string name="youtube_open_app">فتح YouTube</string>
+    <string name="youtube_open_app">فتح تطبيق YouTube</string>
     <string name="youtube_play_car">التشغيل في السيارة</string>
     <string name="youtube_invalid_link">أدخل رابط فيديو YouTube صالحًا أو معرّفًا من 11 حرفًا</string>
     <string name="youtube_car_not_visible">افتح AZAuto على شاشة السيارة أولًا</string>
@@ -175,7 +196,7 @@
     <string name="youtube_official_player">مشغّل YouTube الرسمي</string>
     <string name="youtube_loading">جارٍ تحميل مشغّل YouTube…</string>
     <string name="youtube_buffering">جارٍ تخزين فيديو YouTube مؤقتًا…</string>
-    <string name="youtube_no_internet">لا يوجد إنترنت Wi-Fi على الهاتف، لذلك لا يمكن تحميل YouTube. صِل الهاتف بشبكة Wi-Fi تحتوي على إنترنت؛ لا حاجة إلى بيانات الجوال.</string>
+    <string name="youtube_no_internet">لا يوجد اتصال بالإنترنت. صِل الهاتف بشبكة Wi-Fi أو بيانات الجوال وحاول مرة أخرى.</string>
     <string name="youtube_retry">إعادة المحاولة</string>
     <string name="youtube_error">خطأ في مشغّل YouTube %1$s</string>
     <string-array name="iptv_source_types">
@@ -190,6 +211,13 @@
     <string name="news_weather_title">الأخبار والطقس</string>
     <string name="news_country">بلد الأخبار</string>
     <string name="news_country_note">تعرض العناوين أخبار هذا البلد بلغة هاتفك.</string>
+    <string name="news_refresh_interval">التحديث التلقائي</string>
+    <string name="news_refresh_interval_note">تحديث الأخبار والطقس أثناء فتح هذه الشاشة.</string>
+    <string-array name="news_refresh_intervals">
+        <item>كل 15 دقيقة</item>
+        <item>كل 30 دقيقة</item>
+        <item>كل ساعة</item>
+    </string-array>
     <string name="news_loading">جارٍ تحميل العناوين…</string>
     <string name="news_no_internet">لا يوجد اتصال بالإنترنت. اتصل بشبكة Wi-Fi أو بيانات الجوال وحاول مرة أخرى.</string>
     <string name="news_load_failed">تعذّر تحميل الأخبار: %1$s</string>
@@ -234,8 +262,21 @@
     <string name="updates_downloading">جارٍ تنزيل التحديث… %1$d%%</string>
     <string name="updates_download_failed">تعذّر تنزيل التحديث: %1$s</string>
     <string name="updates_check_failed">تعذّر التحقّق من التحديثات: %1$s</string>
+    <string name="updates_no_internet">لا يوجد اتصال بالإنترنت. اتصل بشبكة Wi-Fi أو بيانات الجوال وحاول مرة أخرى.</string>
     <string name="updates_install_permission">اسمح لـ AZAuto بتثبيت التحديثات ثم عد إلى هنا.</string>
     <string name="updates_install_started">جارٍ فتح أداة تثبيت Android…</string>
     <string name="updates_no_installer">لا يوجد تطبيق متاح لتثبيت تحديثات APK.</string>
+    <string name="shizuku_title">تكامل Shizuku</string>
+    <string name="shizuku_status_running">Shizuku يعمل وتم منح الإذن.</string>
+    <string name="shizuku_status_permission">Shizuku يعمل. اضغط لمنح الإذن.</string>
+    <string name="shizuku_status_unavailable">خدمة Shizuku لا تعمل.</string>
+    <string name="shizuku_btn_request">تفويض Shizuku</string>
+    <string name="shizuku_btn_set_playstore">تعيين هوية Google Play (تخطي قيود Android Auto)</string>
+    <string name="shizuku_setting_identity">جارٍ تعيين هوية مثبت Play Store…</string>
+    <string name="shizuku_identity_success">تم تعيين مصدر التثبيت كـ Google Play Store بنجاح!</string>
+    <string name="shizuku_identity_failed">فشل تعيين الهوية: %1$s</string>
     <string name="created_by">من إنشاء Adham Elzamel</string>
+    <string name="language_open">اللغة</string>
+    <string name="language_title">لغة التطبيق</string>
+    <string name="language_note">اختر اللغة المستخدمة في شاشتي الهاتف والسيارة.</string>
 </resources>

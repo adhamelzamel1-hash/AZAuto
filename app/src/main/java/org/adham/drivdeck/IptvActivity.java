@@ -34,7 +34,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class IptvActivity extends Activity {
+public final class IptvActivity extends LocaleActivity {
     private enum Mode {
         LIVE,
         MOVIES,

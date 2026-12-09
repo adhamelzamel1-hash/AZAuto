@@ -1,16 +1,10 @@
 package org.adham.drivdeck;
 
-import android.Manifest;
-import android.content.ContentUris;
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,6 +35,8 @@ public final class CarMediaBrowser {
         void requestVideoPermission();
 
         void openPhoneSetup(Class<?> activityClass);
+
+        void openPhoneFolderPicker();
 
         void openArticle(String link);
     }
@@ -79,6 +75,7 @@ public final class CarMediaBrowser {
     private View youtubeView;
     private View newsView;
     private TextView localStatus;
+    private TextView localFolderLabel;
     private ListView localList;
     private ArrayAdapter<LocalVideo> localAdapter;
     private TextView iptvTitle;
@@ -100,10 +97,16 @@ public final class CarMediaBrowser {
     private IptvMode iptvMode = IptvMode.LIVE;
     private IptvSource currentSource;
     private int localLoadGeneration;
+    private String lastLocalFolder;
     private int sourceLoadGeneration;
     private int iptvLoadGeneration;
     private int youtubeLoadGeneration;
     private int newsWeatherLoadGeneration;
+    private final Runnable refreshNewsWeather = () -> {
+        if (newsView != null && newsView.getVisibility() == View.VISIBLE) {
+            loadNewsWeather();
+        }
+    };
 
     public CarMediaBrowser(Context activity, Callback callback) {
         this.activity = activity;
@@ -163,7 +166,8 @@ public final class CarMediaBrowser {
     }
 
     public void onStart() {
-        if (localView != null && localView.getVisibility() == View.VISIBLE) {
+        boolean folderChanged = refreshLocalFolderIfChanged();
+        if (!folderChanged && localView != null && localView.getVisibility() == View.VISIBLE) {
             loadLocalVideos();
         }
         if (youtubeView != null && youtubeView.getVisibility() == View.VISIBLE) {
@@ -172,6 +176,27 @@ public final class CarMediaBrowser {
         if (newsView != null && newsView.getVisibility() == View.VISIBLE) {
             loadNewsWeather();
         }
+    }
+
+    public boolean refreshLocalFolderIfChanged() {
+        Uri folder = LocalMediaLibrary.getSelectedFolder(activity);
+        String value = folder == null ? "" : folder.toString();
+        if (value.equals(lastLocalFolder)) {
+            return false;
+        }
+        lastLocalFolder = value;
+        if (localFolderLabel != null) {
+            localFolderLabel.setText(LocalMediaLibrary.getFolderLabel(activity));
+        }
+        if (localView != null && localView.getVisibility() == View.VISIBLE) {
+            loadLocalVideos();
+            return true;
+        }
+        return false;
+    }
+
+    public void onStop() {
+        handler.removeCallbacks(refreshNewsWeather);
     }
 
     public void onVideoPermissionResult(boolean granted) {
@@ -253,6 +278,27 @@ public final class CarMediaBrowser {
         TextView note = UiKit.muted(activity, activity.getString(R.string.car_local_note));
         note.setPadding(0, dp(6), 0, dp(10));
         header.addView(note, UiKit.fullWidth(activity));
+        localFolderLabel = UiKit.text(activity,
+                LocalMediaLibrary.getFolderLabel(activity), 16,
+                activity.getColor(R.color.deck_accent), true);
+        localFolderLabel.setPadding(0, 0, 0, dp(10));
+        header.addView(localFolderLabel, UiKit.fullWidth(activity));
+        LinearLayout folderButtons = UiKit.row(activity);
+        Button chooseFolder = UiKit.button(activity,
+                activity.getString(R.string.local_choose_folder_phone),
+                UiKit.ButtonStyle.PRIMARY);
+        chooseFolder.setOnClickListener(v -> callback.openPhoneFolderPicker());
+        Button allVideos = UiKit.button(activity,
+                activity.getString(R.string.local_all_videos), UiKit.ButtonStyle.SECONDARY);
+        allVideos.setOnClickListener(v -> {
+            LocalMediaLibrary.useAllVideos(activity);
+            if (!refreshLocalFolderIfChanged()) {
+                loadLocalVideos();
+            }
+        });
+        folderButtons.addView(chooseFolder, UiKit.weighted(activity));
+        folderButtons.addView(allVideos, UiKit.weighted(activity));
+        header.addView(folderButtons, UiKit.fullWidth(activity));
         Button refresh = UiKit.button(activity, activity.getString(R.string.local_refresh),
                 UiKit.ButtonStyle.SECONDARY);
         refresh.setOnClickListener(v -> loadLocalVideos());
@@ -462,7 +508,8 @@ public final class CarMediaBrowser {
 
     private void showLocalVideos() {
         showView(localView);
-        if (hasVideoPermission()) {
+        if (LocalMediaLibrary.getSelectedFolder(activity) != null
+                || LocalMediaLibrary.hasVideoPermission(activity)) {
             loadLocalVideos();
         } else {
             localStatus.setText(R.string.local_permission_denied);
@@ -471,7 +518,8 @@ public final class CarMediaBrowser {
     }
 
     private void loadLocalVideos() {
-        if (!hasVideoPermission()) {
+        boolean selectedFolder = LocalMediaLibrary.getSelectedFolder(activity) != null;
+        if (!selectedFolder && !LocalMediaLibrary.hasVideoPermission(activity)) {
             localStatus.setText(R.string.local_permission_denied);
             return;
         }
@@ -479,40 +527,14 @@ public final class CarMediaBrowser {
         localStatus.setText(R.string.local_loading);
         executor.execute(() -> {
             List<LocalVideo> loaded = new ArrayList<>();
-            String[] projection = {
-                    MediaStore.Video.Media._ID,
-                    MediaStore.Video.Media.DISPLAY_NAME,
-                    MediaStore.Video.Media.DURATION,
-                    MediaStore.Video.Media.SIZE
-            };
-            try (Cursor cursor = activity.getContentResolver().query(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    projection,
-                    null,
-                    null,
-                    MediaStore.Video.Media.DATE_MODIFIED + " DESC")) {
-                if (cursor != null) {
-                    int idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
-                    int nameColumn = cursor.getColumnIndexOrThrow(
-                            MediaStore.Video.Media.DISPLAY_NAME);
-                    int durationColumn = cursor.getColumnIndexOrThrow(
-                            MediaStore.Video.Media.DURATION);
-                    int sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE);
-                    while (cursor.moveToNext()) {
-                        long id = cursor.getLong(idColumn);
-                        String name = cursor.getString(nameColumn);
-                        long duration = cursor.getLong(durationColumn);
-                        long size = cursor.getLong(sizeColumn);
-                        Uri uri = ContentUris.withAppendedId(
-                                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
-                        loaded.add(new LocalVideo(Long.toString(id), name, uri, duration, size));
-                    }
-                }
+            try {
+                loaded.addAll(LocalMediaLibrary.load(activity));
             } catch (Exception error) {
                 handler.post(() -> {
                     if (generation == localLoadGeneration) {
-                        localStatus.setText(activity.getString(R.string.car_load_failed,
-                                safeError(error)));
+                        localStatus.setText(selectedFolder && error instanceof SecurityException
+                                ? activity.getString(R.string.local_folder_access_failed)
+                                : activity.getString(R.string.car_load_failed, safeError(error)));
                     }
                 });
                 return;
@@ -525,7 +547,8 @@ public final class CarMediaBrowser {
                 localVideos.addAll(loaded);
                 localAdapter.notifyDataSetChanged();
                 if (loaded.isEmpty()) {
-                    localStatus.setText(R.string.local_empty);
+                    localStatus.setText(selectedFolder
+                            ? R.string.local_folder_empty : R.string.local_empty);
                 } else {
                     localStatus.setText(activity.getString(R.string.local_loaded, loaded.size()));
                 }
@@ -818,6 +841,9 @@ public final class CarMediaBrowser {
         final int generation = ++newsWeatherLoadGeneration;
         loadNews(generation);
         loadWeather(generation);
+        handler.removeCallbacks(refreshNewsWeather);
+        long delayMinutes = NewsWeatherStore.getRefreshMinutes(activity);
+        handler.postDelayed(refreshNewsWeather, delayMinutes * 60_000L);
     }
 
     private void loadNews(final int generation) {
@@ -957,6 +983,9 @@ public final class CarMediaBrowser {
         if (root == null || view == null) {
             return;
         }
+        if (view != newsView) {
+            handler.removeCallbacks(refreshNewsWeather);
+        }
         homeView.setVisibility(view == homeView ? View.VISIBLE : View.GONE);
         localView.setVisibility(view == localView ? View.VISIBLE : View.GONE);
         iptvView.setVisibility(view == iptvView ? View.VISIBLE : View.GONE);
@@ -1008,13 +1037,6 @@ public final class CarMediaBrowser {
         list.setDividerHeight(dp(8));
     }
 
-    private boolean hasVideoPermission() {
-        String permission = Build.VERSION.SDK_INT >= 33
-                ? Manifest.permission.READ_MEDIA_VIDEO
-                : Manifest.permission.READ_EXTERNAL_STORAGE;
-        return activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
-    }
-
     private String mediaDetail(String genre, String rating) {
         String value = genre == null ? "" : genre.trim();
         if (rating != null && !rating.trim().isEmpty()) {
@@ -1030,40 +1052,5 @@ public final class CarMediaBrowser {
 
     private int dp(int value) {
         return UiKit.dp(activity, value);
-    }
-
-    private static final class LocalVideo {
-        final String id;
-        final String name;
-        final Uri uri;
-        final long duration;
-        final long size;
-
-        LocalVideo(String id, String name, Uri uri, long duration, long size) {
-            this.id = id;
-            this.name = name;
-            this.uri = uri;
-            this.duration = duration;
-            this.size = size;
-        }
-
-        String getDetail() {
-            String durationText = duration > 0 ? formatTime(duration) : "—";
-            String sizeText = size > 0
-                    ? String.format(Locale.US, "%.1f MB", size / (1024f * 1024f))
-                    : "—";
-            return durationText + " · " + sizeText;
-        }
-
-        private static String formatTime(long milliseconds) {
-            long seconds = Math.max(0, milliseconds / 1000);
-            long minutes = seconds / 60;
-            long hours = minutes / 60;
-            minutes %= 60;
-            seconds %= 60;
-            return hours > 0
-                    ? String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-                    : String.format(Locale.US, "%d:%02d", minutes, seconds);
-        }
     }
 }

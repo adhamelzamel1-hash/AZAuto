@@ -7,4 +7,10 @@
         <item name="android:navigationBarColor">@color/deck_background</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <style name="Theme.DriveDeck.Splash" parent="Theme.DriveDeck">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
 </resources>

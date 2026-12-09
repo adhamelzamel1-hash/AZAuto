@@ -29,7 +29,7 @@ public final class DeckItem {
 
     public static DeckItem demo(Context context) {
         return new DeckItem(
-                "demo-big-buck-bunny",
+                "demo-azauto",
                 context.getString(R.string.demo_title),
                 context.getString(R.string.demo_subtitle),
                 "asset:///demo.mp4",

@@ -11,6 +11,7 @@ public final class CarSessionState {
     public static volatile boolean youtubeActive;
     public static volatile String youtubeVideoId = "";
     public static volatile String youtubeTitle = "YouTube";
+    public static volatile String youtubeListId = "";
     public static volatile int youtubeRequestGeneration;
     public static volatile int youtubeState = -1;
     public static volatile long youtubePositionMs;
@@ -25,8 +26,13 @@ public final class CarSessionState {
     }
 
     public static void playYouTube(String videoId, String title) {
+        playYouTube(videoId, title, "");
+    }
+
+    public static void playYouTube(String videoId, String title, String listId) {
         youtubeVideoId = videoId;
         youtubeTitle = title == null || title.isEmpty() ? "YouTube" : title;
+        youtubeListId = listId == null ? "" : listId;
         youtubePositionMs = 0;
         youtubeDurationMs = 0;
         youtubeState = -1;

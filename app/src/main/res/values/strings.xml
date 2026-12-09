@@ -19,8 +19,8 @@
     <string name="android_auto_missing">Android Auto is not installed on this phone.</string>
     <string name="sources">Media</string>
     <string name="demo_source_note">Play the bundled demo, IPTV, videos saved on this phone, or official YouTube links.</string>
-    <string name="demo_title">Wildflower sample</string>
-    <string name="demo_subtitle">CC0 video · offline playback test</string>
+    <string name="demo_title">AZAuto demo</string>
+    <string name="demo_subtitle">Bundled video · offline playback test</string>
     <string name="play_demo">Play demo video</string>
     <string name="now_playing">Now playing</string>
     <string name="playback_controls">Playback controls</string>
@@ -49,9 +49,9 @@
     <string name="car_choose_iptv_source">Choose an IPTV source</string>
     <string name="car_iptv_sources_note">Saved sources are decrypted only on this phone. Credentials never appear on the car screen.</string>
     <string name="car_iptv_sources_loaded">%1$d saved sources</string>
-    <string name="car_youtube_note">Choose a video you recently played in AZAuto. New links can still be added on the phone.</string>
-    <string name="car_youtube_add_phone">Add YouTube link on phone</string>
-    <string name="car_youtube_empty">No YouTube videos yet. Add a link on the phone once, then choose it here.</string>
+    <string name="car_youtube_note">Choose a recent video, or browse and sign in on the phone.</string>
+    <string name="car_youtube_add_phone">Browse YouTube on phone</string>
+    <string name="car_youtube_empty">No YouTube videos yet. Browse YouTube on the phone and choose a video.</string>
     <string name="car_youtube_loaded">%1$d recent videos</string>
     <string name="car_back">Back</string>
     <string name="car_loading">Loading…</string>
@@ -155,6 +155,15 @@
     <string name="local_open">Videos on this phone</string>
     <string name="local_title">Phone videos</string>
     <string name="local_note">Plays videos already saved on this phone. Files stay in your phone gallery and are not copied or uploaded.</string>
+    <string name="local_folder">Video folder</string>
+    <string name="local_choose_folder">Choose folder</string>
+    <string name="local_choose_folder_phone">Choose on phone</string>
+    <string name="local_all_videos">All videos</string>
+    <string name="local_folder_selected">Selected folder</string>
+    <string name="local_folder_note">Includes videos inside subfolders. Folder access is remembered until you change it.</string>
+    <string name="local_folder_empty">No videos found in this folder</string>
+    <string name="local_folder_picker_failed">Could not open the folder picker: %1$s</string>
+    <string name="local_folder_access_failed">Could not keep access to this folder. Please choose it again.</string>
     <string name="local_refresh">Refresh videos</string>
     <string name="local_loading">Loading phone videos…</string>
     <string name="local_loaded">%1$d videos found</string>
@@ -162,11 +171,23 @@
     <string name="local_permission_denied">Allow video access to list your phone videos</string>
     <string name="local_load_failed">Could not load phone videos: %1$s</string>
     <string name="local_started">Phone video started</string>
-    <string name="youtube_open">YouTube player</string>
+    <string name="youtube_open">YouTube</string>
     <string name="youtube_title">YouTube</string>
-    <string name="youtube_note">Find a video in the YouTube app, copy its link, then play it on the car screen. AZAuto uses the official YouTube player and does not download videos.</string>
+    <string name="youtube_note">Sign in once, browse or search YouTube, then choose a video to play it on the car screen. Playback stays on the car.</string>
+    <string name="youtube_home">Home</string>
+    <string name="youtube_back">Back</string>
+    <string name="youtube_reload">Reload</string>
+    <string name="youtube_search_hint">Search YouTube</string>
+    <string name="youtube_search">Search</string>
+    <string name="youtube_paste_link">Paste link</string>
+    <string name="youtube_hide_link">Hide link box</string>
+    <string name="youtube_controller_only">YouTube controller — video playback is sent to the car.</string>
+    <string name="youtube_car_connected">Car connected — choose a video to play.</string>
+    <string name="youtube_selected">Playing on car: %1$s</string>
+    <string name="youtube_choose_video">Choose a video above to start playback.</string>
+    <string name="youtube_phone_controls">Phone playback controls</string>
     <string name="youtube_link_hint">YouTube link or video ID</string>
-    <string name="youtube_open_app">Open YouTube</string>
+    <string name="youtube_open_app">Open YouTube app</string>
     <string name="youtube_play_car">Play on car</string>
     <string name="youtube_invalid_link">Enter a valid YouTube video link or 11-character video ID</string>
     <string name="youtube_car_not_visible">Open AZAuto on the car screen first</string>
@@ -175,7 +196,7 @@
     <string name="youtube_official_player">Official YouTube player</string>
     <string name="youtube_loading">Loading YouTube player…</string>
     <string name="youtube_buffering">Buffering YouTube video…</string>
-    <string name="youtube_no_internet">The phone has no Wi-Fi internet. YouTube cannot load. Connect the phone to a Wi-Fi network with internet; mobile data is not required.</string>
+    <string name="youtube_no_internet">No internet connection. Connect the phone to Wi-Fi or mobile data and try again.</string>
     <string name="youtube_retry">Retry</string>
     <string name="youtube_error">YouTube player error %1$s</string>
     <string-array name="iptv_source_types">
@@ -190,6 +211,13 @@
     <string name="news_weather_title">News and weather</string>
     <string name="news_country">News country</string>
     <string name="news_country_note">Headlines use this country and your phone language.</string>
+    <string name="news_refresh_interval">Automatic refresh</string>
+    <string name="news_refresh_interval_note">Refresh news and weather while this screen is open.</string>
+    <string-array name="news_refresh_intervals">
+        <item>Every 15 minutes</item>
+        <item>Every 30 minutes</item>
+        <item>Every 1 hour</item>
+    </string-array>
     <string name="news_loading">Loading headlines…</string>
     <string name="news_no_internet">No internet connection. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="news_load_failed">Could not load news: %1$s</string>
@@ -234,8 +262,21 @@
     <string name="updates_downloading">Downloading update… %1$d%%</string>
     <string name="updates_download_failed">Could not download the update: %1$s</string>
     <string name="updates_check_failed">Could not check for updates: %1$s</string>
+    <string name="updates_no_internet">No internet connection. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="updates_install_permission">Allow AZAuto to install updates, then return here.</string>
     <string name="updates_install_started">Opening the Android installer…</string>
     <string name="updates_no_installer">No app is available to install APK updates.</string>
+    <string name="shizuku_title">Shizuku Integration</string>
+    <string name="shizuku_status_running">Shizuku is running and authorized.</string>
+    <string name="shizuku_status_permission">Shizuku is running. Tap to grant permission.</string>
+    <string name="shizuku_status_unavailable">Shizuku service is not running.</string>
+    <string name="shizuku_btn_request">Authorize Shizuku</string>
+    <string name="shizuku_btn_set_playstore">Set Google Play Identity (Bypass AA restriction)</string>
+    <string name="shizuku_setting_identity">Setting Play Store installer identity…</string>
+    <string name="shizuku_identity_success">Successfully set as Google Play Store package!</string>
+    <string name="shizuku_identity_failed">Failed to set identity: %1$s</string>
     <string name="created_by">Created by Adham Elzamel</string>
+    <string name="language_open">Language</string>
+    <string name="language_title">App language</string>
+    <string name="language_note">Choose the language used by the phone and car screens.</string>
 </resources>

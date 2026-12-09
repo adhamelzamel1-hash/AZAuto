@@ -2,7 +2,9 @@ package org.adham.drivdeck;
 
 import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -20,6 +22,8 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import java.util.Locale;
+
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
@@ -30,6 +34,7 @@ import com.google.android.apps.auto.sdk.CarActivity;
 
 public final class DriveCarActivity extends CarActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private int localeGeneration;
     private PlaybackClient client;
     private View home;
     private View playerScreen;
@@ -81,8 +86,15 @@ public final class DriveCarActivity extends CarActivity {
     private final Runnable refresh = new Runnable() {
         @Override
         public void run() {
+            if (localeGeneration != LocaleHelper.getGeneration()) {
+                localeGeneration = LocaleHelper.getGeneration();
+                rebuildForLocale();
+            }
             syncYouTube();
             syncYouTubeCommand();
+            if (browser != null) {
+                browser.refreshLocalFolderIfChanged();
+            }
             updateScreen();
             renderPlayer();
             renderYouTube();
@@ -91,8 +103,25 @@ public final class DriveCarActivity extends CarActivity {
     };
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        localeGeneration = LocaleHelper.getGeneration();
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
+    }
+
+    @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        buildUi();
+
+        client = new PlaybackClient(this);
+        client.connect(controller -> {
+            controller.addListener(playerListener);
+            attachVideo();
+            renderPlayer();
+        });
+    }
+
+    private void buildUi() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.deck_background));
         browser = new CarMediaBrowser(this, new CarMediaBrowser.Callback() {
@@ -122,6 +151,13 @@ public final class DriveCarActivity extends CarActivity {
             }
 
             @Override
+            public void openPhoneFolderPicker() {
+                Intent intent = new Intent(DriveCarActivity.this, LocalMediaActivity.class);
+                intent.putExtra(LocalMediaActivity.EXTRA_PICK_FOLDER, true);
+                openOnPhone(intent);
+            }
+
+            @Override
             public void openArticle(String link) {
                 openOnPhone(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)));
             }
@@ -137,18 +173,49 @@ public final class DriveCarActivity extends CarActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         updateScreen();
+    }
 
-        client = new PlaybackClient(this);
-        client.connect(controller -> {
-            controller.addListener(playerListener);
-            attachVideo();
-            renderPlayer();
-        });
+    @SuppressWarnings("deprecation")
+    private void rebuildForLocale() {
+        detachVideo();
+        if (browser != null) {
+            browser.onDestroy();
+            browser = null;
+        }
+        if (youtubeWeb != null) {
+            youtubeWeb.loadUrl("about:blank");
+            youtubeWeb.removeJavascriptInterface("DriveDeckYouTube");
+            youtubeWeb.destroy();
+            youtubeWeb = null;
+        }
+        home = null;
+        playerScreen = null;
+        youtubeScreen = null;
+        loadedYoutubeId = "";
+        youtubeGeneration = -1;
+        youtubeCommandGeneration = -1;
+        youtubeReady = false;
+        playerSeeking = false;
+        youtubeSeeking = false;
+
+        Locale locale = new Locale(LocaleHelper.getLanguage(this));
+        Configuration configuration = new Configuration(getResources().getConfiguration());
+        configuration.setLocale(locale);
+        configuration.setLayoutDirection(locale);
+        getResources().updateConfiguration(configuration, getResources().getDisplayMetrics());
+        buildUi();
+        attachVideo();
+        renderPlayer();
+        renderYouTube();
     }
 
     @Override
     public void onStart() {
         super.onStart();
+        if (localeGeneration != LocaleHelper.getGeneration()) {
+            localeGeneration = LocaleHelper.getGeneration();
+            rebuildForLocale();
+        }
         CarSessionState.carVisible = true;
         attachVideo();
         handler.removeCallbacks(refresh);
@@ -162,6 +229,9 @@ public final class DriveCarActivity extends CarActivity {
     public void onStop() {
         CarSessionState.carVisible = false;
         handler.removeCallbacks(refresh);
+        if (browser != null) {
+            browser.onStop();
+        }
         detachVideo();
         super.onStop();
     }
@@ -689,7 +759,8 @@ public final class DriveCarActivity extends CarActivity {
             renderYouTube();
             return;
         }
-        youtubeWeb.loadDataWithBaseURL("https://www.youtube-nocookie.com", youtubeHtml(videoId),
+        youtubeWeb.loadDataWithBaseURL("https://www.youtube-nocookie.com",
+                youtubeHtml(videoId, CarSessionState.youtubeListId),
                 "text/html", "UTF-8", null);
     }
 
@@ -829,7 +900,9 @@ public final class DriveCarActivity extends CarActivity {
         }
     }
 
-    private String youtubeHtml(String videoId) {
+    private String youtubeHtml(String videoId, String listId) {
+        String playlist = listId != null && listId.matches("[A-Za-z0-9_-]{10,100}")
+                ? ",listType:'playlist',list:'" + listId + "'" : "";
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
                 + "initial-scale=1,maximum-scale=1,user-scalable=no'>"
                 + "<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;"
@@ -837,7 +910,7 @@ public final class DriveCarActivity extends CarActivity {
                 + "</head><body><div id='player'></div><script>"
                 + "var player; function onYouTubeIframeAPIReady(){player=new YT.Player('player',{"
                 + "width:'100%',height:'100%',videoId:'" + videoId + "',playerVars:{autoplay:1,"
-                + "playsinline:1,controls:0,fs:0,rel:0,modestbranding:1},events:{"
+                + "playsinline:1,controls:0,fs:0,rel:0,modestbranding:1" + playlist + "},events:{"
                 + "onReady:function(e){DriveDeckYouTube.ready(e.target.getVideoData().title,"
                 + "e.target.getDuration());e.target.playVideo();},"
                 + "onStateChange:function(e){DriveDeckYouTube.state(e.data);"

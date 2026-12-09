@@ -1,16 +1,11 @@
 package org.adham.drivdeck;
 
-import android.Manifest;
-import android.app.Activity;
-import android.content.ContentUris;
-import android.content.pm.PackageManager;
-import android.database.Cursor;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -25,17 +20,20 @@ import androidx.media3.session.MediaController;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class LocalMediaActivity extends Activity {
+public final class LocalMediaActivity extends LocaleActivity {
+    private static final int PICK_FOLDER_REQUEST = 30;
+    static final String EXTRA_PICK_FOLDER = "pick_folder";
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final List<LocalVideo> videos = new ArrayList<>();
 
     private PlaybackClient client;
     private TextView status;
+    private TextView folderLabel;
     private ListView list;
     private ArrayAdapter<LocalVideo> adapter;
 
@@ -61,6 +59,24 @@ public final class LocalMediaActivity extends Activity {
         TextView note = UiKit.muted(this, getString(R.string.local_note));
         note.setPadding(0, 0, 0, dp(12));
         headerCard.addView(note, UiKit.fullWidth(this));
+        headerCard.addView(UiKit.section(this, getString(R.string.local_folder)));
+        folderLabel = UiKit.text(this, LocalMediaLibrary.getFolderLabel(this), 17,
+                getColor(R.color.deck_accent), true);
+        folderLabel.setPadding(0, dp(4), 0, dp(12));
+        headerCard.addView(folderLabel, UiKit.fullWidth(this));
+        LinearLayout folderButtons = UiKit.row(this);
+        Button chooseFolder = UiKit.button(this, getString(R.string.local_choose_folder),
+                UiKit.ButtonStyle.PRIMARY);
+        chooseFolder.setOnClickListener(v -> openFolderPicker());
+        Button allVideos = UiKit.button(this, getString(R.string.local_all_videos),
+                UiKit.ButtonStyle.SECONDARY);
+        allVideos.setOnClickListener(v -> showAllVideos());
+        folderButtons.addView(chooseFolder, UiKit.weighted(this));
+        folderButtons.addView(allVideos, UiKit.weighted(this));
+        headerCard.addView(folderButtons, UiKit.fullWidth(this));
+        TextView folderNote = UiKit.muted(this, getString(R.string.local_folder_note));
+        folderNote.setPadding(0, dp(8), 0, dp(12));
+        headerCard.addView(folderNote, UiKit.fullWidth(this));
         Button refresh = UiKit.button(this, getString(R.string.local_refresh),
                 UiKit.ButtonStyle.SECONDARY);
         refresh.setOnClickListener(v -> loadVideos());
@@ -100,13 +116,18 @@ public final class LocalMediaActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(screen);
         UiKit.applySystemBarInsets(screen);
+        updateFolderLabel();
         requestVideoPermission();
+        if (getIntent().getBooleanExtra(EXTRA_PICK_FOLDER, false)) {
+            handler.post(this::openFolderPicker);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (hasVideoPermission()) {
+        updateFolderLabel();
+        if (LocalMediaLibrary.getSelectedFolder(this) != null || hasVideoPermission()) {
             loadVideos();
         }
     }
@@ -121,19 +142,16 @@ public final class LocalMediaActivity extends Activity {
     }
 
     private boolean hasVideoPermission() {
-        String permission = Build.VERSION.SDK_INT >= 33
-                ? Manifest.permission.READ_MEDIA_VIDEO
-                : Manifest.permission.READ_EXTERNAL_STORAGE;
-        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+        return LocalMediaLibrary.hasVideoPermission(this);
     }
 
     private void requestVideoPermission() {
-        if (hasVideoPermission()) {
+        if (LocalMediaLibrary.getSelectedFolder(this) != null || hasVideoPermission()) {
             return;
         }
         String permission = Build.VERSION.SDK_INT >= 33
-                ? Manifest.permission.READ_MEDIA_VIDEO
-                : Manifest.permission.READ_EXTERNAL_STORAGE;
+                ? android.Manifest.permission.READ_MEDIA_VIDEO
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
         requestPermissions(new String[]{permission}, 20);
     }
 
@@ -151,43 +169,65 @@ public final class LocalMediaActivity extends Activity {
         }
     }
 
+    private void openFolderPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, PICK_FOLDER_REQUEST);
+        } catch (Exception error) {
+            status.setText(getString(R.string.local_folder_picker_failed, safeError(error)));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_FOLDER_REQUEST || resultCode != RESULT_OK
+                || data == null || data.getData() == null) {
+            return;
+        }
+        Uri folder = data.getData();
+        int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            LocalMediaLibrary.selectFolder(this, folder, flags);
+            updateFolderLabel();
+            loadVideos();
+        } catch (Exception error) {
+            status.setText(getString(R.string.local_folder_access_failed));
+        }
+    }
+
+    private void showAllVideos() {
+        LocalMediaLibrary.useAllVideos(this);
+        updateFolderLabel();
+        requestVideoPermission();
+        if (hasVideoPermission()) {
+            loadVideos();
+        }
+    }
+
+    private void updateFolderLabel() {
+        folderLabel.setText(LocalMediaLibrary.getFolderLabel(this));
+    }
+
     private void loadVideos() {
+        boolean selectedFolder = LocalMediaLibrary.getSelectedFolder(this) != null;
+        if (!selectedFolder && !hasVideoPermission()) {
+            status.setText(R.string.local_permission_denied);
+            return;
+        }
         status.setText(R.string.local_loading);
         executor.execute(() -> {
             List<LocalVideo> loaded = new ArrayList<>();
-            String[] projection = {
-                    MediaStore.Video.Media._ID,
-                    MediaStore.Video.Media.DISPLAY_NAME,
-                    MediaStore.Video.Media.DURATION,
-                    MediaStore.Video.Media.SIZE,
-                    MediaStore.Video.Media.DATE_MODIFIED
-            };
-            try (Cursor cursor = getContentResolver().query(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    projection,
-                    null,
-                    null,
-                    MediaStore.Video.Media.DATE_MODIFIED + " DESC")) {
-                if (cursor != null) {
-                    int idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
-                    int nameColumn = cursor.getColumnIndexOrThrow(
-                            MediaStore.Video.Media.DISPLAY_NAME);
-                    int durationColumn = cursor.getColumnIndexOrThrow(
-                            MediaStore.Video.Media.DURATION);
-                    int sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE);
-                    while (cursor.moveToNext()) {
-                        long id = cursor.getLong(idColumn);
-                        String name = cursor.getString(nameColumn);
-                        long duration = cursor.getLong(durationColumn);
-                        long size = cursor.getLong(sizeColumn);
-                        Uri uri = ContentUris.withAppendedId(
-                                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
-                        loaded.add(new LocalVideo(Long.toString(id), name, uri, duration, size));
-                    }
-                }
+            try {
+                loaded.addAll(LocalMediaLibrary.load(this));
             } catch (Exception e) {
-                handler.post(() -> status.setText(getString(R.string.local_load_failed,
-                        safeError(e))));
+                handler.post(() -> status.setText(selectedFolder && e instanceof SecurityException
+                        ? getString(R.string.local_folder_access_failed)
+                        : getString(R.string.local_load_failed, safeError(e))));
                 return;
             }
             handler.post(() -> {
@@ -195,7 +235,8 @@ public final class LocalMediaActivity extends Activity {
                 videos.addAll(loaded);
                 adapter.notifyDataSetChanged();
                 if (loaded.isEmpty()) {
-                    status.setText(R.string.local_empty);
+                    status.setText(selectedFolder
+                            ? R.string.local_folder_empty : R.string.local_empty);
                 } else {
                     status.setText(getString(R.string.local_loaded, loaded.size()));
                 }
@@ -238,45 +279,5 @@ public final class LocalMediaActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private static final class LocalVideo {
-        final String id;
-        final String name;
-        final Uri uri;
-        final long duration;
-        final long size;
-
-        LocalVideo(String id, String name, Uri uri, long duration, long size) {
-            this.id = id;
-            this.name = name;
-            this.uri = uri;
-            this.duration = duration;
-            this.size = size;
-        }
-
-        String getDetail() {
-            String durationText = duration > 0 ? formatTime(duration) : "—";
-            String sizeText = size > 0
-                    ? String.format(Locale.US, "%.1f MB", size / (1024f * 1024f))
-                    : "—";
-            return durationText + " · " + sizeText;
-        }
-
-        @Override
-        public String toString() {
-            return name;
-        }
-    }
-
-    private static String formatTime(long milliseconds) {
-        long seconds = Math.max(0, milliseconds / 1000);
-        long minutes = seconds / 60;
-        long hours = minutes / 60;
-        minutes %= 60;
-        seconds %= 60;
-        return hours > 0
-                ? String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-                : String.format(Locale.US, "%d:%02d", minutes, seconds);
     }
 }

@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "0.5.0",
-  "apk": "AZAuto-0.5.0.apk",
-  "sha256": "aa9a284c47138771620343de39a216cee686a38a04c77342cad41175b77681a4",
-  "notes": "First public GitHub release. Adds news and weather, MM-matched Android Auto projection, live car connection state, in-app updates, and creator credit."
+  "versionCode": 10,
+  "versionName": "0.6.0",
+  "apk": "AZAuto-0.6.0.apk",
+  "sha256": "1a3e0147e48303dd3c4f38e05477de95ec12e3345e63449edad38c9826de962c",
+  "notes": "Adds an offline video folder picker with remembered access shared by the phone and car screens, an AZAuto launch screen, and a new bundled demo video."
 }

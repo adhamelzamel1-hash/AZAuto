@@ -10,10 +10,11 @@ AZAuto is an Android Auto projection app for watching IPTV, official YouTube vid
 - IPTV M3U playlists and Xtream Codes sources.
 - Live TV, movies, series, episodes, favourites, and authorized downloads.
 - Official YouTube IFrame playback without stream ripping or unofficial downloading.
-- Phone video library playback.
+- Phone video library playback, including a chosen phone folder that is remembered and shared with the car screen.
 - Phone playback controls and car-side source menus.
-- Country-specific news headlines and phone-location weather.
-- English and Arabic interface.
+- Country-specific news headlines and phone-location weather, with 15, 30, or 60-minute refresh.
+- English, Arabic, and German interface.
+- AZAuto launch screen.
 - In-app updates from public GitHub Releases.
 
 ## Install
@@ -37,7 +38,7 @@ No GitHub account is required. AZAuto verifies the downloaded APK checksum, pack
 ## Media and privacy
 
 - IPTV credentials are entered inside the app and stored with Android KeyStore.
-- Phone videos stay in the phone gallery and are not copied or uploaded.
+- Phone videos stay on the phone and are not copied or uploaded. When you choose a folder, Android grants the app access to that folder and its subfolders until you change it.
 - YouTube uses the official YouTube player. AZAuto does not download or rip YouTube streams.
 - News uses Google News RSS search feeds.
 - Weather uses Open-Meteo with the phone location. No background location is used.
