@@ -2,57 +2,117 @@
 
 **Created by Adham Elzamel**
 
-AZAuto is an Android Auto projection app for watching IPTV, official YouTube videos, and videos saved on your phone from the car screen. The phone acts as the media source and remote control.
+AZAuto is an Android Auto app that puts IPTV (live TV, movies, series), official YouTube playback, videos saved on your phone, and news & weather on the car screen. The phone is the media source and setup remote; the car screen is the driver-facing interface.
 
-## Features
+AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة والأفلام والمسلسلات، ومقاطع يوتيوب الرسمية، وفيديوهات هاتفك، والأخبار والطقس على شاشة السيارة. الهاتف هو مصدر الوسائط ولوحة الإعداد، وشاشة السيارة هي الواجهة المخصصة للسائق.
 
-- Android Auto custom projection with a shared car screen.
-- IPTV M3U playlists and Xtream Codes sources.
-- Live TV, movies, series, episodes, favourites, and authorized downloads.
-- Official YouTube IFrame playback without stream ripping or unofficial downloading.
-- Phone video library playback.
-- Phone playback controls and car-side source menus.
-- Country-specific news headlines and phone-location weather.
-- Arabic, English, and German interface with an in-app language selector.
-- Verified AZAuto installation and updates through the companion Az installer.
+## Screenshots / لقطات الشاشة
 
-## Install
+### Car screen / شاشة السيارة
 
-1. Install the Az installer APK on your Android phone.
-2. Open Az installer and choose **Install AZAuto**.
-3. Confirm the installation in Android’s package installer.
-4. Connect the phone to the car with Android Auto and choose AZAuto.
+| Dashboard / الرئيسية | Live TV categories / تصنيفات البث المباشر |
+|---|---|
+| <img src="docs/screenshots/car-dashboard.png" width="420"> | <img src="docs/screenshots/car-live-categories.png" width="420"> |
+| Now playing, clock and news ticker / التشغيل الحالي والساعة وشريط الأخبار | Category-first browsing for huge providers / تصفح بالتصنيفات للمزوّدين الكبار |
 
-AZAuto requires Android 10 or newer. Custom projection support depends on the car head unit and Android Auto version.
-Installing through Az installer does not change Android Auto's trusted-store requirements or guarantee that AZAuto appears on a car display.
+| Channel list / قائمة القنوات | Live playback / تشغيل مباشر |
+|---|---|
+| <img src="docs/screenshots/car-live-channels.png" width="420"> | <img src="docs/screenshots/car-live-playing.png" width="420"> |
+| Tap a channel to tune it / اضغط على القناة للتشغيل | Full-screen live channel / قناة مباشرة بملء الشاشة |
 
-## Install and update AZAuto
+| Player chrome / أدوات المشغّل | Movie playback / تشغيل فيلم |
+|---|---|
+| <img src="docs/screenshots/car-player-chrome.png" width="420"> | <img src="docs/screenshots/car-movie-player.png" width="420"> |
+| Previous / next channel (⏮ ⏭), fit, split, fullscreen / القناة السابقة والتالية وملء الشاشة | Movies and series play with the same controls / الأفلام والمسلسلات بنفس الأدوات |
 
-Open Az installer and tap **Check for AZAuto updates**. When an update is available, choose **Download and update**, then confirm the installation in Android’s package installer.
+| YouTube / يوتيوب | News & weather / الأخبار والطقس |
+|---|---|
+| <img src="docs/screenshots/car-youtube.png" width="420"> | <img src="docs/screenshots/car-news-weather.png" width="420"> |
+| Recent videos, picked and signed in on the phone / آخر المقاطع، ويُختار الحساب من الهاتف | Headlines, temperature and conditions / العناوين ودرجة الحرارة |
 
-No GitHub account is required. Az installer verifies the GitHub release checksum, package name, version, and signing certificate before installation. The standard option opens Android’s installer. The optional Shizuku route requires Shizuku authorization and an additional in-app confirmation; it does not spoof installer-source attribution or change Android Auto’s trusted-store status.
+### Phone app / تطبيق الهاتف
 
-## Media and privacy
+| Remote / الريموت | IPTV setup / إعداد IPTV | YouTube / يوتيوب |
+|---|---|---|
+| <img src="docs/screenshots/phone-home.png" width="210"> | <img src="docs/screenshots/phone-iptv.png" width="210"> | <img src="docs/screenshots/phone-youtube.png" width="210"> |
+| Playback controls and shortcuts / أدوات التشغيل والاختصارات | Sources, library and downloads / المصادر والمكتبة والتنزيلات | Sign in, browse and pick videos / تسجيل الدخول والتصفح والاختيار |
 
-- IPTV credentials are entered inside the app and stored with Android KeyStore.
-- Phone videos stay in the phone gallery and are not copied or uploaded.
-- YouTube uses the official YouTube player. AZAuto does not download or rip YouTube streams.
-- News uses Google News RSS search feeds.
-- Weather uses Open-Meteo with the phone location. No background location is used.
-- The app can use Wi-Fi or mobile data normally.
+## Features / المميزات
 
-## Build
+- Car-first interface: left rail (Home, Live TV, Movies & Series, YouTube, Offline videos, News & weather), a dashboard with now playing, clock and a news ticker, and a full-screen player.
+- IPTV with Xtream Codes or M3U sources: live channels, movies, series and episodes.
+- Category-first browsing for providers with very large catalogs, plus in-car search with an on-screen keyboard.
+- Favourites and downloads kept on the phone.
+- Channel and video zapping: the player bar and Android Auto skip buttons move to the previous / next item (⏮ ⏭).
+- Fit, split and fullscreen playback modes.
+- YouTube: browse, search and sign in on the phone, then play on the car with the official player. Recent videos appear on the car screen. No stream ripping or downloading.
+- Offline videos: pick a folder on the phone once and play its videos on the car.
+- News headlines and phone-location weather.
+- English, Arabic and German interface, including right-to-left layout for Arabic.
+- In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
 
-The project uses Java 17, Android Gradle Plugin 8.9.3, Gradle 8.14.3, compile SDK 36, and minimum SDK 30.
+- واجهة مصممة للسيارة أولًا: شريط جانبي (الرئيسية، البث المباشر، الأفلام والمسلسلات، يوتيوب، فيديوهات الهاتف، الأخبار والطقس)، ولوحة رئيسية تعرض التشغيل الحالي والساعة وشريط أخبار، ومشغّل بملء الشاشة.
+- IPTV عبر Xtream Codes أو روابط M3U: قنوات مباشرة وأفلام ومسلسلات وحلقات.
+- تصفح حسب التصنيف للمزوّدين ذوي المكتبات الضخمة، مع بحث داخل السيارة ولوحة مفاتيح على الشاشة.
+- المفضلة والتنزيلات محفوظة على الهاتف.
+- التنقل بين القنوات والمقاطع: شريط المشغّل وأزرار التخطي في Android Auto تنتقل إلى العنصر السابق أو التالي (⏮ ⏭).
+- أوضاع العرض: ملاءمة الشاشة، تقسيم الشاشة، وملء الشاشة.
+- يوتيوب: التصفح والبحث وتسجيل الدخول من الهاتف، ثم التشغيل على الشاشة بالمشغّل الرسمي، وتظهر آخر المقاطع على شاشة السيارة. بدون تنزيل أو استخراج بث.
+- فيديوهات الهاتف: اختر مجلدًا مرة واحدة وشغّل فيديوهاته على شاشة السيارة.
+- عناوين الأخبار والطقس حسب موقع الهاتف.
+- واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.
+- تحديثات من داخل التطبيق عبر إصدارات GitHub العامة، مع التحقق من البصمة والإصدار وشهادة التوقيع قبل التثبيت. استخدام Shizuku اختياري للتثبيت بلمسة واحدة، ويعمل مثبّت أندرويد العادي بدونه.
 
-The `third_party/maven` directory contains the legacy Android Auto SDK and small AndroidX compatibility builds required to keep the working `android.support.v4` car stack while using Media3. Release signing keys are intentionally not included in the repository.
+## Install / التثبيت
+
+1. Open the [latest release](https://github.com/adhamelzamel1-hash/AZAuto/releases/latest) and download `AZAuto-<version>.apk`.
+2. Open the APK on the phone and allow installation from this source when Android asks.
+3. Connect the phone to the car with Android Auto and choose AZAuto from the car app list.
+4. Add your IPTV source (Xtream Codes or M3U) from AZAuto on the phone.
+
+AZAuto requires Android 10 or newer. Custom projection support depends on the car head unit and the Android Auto version.
+
+١. افتح [أحدث إصدار](https://github.com/adhamelzamel1-hash/AZAuto/releases/latest) ونزّل ملف `AZAuto-<version>.apk`.
+٢. افتح الملف على الهاتف واسمح بالتثبيت من هذا المصدر عندما يطلب أندرويد ذلك.
+٣. وصّل الهاتف بالسيارة عبر Android Auto واختر AZAuto من قائمة التطبيقات في الشاشة.
+٤. أضف مصدر IPTV (Xtream Codes أو M3U) من تطبيق AZAuto على الهاتف.
+
+يتطلب AZAuto أندرويد 10 أو أحدث. دعم العرض المخصص يعتمد على وحدة شاشة السيارة وإصدار Android Auto.
+
+## Updates / التحديثات
+
+Open AZAuto on the phone, tap **Updates**, then **Check for updates**. If a newer version exists, tap **Download and install**. No GitHub account is needed; the APK checksum, package version and signing certificate are verified before the installer opens.
+
+افتح AZAuto على الهاتف واضغط **التحديثات** ثم **التحقق من التحديثات**. إذا وُجد إصدار أحدث اضغط **تنزيل وتثبيت**. لا حاجة لحساب GitHub؛ يتم التحقق من بصمة الملف وإصدار الحزمة وشهادة التوقيع قبل فتح المثبّت.
+
+## Privacy / الخصوصية
+
+- IPTV credentials are entered in the app and encrypted with the Android KeyStore on the phone. Credentials are never shown on the car screen.
+- Phone videos stay on the phone. Choosing a folder grants access to that folder only.
+- YouTube uses the official player; no YouTube streams are downloaded or extracted.
+- News uses Google News RSS search feeds. Weather uses Open-Meteo with the phone location; no background location is used.
+
+- بيانات دخول IPTV تُدخل داخل التطبيق وتُشفّر بمفتاح Android KeyStore على الهاتف، ولا تظهر أبدًا على شاشة السيارة.
+- فيديوهات الهاتف تبقى على الهاتف، واختيار مجلد يمنح الوصول إلى ذلك المجلد فقط.
+- يوتيوب يعمل بالمشغّل الرسمي دون تنزيل أو استخراج أي بث.
+- الأخبار من خلاصات Google News، والطقس من Open-Meteo بموقع الهاتف دون تتبع في الخلفية.
+
+## Build / البناء
+
+Java 17, Android Gradle Plugin 8.9.3, Gradle 8.14.3, compile SDK 36, minimum SDK 30.
 
 ```bash
-./gradlew :app:assembleRelease :app:testReleaseUnitTest :manager:assembleDebug
+./gradlew :app:assembleRelease :app:testReleaseUnitTest
 ```
 
-The companion manager can be installed from `manager/build/outputs/apk/debug/manager-debug.apk` for testing. Sign a manager release with your own release key before distributing it.
+The `third_party/maven` directory contains the legacy Android Auto SDK and small AndroidX compatibility builds required to keep the working `android.support.v4` car stack while using Media3. Release signing keys are not included in the repository.
 
-## Credits
+The `manager/` module is the legacy Az installer companion (`./gradlew :manager:assembleDebug`). Current versions update themselves from inside AZAuto's **Updates** screen.
+
+مجلد `third_party/maven` يحتوي على حزمة Android Auto القديمة وإصدارات توافق صغيرة من AndroidX للحفاظ على منظومة السيارات العاملة مع Media3. مفاتيح توقيع الإصدار غير مضمّنة في المستودع.
+
+وحدة `manager/` هي تطبيق Az installer المرافق القديم (`./gradlew :manager:assembleDebug`). الإصدارات الحالية تحدّث نفسها من شاشة **التحديثات** داخل AZAuto.
+
+## Credits / الشكر
 
 Created by **Adham Elzamel**.
