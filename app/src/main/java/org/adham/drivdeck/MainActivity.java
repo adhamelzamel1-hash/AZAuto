@@ -31,7 +31,8 @@ public final class MainActivity extends LocaleActivity {
     private TextView progress;
     private SeekBar seekBar;
     private boolean seeking;
-    private TextView sourceNote;
+    private LinearLayout carPill;
+    private TextView carDot;
     private Button playPause;
     private Button carScreen;
 
@@ -65,109 +66,98 @@ public final class MainActivity extends LocaleActivity {
 
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(getColor(R.color.deck_background));
+        screen.setBackground(UiKit.gradient(new int[]{0xFF0B1324, 0xFF05070C}));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(16), dp(16), dp(28));
+        content.setPadding(dp(16), dp(18), dp(16), dp(24));
         scroll.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         screen.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        content.addView(UiKit.eyebrow(this, "AZAUTO"));
-        content.addView(UiKit.title(this, getString(R.string.phone_title)));
+        LinearLayout topRow = UiKit.row(this);
+        LinearLayout wordmark = new LinearLayout(this);
+        wordmark.setOrientation(LinearLayout.VERTICAL);
+        TextView brand = UiKit.text(this, "AZAUTO", 18, getColor(R.color.deck_text), true);
+        brand.setLetterSpacing(0.22f);
+        wordmark.addView(brand);
+        TextView tagline = UiKit.muted(this, getString(R.string.phone_title));
+        tagline.setTextSize(11);
+        wordmark.addView(tagline);
+        topRow.addView(wordmark, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        carPill = UiKit.row(this);
+        carPill.setPadding(dp(10), dp(6), dp(12), dp(6));
+        carDot = UiKit.text(this, "●", 9, getColor(R.color.deck_success), true);
+        carPill.addView(carDot);
+        carConnection = UiKit.text(this, "", 11, getColor(R.color.deck_success), true);
+        android.widget.LinearLayout.LayoutParams dotParams =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        dotParams.setMarginEnd(dp(6));
+        carDot.setLayoutParams(dotParams);
+        carPill.addView(carConnection);
+        topRow.addView(carPill);
+        content.addView(topRow, UiKit.fullWidth(this));
+
         TextView instructions = UiKit.muted(this, getString(R.string.phone_instructions));
-        instructions.setPadding(0, 0, 0, dp(16));
+        instructions.setTextSize(12);
+        instructions.setPadding(0, dp(6), 0, dp(14));
         content.addView(instructions);
 
-        LinearLayout connectionCard = UiKit.card(this);
-        connectionCard.addView(UiKit.section(this, getString(R.string.car_status)));
-        carConnection = UiKit.text(this, "", 18, getColor(R.color.deck_text), true);
-        carConnection.setPadding(0, dp(6), 0, dp(10));
-        connectionCard.addView(carConnection, UiKit.fullWidth(this));
-        Button openCar = UiKit.button(this, getString(R.string.open_car_screen),
-                UiKit.ButtonStyle.SECONDARY);
-        openCar.setOnClickListener(v -> launchCarScreen(false));
-        connectionCard.addView(openCar, UiKit.fullWidth(this, 52));
-        content.addView(connectionCard);
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable heroBg =
+                new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        new int[]{0xFF0B1324, 0xFF10243E, 0xFF090D16});
+        heroBg.setCornerRadius(dp(20));
+        heroBg.setStroke(dp(1), getColor(R.color.deck_border));
+        hero.setBackground(heroBg);
+        hero.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout.LayoutParams heroParams = UiKit.fullWidth(this);
+        heroParams.bottomMargin = dp(18);
+        content.addView(hero, heroParams);
 
-        LinearLayout mediaCard = UiKit.card(this);
-        mediaCard.addView(UiKit.section(this, getString(R.string.sources)));
-        sourceNote = UiKit.muted(this, getString(R.string.demo_source_note));
-        sourceNote.setPadding(0, dp(6), 0, dp(12));
-        mediaCard.addView(sourceNote, UiKit.fullWidth(this));
+        hero.addView(UiKit.badge(this, getString(R.string.car_now_playing),
+                getColor(R.color.deck_accent)), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout sourceRowOne = UiKit.row(this);
-        Button demo = UiKit.button(this, getString(R.string.play_demo),
-                UiKit.ButtonStyle.PRIMARY);
-        demo.setOnClickListener(v -> playDemo());
-        Button iptv = UiKit.button(this, getString(R.string.iptv_open),
-                UiKit.ButtonStyle.SECONDARY);
-        iptv.setOnClickListener(v -> startActivity(new android.content.Intent(this, IptvActivity.class)));
-        sourceRowOne.addView(demo, UiKit.weighted(this));
-        sourceRowOne.addView(iptv, UiKit.weighted(this));
-        mediaCard.addView(sourceRowOne, UiKit.fullWidth(this));
-
-        LinearLayout sourceRowTwo = UiKit.row(this);
-        Button local = UiKit.button(this, getString(R.string.local_open),
-                UiKit.ButtonStyle.SECONDARY);
-        local.setOnClickListener(v -> startActivity(new android.content.Intent(this, LocalMediaActivity.class)));
-        Button youtube = UiKit.button(this, getString(R.string.youtube_open),
-                UiKit.ButtonStyle.SECONDARY);
-        youtube.setOnClickListener(v -> startActivity(new android.content.Intent(this, YouTubeActivity.class)));
-        sourceRowTwo.addView(local, UiKit.weighted(this));
-        sourceRowTwo.addView(youtube, UiKit.weighted(this));
-        mediaCard.addView(sourceRowTwo, UiKit.fullWidth(this));
-
-        Button news = UiKit.button(this, getString(R.string.news_weather_open),
-                UiKit.ButtonStyle.PRIMARY);
-        news.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, NewsWeatherActivity.class)));
-        mediaCard.addView(news, UiKit.fullWidth(this, 52));
-        content.addView(mediaCard);
-
-        LinearLayout appCard = UiKit.card(this);
-        appCard.addView(UiKit.section(this, getString(R.string.app_name)));
-        LinearLayout appButtons = UiKit.row(this);
-        Button language = UiKit.button(this, getString(R.string.language_open),
-                UiKit.ButtonStyle.SECONDARY);
-        language.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, LanguageActivity.class)));
-        Button updates = UiKit.button(this, getString(R.string.updates_open),
-                UiKit.ButtonStyle.SECONDARY);
-        updates.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, UpdateActivity.class)));
-        appButtons.addView(language, UiKit.weighted(this));
-        appButtons.addView(updates, UiKit.weighted(this));
-        appCard.addView(appButtons, UiKit.fullWidth(this));
-        TextView creator = UiKit.muted(this, getString(R.string.created_by));
-        creator.setGravity(android.view.Gravity.CENTER);
-        creator.setPadding(0, dp(8), 0, 0);
-        appCard.addView(creator, UiKit.fullWidth(this));
-        content.addView(appCard);
-
-        LinearLayout nowPlayingCard = UiKit.card(this);
-        nowPlayingCard.addView(UiKit.section(this, getString(R.string.now_playing)));
-        mediaTitle = UiKit.text(this, getString(R.string.nothing_playing), 20,
+        mediaTitle = UiKit.text(this, getString(R.string.nothing_playing), 24,
                 getColor(R.color.deck_text), true);
-        mediaTitle.setPadding(0, dp(6), 0, dp(2));
-        nowPlayingCard.addView(mediaTitle, UiKit.fullWidth(this));
+        mediaTitle.setMaxLines(2);
+        mediaTitle.setIncludeFontPadding(false);
+        mediaTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mediaTitle.setPadding(0, dp(10), 0, dp(4));
+        hero.addView(mediaTitle, UiKit.fullWidth(this));
         mediaSubtitle = UiKit.muted(this, "");
-        nowPlayingCard.addView(mediaSubtitle, UiKit.fullWidth(this));
-        playbackState = UiKit.text(this, getString(R.string.player_idle), 14,
+        mediaSubtitle.setMaxLines(1);
+        mediaSubtitle.setIncludeFontPadding(false);
+        mediaSubtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mediaSubtitle.setVisibility(android.view.View.GONE);
+        hero.addView(mediaSubtitle, UiKit.fullWidth(this));
+        playbackState = UiKit.text(this, getString(R.string.player_idle), 13,
                 getColor(R.color.deck_accent), true);
-        playbackState.setMaxLines(4);
-        playbackState.setPadding(0, dp(10), 0, dp(2));
-        nowPlayingCard.addView(playbackState, UiKit.fullWidth(this));
+        playbackState.setMaxLines(3);
+        playbackState.setIncludeFontPadding(false);
+        playbackState.setPadding(0, dp(6), 0, dp(2));
+        hero.addView(playbackState, UiKit.fullWidth(this));
         progress = UiKit.muted(this, "");
         progress.setTypeface(android.graphics.Typeface.MONOSPACE);
-        progress.setPadding(0, 0, 0, dp(8));
-        nowPlayingCard.addView(progress, UiKit.fullWidth(this));
+        progress.setTextSize(12);
+        progress.setIncludeFontPadding(false);
+        progress.setPadding(0, dp(2), 0, 0);
+        progress.setVisibility(android.view.View.GONE);
+        hero.addView(progress, UiKit.fullWidth(this));
+
         seekBar = UiKit.seekBar(this);
+        seekBar.setMinHeight(dp(32));
+        seekBar.setPadding(0, 0, 0, 0);
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
@@ -185,38 +175,107 @@ public final class MainActivity extends LocaleActivity {
                 render();
             }
         });
-        nowPlayingCard.addView(seekBar, UiKit.fullWidth(this));
-        content.addView(nowPlayingCard);
+        hero.addView(seekBar, UiKit.fullWidth(this));
 
-        LinearLayout controlsCard = UiKit.card(this);
-        controlsCard.addView(UiKit.section(this, getString(R.string.playback_controls)));
-        LinearLayout seekRow = UiKit.row(this);
-        Button back = UiKit.button(this, getString(R.string.back_10),
-                UiKit.ButtonStyle.SECONDARY);
+        LinearLayout controls = UiKit.row(this);
+        controls.setGravity(android.view.Gravity.CENTER);
+        Button back = UiKit.circleButton(this, "↺", 46, 18,
+                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+        back.setContentDescription(getString(R.string.back_10));
         back.setOnClickListener(v -> seekBy(-10_000));
-        Button forward = UiKit.button(this, getString(R.string.forward_10),
-                UiKit.ButtonStyle.SECONDARY);
-        forward.setOnClickListener(v -> seekBy(10_000));
-        seekRow.addView(back, UiKit.weighted(this));
-        seekRow.addView(forward, UiKit.weighted(this));
-        controlsCard.addView(seekRow, UiKit.fullWidth(this));
-
-        playPause = UiKit.button(this, getString(R.string.play), UiKit.ButtonStyle.PRIMARY);
+        playPause = UiKit.circleButton(this, "▶", 60, 22,
+                getColor(R.color.deck_accent), getColor(R.color.deck_accent_dark));
+        playPause.setContentDescription(getString(R.string.play));
         playPause.setOnClickListener(v -> togglePlayback());
-        controlsCard.addView(playPause, UiKit.fullWidth(this, 52));
-
-        LinearLayout carRow = UiKit.row(this);
-        Button stop = UiKit.button(this, getString(R.string.stop), UiKit.ButtonStyle.DANGER);
+        Button forward = UiKit.circleButton(this, "↻", 46, 18,
+                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+        forward.setContentDescription(getString(R.string.forward_10));
+        forward.setOnClickListener(v -> seekBy(10_000));
+        Button stop = UiKit.circleButton(this, "■", 46, 13,
+                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_danger));
+        stop.setContentDescription(getString(R.string.stop));
         stop.setOnClickListener(v -> stopPlayback());
-        carScreen = UiKit.button(this, getString(R.string.show_car_player),
+        LinearLayout.LayoutParams c1 = new LinearLayout.LayoutParams(dp(46), dp(46));
+        c1.setMarginEnd(dp(14));
+        LinearLayout.LayoutParams c2 = new LinearLayout.LayoutParams(dp(60), dp(60));
+        c2.setMarginEnd(dp(14));
+        LinearLayout.LayoutParams c3 = new LinearLayout.LayoutParams(dp(46), dp(46));
+        c3.setMarginEnd(dp(14));
+        controls.addView(back, c1);
+        controls.addView(playPause, c2);
+        controls.addView(forward, c3);
+        controls.addView(stop, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        LinearLayout.LayoutParams controlsParams = UiKit.fullWidth(this);
+        controlsParams.topMargin = dp(14);
+        hero.addView(controls, controlsParams);
+
+        carScreen = UiKit.button(this, getString(R.string.open_car_screen),
                 UiKit.ButtonStyle.SECONDARY);
         carScreen.setOnClickListener(v -> showCarScreen());
-        carRow.addView(stop, UiKit.weighted(this));
-        carRow.addView(carScreen, UiKit.weighted(this));
-        controlsCard.addView(carRow, UiKit.fullWidth(this));
-        content.addView(controlsCard);
+        LinearLayout.LayoutParams carParams = UiKit.fullWidth(this, 50);
+        carParams.topMargin = dp(14);
+        hero.addView(carScreen, carParams);
+
+        content.addView(UiKit.section(this, getString(R.string.sources)));
+
+        LinearLayout sourcesOne = UiKit.row(this);
+        LinearLayout iptv = UiKit.tile(this, "▭", getString(R.string.iptv_open),
+                getColor(R.color.deck_accent));
+        iptv.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, IptvActivity.class)));
+        LinearLayout youtube = UiKit.tile(this, "▶", getString(R.string.youtube_open),
+                getColor(R.color.deck_danger));
+        youtube.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, YouTubeActivity.class)));
+        sourcesOne.addView(iptv, UiKit.weighted(this));
+        sourcesOne.addView(youtube, UiKit.weighted(this));
+        content.addView(sourcesOne, UiKit.fullWidth(this));
+
+        LinearLayout sourcesTwo = UiKit.row(this);
+        LinearLayout local = UiKit.tile(this, "↓", getString(R.string.local_open),
+                getColor(R.color.deck_success));
+        local.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, LocalMediaActivity.class)));
+        LinearLayout news = UiKit.tile(this, "≡", getString(R.string.news_weather_open),
+                getColor(R.color.deck_amber));
+        news.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, NewsWeatherActivity.class)));
+        sourcesTwo.addView(local, UiKit.weighted(this));
+        sourcesTwo.addView(news, UiKit.weighted(this));
+        content.addView(sourcesTwo, UiKit.fullWidth(this));
+
+        Button demo = UiKit.button(this, getString(R.string.play_demo),
+                UiKit.ButtonStyle.GHOST);
+        demo.setOnClickListener(v -> playDemo());
+        LinearLayout.LayoutParams demoParams = UiKit.fullWidth(this, 46);
+        demoParams.topMargin = dp(6);
+        demoParams.bottomMargin = dp(12);
+        content.addView(demo, demoParams);
+
+        content.addView(UiKit.section(this, getString(R.string.app_name)));
+        LinearLayout appRow = UiKit.row(this);
+        LinearLayout language = UiKit.tile(this, "Aa", getString(R.string.language_open),
+                getColor(R.color.deck_accent));
+        language.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, LanguageActivity.class)));
+        LinearLayout updates = UiKit.tile(this, "↻", getString(R.string.updates_open),
+                getColor(R.color.deck_amber));
+        updates.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, UpdateActivity.class)));
+        appRow.addView(language, UiKit.weighted(this));
+        appRow.addView(updates, UiKit.weighted(this));
+        content.addView(appRow, UiKit.fullWidth(this));
+
+        TextView creator = UiKit.muted(this, getString(R.string.created_by));
+        creator.setTextSize(11);
+        creator.setGravity(android.view.Gravity.CENTER);
+        creator.setPadding(0, dp(14), 0, dp(4));
+        content.addView(creator, UiKit.fullWidth(this));
 
         setContentView(screen);
+        screen.setFocusableInTouchMode(true);
+        screen.requestFocus();
+        scroll.post(() -> scroll.scrollTo(0, 0));
         UiKit.applySystemBarInsets(screen);
         requestNotificationPermission();
         client = new PlaybackClient(this);
@@ -378,15 +437,21 @@ public final class MainActivity extends LocaleActivity {
         boolean carConnected = CarConnectionState.isConnected(this);
         int carState = !carConnected
                 ? R.string.car_not_connected
-                : CarSessionState.carVisible ? R.string.car_visible : R.string.car_connected;
+                : CarSessionState.carVisible ? R.string.phone_pill_visible
+                : R.string.phone_pill_connected;
         carConnection.setText(carState);
-        carConnection.setTextColor(getColor(carConnected
-                ? R.color.deck_accent : R.color.deck_danger));
+        int pillTint = carConnected ? getColor(R.color.deck_success)
+                : getColor(R.color.deck_danger);
+        carConnection.setTextColor(pillTint);
+        carDot.setTextColor(pillTint);
+        carPill.setBackground(UiKit.shape(UiKit.withAlpha(pillTint, 28), dp(20),
+                UiKit.withAlpha(pillTint, 85), dp(1)));
         playbackState.setTextColor(getColor(R.color.deck_accent));
 
         if (CarSessionState.youtubeActive) {
             mediaTitle.setText(CarSessionState.youtubeTitle);
             mediaSubtitle.setText(R.string.youtube_official_player);
+            mediaSubtitle.setVisibility(android.view.View.VISIBLE);
             if (CarSessionState.YOUTUBE_NO_INTERNET.equals(CarSessionState.youtubeError)) {
                 playbackState.setText(R.string.youtube_no_internet);
                 playbackState.setTextColor(getColor(R.color.deck_danger));
@@ -410,16 +475,17 @@ public final class MainActivity extends LocaleActivity {
                 progress.setText(getString(R.string.playback_progress,
                         formatTime(CarSessionState.youtubePositionMs),
                         formatTime(CarSessionState.youtubeDurationMs)));
+                progress.setVisibility(android.view.View.VISIBLE);
                 updateSeek(CarSessionState.youtubePositionMs,
                         CarSessionState.youtubeDurationMs);
             } else {
-                progress.setText("");
+                progress.setVisibility(android.view.View.GONE);
                 updateSeek(0, 0);
             }
             playPause.setText(CarSessionState.YOUTUBE_NO_INTERNET.equals(
                     CarSessionState.youtubeError)
-                    ? R.string.youtube_retry
-                    : CarSessionState.youtubeState == 1 ? R.string.pause : R.string.play);
+                    ? "↻"
+                    : CarSessionState.youtubeState == 1 ? "❚❚" : "▶");
             playPause.setEnabled(true);
             carScreen.setEnabled(true);
             return;
@@ -428,9 +494,9 @@ public final class MainActivity extends LocaleActivity {
         MediaController controller = client == null ? null : client.get();
         if (controller == null) {
             mediaTitle.setText(R.string.player_starting);
-            mediaSubtitle.setText("");
+            mediaSubtitle.setVisibility(android.view.View.GONE);
             playbackState.setText(R.string.player_connecting);
-            progress.setText("");
+            progress.setVisibility(android.view.View.GONE);
             updateSeek(0, 0);
             playPause.setEnabled(false);
             carScreen.setEnabled(false);
@@ -444,14 +510,16 @@ public final class MainActivity extends LocaleActivity {
             CharSequence subtitle = item.mediaMetadata.artist;
             mediaTitle.setText(title == null ? getString(R.string.untitled) : title);
             mediaSubtitle.setText(subtitle == null ? "" : subtitle);
+            mediaSubtitle.setVisibility(android.text.TextUtils.isEmpty(subtitle)
+                    ? android.view.View.GONE : android.view.View.VISIBLE);
         } else {
             mediaTitle.setText(R.string.nothing_playing);
-            mediaSubtitle.setText("");
+            mediaSubtitle.setVisibility(android.view.View.GONE);
         }
 
         if (!hasItem) {
             playbackState.setText(R.string.player_idle);
-            progress.setText("");
+            progress.setVisibility(android.view.View.GONE);
             updateSeek(0, 0);
         } else if (controller.getPlaybackState() == Player.STATE_BUFFERING) {
             playbackState.setText(R.string.player_buffering);
@@ -468,12 +536,13 @@ public final class MainActivity extends LocaleActivity {
             progress.setText(getString(R.string.playback_progress,
                     formatTime(controller.getCurrentPosition()),
                     formatTime(controller.getDuration())));
+            progress.setVisibility(android.view.View.VISIBLE);
             updateSeek(controller.getCurrentPosition(), controller.getDuration());
         } else {
-            progress.setText("");
+            progress.setVisibility(android.view.View.GONE);
             updateSeek(0, 0);
         }
-        playPause.setText(controller.isPlaying() ? R.string.pause : R.string.play);
+        playPause.setText(controller.isPlaying() ? "❚❚" : "▶");
         playPause.setEnabled(true);
         carScreen.setEnabled(hasItem);
     }
@@ -505,6 +574,8 @@ public final class MainActivity extends LocaleActivity {
         boolean available = durationMs > 0;
         seekBar.setEnabled(available);
         seekBar.setAlpha(available ? 1f : 0.4f);
+        seekBar.setVisibility(available
+                ? android.view.View.VISIBLE : android.view.View.GONE);
         if (seeking) {
             return;
         }

@@ -23,16 +23,22 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.CheckedTextView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 public final class YouTubeActivity extends LocaleActivity {
@@ -134,6 +140,7 @@ public final class YouTubeActivity extends LocaleActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView webView;
+    private FrameLayout webFrame;
     private EditText videoInput;
     private EditText searchInput;
     private TextView status;
@@ -147,8 +154,29 @@ public final class YouTubeActivity extends LocaleActivity {
     private Button playbackPlayPause;
     private Button playbackStop;
     private Button playbackCar;
+    private Button playbackExpand;
+    private LinearLayout playbackBody;
+    private boolean playbackExpanded;
     private boolean playbackSeeking;
     private boolean destroyed;
+
+    private LinearLayout accountCard;
+    private LinearLayout accountList;
+    private TextView accountStatus;
+    private TextView accountNote;
+    private TextView subscriptionsHeader;
+    private EditText clientIdInput;
+    private Button accountLogin;
+    private Button accountLogout;
+    private Button channelBack;
+    private Button loadMoreSubscriptions;
+    private YouTubeAuth youtubeAuth;
+    private final ExecutorService accountExecutor = Executors.newSingleThreadExecutor();
+    private final List<YouTubeData.Subscription> subscriptions = new ArrayList<>();
+    private String subscriptionsPageToken = "";
+    private boolean subscriptionsLoaded;
+    private boolean loadingSubscriptions;
+    private boolean channelOpen;
 
     private final Runnable refresh = new Runnable() {
         @Override
@@ -165,20 +193,35 @@ public final class YouTubeActivity extends LocaleActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        youtubeAuth = new YouTubeAuth(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(getColor(R.color.deck_background));
+        root.setBackground(UiKit.appBackground(this));
         int padding = UiKit.dp(this, 12);
         root.setPadding(padding, padding, padding, padding);
 
-        LinearLayout header = UiKit.card(this);
-        header.addView(UiKit.eyebrow(this, "AZAUTO"));
-        header.addView(UiKit.title(this, getString(R.string.youtube_title)));
-        header.addView(UiKit.muted(this, getString(R.string.youtube_note)),
-                UiKit.fullWidth(this));
-        connectionStatus = UiKit.status(this, "");
-        header.addView(connectionStatus, UiKit.fullWidth(this));
-        root.addView(header);
+        LinearLayout headerRow = UiKit.row(this);
+        LinearLayout headerText = new LinearLayout(this);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+        headerText.addView(UiKit.eyebrow(this, "AZAUTO"));
+        headerText.addView(UiKit.text(this, getString(R.string.youtube_title), 20,
+                getColor(R.color.deck_text), true));
+        headerRow.addView(headerText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        connectionStatus = UiKit.text(this, "", 11, getColor(R.color.deck_accent), true);
+        connectionStatus.setGravity(Gravity.CENTER);
+        connectionStatus.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 6),
+                UiKit.dp(this, 10), UiKit.dp(this, 6));
+        connectionStatus.setBackground(UiKit.shape(UiKit.withAlpha(0xFF00D2FF, 24),
+                UiKit.dp(this, 18), UiKit.withAlpha(0xFF00D2FF, 80), UiKit.dp(this, 1)));
+        headerRow.addView(connectionStatus);
+        root.addView(headerRow, UiKit.fullWidth(this));
+        TextView note = UiKit.muted(this, getString(R.string.youtube_note));
+        note.setTextSize(11);
+        note.setMaxLines(1);
+        note.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        note.setPadding(0, UiKit.dp(this, 2), 0, UiKit.dp(this, 4));
+        root.addView(note, UiKit.fullWidth(this));
 
         LinearLayout toolbar = UiKit.row(this);
         backButton = toolbarButton(toolbar, getString(R.string.youtube_back),
@@ -188,7 +231,9 @@ public final class YouTubeActivity extends LocaleActivity {
         toolbarButton(toolbar, getString(R.string.youtube_reload), v -> webView.reload());
         pasteLinkButton = toolbarButton(toolbar, getString(R.string.youtube_paste_link),
                 v -> toggleLinkCard());
-        root.addView(toolbar, UiKit.fullWidth(this, 52));
+        toolbarButton(toolbar, getString(R.string.youtube_account),
+                v -> toggleAccountView());
+        root.addView(toolbar, UiKit.fullWidth(this, 46));
 
         LinearLayout searchRow = UiKit.row(this);
         searchInput = UiKit.input(this, getString(R.string.youtube_search_hint), false);
@@ -212,9 +257,9 @@ public final class YouTubeActivity extends LocaleActivity {
                 UiKit.ButtonStyle.PRIMARY);
         search.setOnClickListener(v -> searchYouTube());
         searchRow.addView(search, UiKit.weighted(this));
-        root.addView(searchRow, UiKit.fullWidth(this, 52));
+        root.addView(searchRow, UiKit.fullWidth(this, 46));
 
-        FrameLayout webFrame = new FrameLayout(this);
+        webFrame = new FrameLayout(this);
         webFrame.setBackground(UiKit.shape(Color.BLACK, UiKit.dp(this, 18),
                 getColor(R.color.deck_border), UiKit.dp(this, 1)));
         webFrame.setClipToOutline(true);
@@ -238,23 +283,147 @@ public final class YouTubeActivity extends LocaleActivity {
         linkCard.setVisibility(View.GONE);
         root.addView(linkCard);
 
+        accountCard = UiKit.card(this);
+        accountCard.setVisibility(View.GONE);
+        LinearLayout accountHeader = UiKit.row(this);
+        accountHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView accountTitle = UiKit.section(this, getString(R.string.youtube_account_title));
+        accountTitle.setTextSize(13);
+        accountHeader.addView(accountTitle, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button closeAccount = UiKit.circleButton(this, "✕", 36, 15,
+                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+        closeAccount.setContentDescription(getString(R.string.youtube_account_close));
+        closeAccount.setOnClickListener(v -> closeAccountView());
+        accountHeader.addView(closeAccount, new LinearLayout.LayoutParams(
+                UiKit.dp(this, 36), UiKit.dp(this, 36)));
+        accountCard.addView(accountHeader, UiKit.fullWidth(this));
+
+        accountStatus = UiKit.text(this, "", 12, getColor(R.color.deck_accent), true);
+        accountStatus.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 6));
+        accountCard.addView(accountStatus, UiKit.fullWidth(this));
+
+        LinearLayout clientRow = UiKit.row(this);
+        clientIdInput = UiKit.input(this, getString(R.string.youtube_client_id_hint), false);
+        clientIdInput.setSingleLine(true);
+        clientIdInput.setTextSize(11);
+        clientIdInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        clientRow.addView(clientIdInput, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button clientIdSave = UiKit.button(this, getString(R.string.youtube_client_id_save),
+                UiKit.ButtonStyle.SECONDARY);
+        clientIdSave.setTextSize(12);
+        clientIdSave.setOnClickListener(v -> saveClientId());
+        clientRow.addView(clientIdSave, UiKit.weighted(this));
+        accountCard.addView(clientRow, UiKit.fullWidth(this));
+
+        accountNote = UiKit.muted(this, getString(R.string.youtube_account_note));
+        accountNote.setTextSize(11);
+        accountCard.addView(accountNote, UiKit.fullWidth(this));
+
+        LinearLayout accountButtons = UiKit.row(this);
+        accountLogin = UiKit.button(this, getString(R.string.youtube_login),
+                UiKit.ButtonStyle.PRIMARY);
+        accountLogin.setTextSize(12);
+        accountLogin.setOnClickListener(v -> startLogin());
+        accountLogout = UiKit.button(this, getString(R.string.youtube_logout),
+                UiKit.ButtonStyle.SECONDARY);
+        accountLogout.setTextSize(12);
+        accountLogout.setOnClickListener(v -> logoutAccount());
+        accountButtons.addView(accountLogin, UiKit.weighted(this));
+        accountButtons.addView(accountLogout, UiKit.weighted(this));
+        accountCard.addView(accountButtons, UiKit.fullWidth(this, 46));
+
+        subscriptionsHeader = UiKit.section(this, getString(R.string.youtube_subscriptions));
+        subscriptionsHeader.setTextSize(12);
+        accountCard.addView(subscriptionsHeader, UiKit.fullWidth(this));
+
+        channelBack = UiKit.button(this, getString(R.string.youtube_channel_back),
+                UiKit.ButtonStyle.GHOST);
+        channelBack.setTextSize(12);
+        channelBack.setVisibility(View.GONE);
+        channelBack.setOnClickListener(v -> showSubscriptions());
+        accountCard.addView(channelBack, UiKit.fullWidth(this, 40));
+
+        ScrollView accountScroll = new ScrollView(this);
+        accountScroll.setFillViewport(false);
+        accountList = new LinearLayout(this);
+        accountList.setOrientation(LinearLayout.VERTICAL);
+        accountList.setPadding(0, UiKit.dp(this, 4), 0, UiKit.dp(this, 4));
+        accountScroll.addView(accountList);
+        accountCard.addView(accountScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        loadMoreSubscriptions = UiKit.button(this, getString(R.string.youtube_load_more),
+                UiKit.ButtonStyle.SECONDARY);
+        loadMoreSubscriptions.setTextSize(12);
+        loadMoreSubscriptions.setVisibility(View.GONE);
+        loadMoreSubscriptions.setOnClickListener(v -> loadSubscriptions(true));
+        accountCard.addView(loadMoreSubscriptions, UiKit.fullWidth(this, 44));
+
+        root.addView(accountCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
         LinearLayout playbackCard = UiKit.card(this);
-        playbackCard.addView(UiKit.section(this, getString(R.string.youtube_phone_controls)));
-        playbackTitle = UiKit.text(this, getString(R.string.youtube_choose_video), 18,
+        LinearLayout playbackHeader = UiKit.row(this);
+        LinearLayout playbackText = new LinearLayout(this);
+        playbackText.setOrientation(LinearLayout.VERTICAL);
+        TextView controlsLabel = UiKit.section(this,
+                getString(R.string.youtube_phone_controls));
+        controlsLabel.setTextSize(11);
+        playbackText.addView(controlsLabel);
+        playbackTitle = UiKit.text(this, getString(R.string.youtube_choose_video), 14,
                 getColor(R.color.deck_text), true);
-        playbackTitle.setMaxLines(2);
+        playbackTitle.setMaxLines(1);
         playbackTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        playbackCard.addView(playbackTitle, UiKit.fullWidth(this));
-        status = UiKit.text(this, getString(R.string.youtube_controller_only), 13,
-                getColor(R.color.deck_accent), true);
-        status.setMaxLines(3);
-        status.setPadding(0, UiKit.dp(this, 4), 0, UiKit.dp(this, 4));
-        playbackCard.addView(status, UiKit.fullWidth(this));
+        playbackText.addView(playbackTitle);
+        status = UiKit.text(this, getString(R.string.youtube_controller_only), 11,
+                getColor(R.color.deck_muted), true);
+        status.setMaxLines(1);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        playbackText.addView(status);
+        playbackHeader.addView(playbackText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        playbackPlayPause = UiKit.circleButton(this, "▶", 44, 17,
+                getColor(R.color.deck_accent), getColor(R.color.deck_accent_dark));
+        playbackPlayPause.setContentDescription(getString(R.string.play));
+        playbackPlayPause.setOnClickListener(v -> toggleYouTube());
+        playbackStop = UiKit.circleButton(this, "■", 44, 15,
+                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_danger));
+        playbackStop.setContentDescription(getString(R.string.stop));
+        playbackStop.setOnClickListener(v -> stopYouTube());
+        playbackExpand = UiKit.circleButton(this, "▾", 40, 16,
+                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+        playbackExpand.setContentDescription(getString(R.string.playback_controls));
+        playbackExpand.setOnClickListener(v -> setPlaybackExpanded(!playbackExpanded));
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(UiKit.dp(this, 44),
+                UiKit.dp(this, 44));
+        p1.setMarginStart(UiKit.dp(this, 6));
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(UiKit.dp(this, 44),
+                UiKit.dp(this, 44));
+        p2.setMarginStart(UiKit.dp(this, 6));
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(UiKit.dp(this, 40),
+                UiKit.dp(this, 40));
+        p3.setMarginStart(UiKit.dp(this, 6));
+        playbackHeader.addView(playbackPlayPause, p1);
+        playbackHeader.addView(playbackStop, p2);
+        playbackHeader.addView(playbackExpand, p3);
+        playbackCard.addView(playbackHeader, UiKit.fullWidth(this));
+
+        playbackBody = new LinearLayout(this);
+        playbackBody.setOrientation(LinearLayout.VERTICAL);
+        playbackCard.addView(playbackBody, UiKit.fullWidth(this));
         playbackProgress = UiKit.muted(this, "");
         playbackProgress.setTypeface(Typeface.MONOSPACE);
+        playbackProgress.setTextSize(11);
         playbackProgress.setGravity(Gravity.END);
-        playbackCard.addView(playbackProgress, UiKit.fullWidth(this));
+        playbackProgress.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        playbackBody.addView(playbackProgress, UiKit.fullWidth(this));
         playbackSeek = UiKit.seekBar(this);
+        playbackSeek.setMinHeight(UiKit.dp(this, 32));
+        playbackSeek.setPadding(0, 0, 0, 0);
         playbackSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
@@ -272,36 +441,26 @@ public final class YouTubeActivity extends LocaleActivity {
                 renderPlayback();
             }
         });
-        playbackCard.addView(playbackSeek, UiKit.fullWidth(this));
+        playbackBody.addView(playbackSeek, UiKit.fullWidth(this));
 
-        LinearLayout seekRow = UiKit.row(this);
+        LinearLayout bodyRow = UiKit.row(this);
         Button back = UiKit.button(this, getString(R.string.back_10),
                 UiKit.ButtonStyle.SECONDARY);
-        back.setTextSize(13);
+        back.setTextSize(12);
         back.setOnClickListener(v -> seekYouTubeBy(-10));
-        playbackPlayPause = UiKit.button(this, getString(R.string.play),
-                UiKit.ButtonStyle.PRIMARY);
-        playbackPlayPause.setTextSize(15);
-        playbackPlayPause.setOnClickListener(v -> toggleYouTube());
         Button forward = UiKit.button(this, getString(R.string.forward_10),
                 UiKit.ButtonStyle.SECONDARY);
-        forward.setTextSize(13);
+        forward.setTextSize(12);
         forward.setOnClickListener(v -> seekYouTubeBy(10));
-        seekRow.addView(back, UiKit.weighted(this));
-        seekRow.addView(playbackPlayPause, UiKit.weighted(this));
-        seekRow.addView(forward, UiKit.weighted(this));
-        playbackCard.addView(seekRow, UiKit.fullWidth(this, 52));
-
-        LinearLayout navRow = UiKit.row(this);
-        playbackStop = UiKit.button(this, getString(R.string.stop),
-                UiKit.ButtonStyle.DANGER);
-        playbackStop.setOnClickListener(v -> stopYouTube());
         playbackCar = UiKit.button(this, getString(R.string.show_car_player),
                 UiKit.ButtonStyle.SECONDARY);
+        playbackCar.setTextSize(12);
         playbackCar.setOnClickListener(v -> showCarPlayer());
-        navRow.addView(playbackStop, UiKit.weighted(this));
-        navRow.addView(playbackCar, UiKit.weighted(this));
-        playbackCard.addView(navRow, UiKit.fullWidth(this, 52));
+        bodyRow.addView(back, UiKit.weighted(this));
+        bodyRow.addView(forward, UiKit.weighted(this));
+        bodyRow.addView(playbackCar, UiKit.weighted(this));
+        playbackBody.addView(bodyRow, UiKit.fullWidth(this, 46));
+        playbackBody.setVisibility(View.GONE);
         root.addView(playbackCard);
 
         setContentView(root);
@@ -313,7 +472,9 @@ public final class YouTubeActivity extends LocaleActivity {
     private Button toolbarButton(LinearLayout toolbar, String label,
                                  View.OnClickListener listener) {
         Button button = UiKit.button(this, label, UiKit.ButtonStyle.SECONDARY);
-        button.setTextSize(13);
+        button.setTextSize(11);
+        button.setSingleLine(true);
+        button.setEllipsize(android.text.TextUtils.TruncateAt.END);
         button.setOnClickListener(listener);
         toolbar.addView(button, UiKit.weighted(this));
         return button;
@@ -520,6 +681,12 @@ public final class YouTubeActivity extends LocaleActivity {
         hideKeyboard(searchInput);
     }
 
+    private void setPlaybackExpanded(boolean expanded) {
+        playbackExpanded = expanded;
+        playbackBody.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        playbackExpand.setText(expanded ? "▴" : "▾");
+    }
+
     private void toggleLinkCard() {
         boolean show = linkCard.getVisibility() != View.VISIBLE;
         linkCard.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -529,8 +696,273 @@ public final class YouTubeActivity extends LocaleActivity {
         }
     }
 
+    private void toggleAccountView() {
+        if (accountCard.getVisibility() == View.VISIBLE) {
+            closeAccountView();
+        } else {
+            openAccountView();
+        }
+    }
+
+    private void openAccountView() {
+        linkCard.setVisibility(View.GONE);
+        pasteLinkButton.setText(R.string.youtube_paste_link);
+        webFrame.setVisibility(View.GONE);
+        accountCard.setVisibility(View.VISIBLE);
+        clientIdInput.clearFocus();
+        accountCard.setFocusableInTouchMode(true);
+        accountCard.requestFocus();
+        hideKeyboard(clientIdInput);
+        refreshAccountState();
+        if (youtubeAuth.isSignedIn() && !subscriptionsLoaded && !loadingSubscriptions) {
+            loadSubscriptions(false);
+        }
+    }
+
+    private void closeAccountView() {
+        accountCard.setVisibility(View.GONE);
+        webFrame.setVisibility(View.VISIBLE);
+    }
+
+    private void refreshAccountState() {
+        boolean hasClient = youtubeAuth.clientId().endsWith(".apps.googleusercontent.com");
+        boolean signedIn = youtubeAuth.isSignedIn();
+        clientIdInput.setText(youtubeAuth.clientId());
+        accountLogin.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+        accountLogout.setVisibility(signedIn ? View.VISIBLE : View.GONE);
+        subscriptionsHeader.setVisibility(signedIn ? View.VISIBLE : View.GONE);
+        loadMoreSubscriptions.setVisibility(
+                signedIn && !channelOpen && !subscriptionsPageToken.isEmpty()
+                        ? View.VISIBLE : View.GONE);
+        if (!hasClient) {
+            accountStatus.setText(R.string.youtube_account_setup);
+            accountStatus.setTextColor(getColor(R.color.deck_muted));
+        } else if (signedIn) {
+            String channel = youtubeAuth.channelTitle();
+            accountStatus.setText(channel.isEmpty()
+                    ? getString(R.string.youtube_signed_in_as, "Google")
+                    : getString(R.string.youtube_signed_in_as, channel));
+            accountStatus.setTextColor(getColor(R.color.deck_accent));
+        } else {
+            accountStatus.setText(R.string.youtube_account_signed_out);
+            accountStatus.setTextColor(getColor(R.color.deck_muted));
+        }
+    }
+
+    private void saveClientId() {
+        String value = clientIdInput.getText().toString().trim();
+        if (!value.endsWith(".apps.googleusercontent.com")) {
+            Toast.makeText(this, R.string.youtube_client_id_invalid, Toast.LENGTH_LONG).show();
+            return;
+        }
+        youtubeAuth.setClientId(value);
+        Toast.makeText(this, R.string.youtube_client_id_saved, Toast.LENGTH_SHORT).show();
+        refreshAccountState();
+    }
+
+    private void startLogin() {
+        if (!youtubeAuth.clientId().endsWith(".apps.googleusercontent.com")) {
+            Toast.makeText(this, R.string.youtube_client_id_invalid, Toast.LENGTH_LONG).show();
+            clientIdInput.requestFocus();
+            return;
+        }
+        accountStatus.setText(R.string.youtube_login_started);
+        accountStatus.setTextColor(getColor(R.color.deck_accent));
+        youtubeAuth.signIn(this, (success, message) -> handler.post(() -> {
+            if (destroyed) {
+                return;
+            }
+            if (success) {
+                subscriptions.clear();
+                subscriptionsPageToken = "";
+                subscriptionsLoaded = false;
+                channelOpen = false;
+                accountList.removeAllViews();
+                refreshAccountState();
+                loadSubscriptions(false);
+            } else {
+                accountStatus.setText(message);
+                accountStatus.setTextColor(getColor(R.color.deck_danger));
+            }
+        }));
+    }
+
+    private void logoutAccount() {
+        youtubeAuth.signOut();
+        clearAccountLists();
+        Toast.makeText(this, R.string.youtube_signed_out, Toast.LENGTH_SHORT).show();
+        refreshAccountState();
+    }
+
+    private void clearAccountLists() {
+        subscriptions.clear();
+        subscriptionsPageToken = "";
+        subscriptionsLoaded = false;
+        channelOpen = false;
+        accountList.removeAllViews();
+        channelBack.setVisibility(View.GONE);
+        loadMoreSubscriptions.setVisibility(View.GONE);
+    }
+
+    private void handleSessionExpired() {
+        youtubeAuth.signOut();
+        clearAccountLists();
+        refreshAccountState();
+        accountStatus.setText(R.string.youtube_session_expired);
+        accountStatus.setTextColor(getColor(R.color.deck_danger));
+    }
+
+    private void loadSubscriptions(boolean more) {
+        if (loadingSubscriptions) {
+            return;
+        }
+        loadingSubscriptions = true;
+        channelOpen = false;
+        channelBack.setVisibility(View.GONE);
+        loadMoreSubscriptions.setVisibility(View.GONE);
+        accountStatus.setText(R.string.youtube_subscriptions_loading);
+        accountStatus.setTextColor(getColor(R.color.deck_accent));
+        accountExecutor.execute(() -> {
+            try {
+                String token = youtubeAuth.accessToken();
+                YouTubeData.Page<YouTubeData.Subscription> page =
+                        YouTubeData.subscriptions(token, more ? subscriptionsPageToken : "");
+                handler.post(() -> {
+                    if (destroyed) {
+                        return;
+                    }
+                    loadingSubscriptions = false;
+                    if (!more) {
+                        subscriptions.clear();
+                    }
+                    subscriptions.addAll(page.items);
+                    subscriptionsPageToken = page.nextPageToken;
+                    subscriptionsLoaded = true;
+                    renderSubscriptions();
+                });
+            } catch (YouTubeData.AuthExpiredException expired) {
+                handler.post(() -> {
+                    loadingSubscriptions = false;
+                    if (!destroyed) {
+                        handleSessionExpired();
+                    }
+                });
+            } catch (YouTubeData.QuotaException quota) {
+                handler.post(() -> {
+                    loadingSubscriptions = false;
+                    if (!destroyed) {
+                        accountStatus.setText(R.string.youtube_quota_exceeded);
+                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+            } catch (Exception error) {
+                handler.post(() -> {
+                    loadingSubscriptions = false;
+                    if (!destroyed) {
+                        accountStatus.setText(getString(R.string.youtube_login_failed,
+                                String.valueOf(error.getMessage())));
+                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+            }
+        });
+    }
+
+    private void renderSubscriptions() {
+        channelOpen = false;
+        channelBack.setVisibility(View.GONE);
+        accountList.removeAllViews();
+        subscriptionsHeader.setVisibility(View.VISIBLE);
+        subscriptionsHeader.setText(subscriptions.isEmpty()
+                ? getString(R.string.youtube_subscriptions)
+                : getString(R.string.youtube_subscriptions_loaded, subscriptions.size()));
+        if (subscriptions.isEmpty()) {
+            accountStatus.setText(R.string.youtube_subscriptions_empty);
+            accountStatus.setTextColor(getColor(R.color.deck_muted));
+        } else {
+            accountStatus.setText("");
+        }
+        for (YouTubeData.Subscription subscription : subscriptions) {
+            CheckedTextView row = UiKit.listItem(this, subscription.title,
+                    getString(R.string.youtube_channel_label));
+            row.setOnClickListener(v -> openChannel(subscription));
+            LinearLayout.LayoutParams params = UiKit.fullWidth(this);
+            params.bottomMargin = UiKit.dp(this, 8);
+            accountList.addView(row, params);
+        }
+        loadMoreSubscriptions.setVisibility(
+                subscriptionsPageToken.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void showSubscriptions() {
+        channelOpen = false;
+        renderSubscriptions();
+    }
+
+    private void openChannel(YouTubeData.Subscription subscription) {
+        channelOpen = true;
+        channelBack.setVisibility(View.VISIBLE);
+        subscriptionsHeader.setText(subscription.title);
+        loadMoreSubscriptions.setVisibility(View.GONE);
+        accountList.removeAllViews();
+        accountStatus.setText(getString(R.string.youtube_channel_loading, subscription.title));
+        accountStatus.setTextColor(getColor(R.color.deck_accent));
+        accountExecutor.execute(() -> {
+            try {
+                String token = youtubeAuth.accessToken();
+                YouTubeData.Page<YouTubeData.Video> page =
+                        YouTubeData.uploads(token, subscription.channelId);
+                handler.post(() -> {
+                    if (destroyed || !channelOpen) {
+                        return;
+                    }
+                    accountList.removeAllViews();
+                    if (page.items.isEmpty()) {
+                        accountStatus.setText(R.string.youtube_channel_empty);
+                        accountStatus.setTextColor(getColor(R.color.deck_muted));
+                        return;
+                    }
+                    accountStatus.setText("");
+                    for (YouTubeData.Video video : page.items) {
+                        CheckedTextView row = UiKit.listItem(this, video.title,
+                                video.channel.isEmpty()
+                                        ? getString(R.string.youtube_video_label)
+                                        : video.channel);
+                        row.setOnClickListener(v -> playVideo(video.videoId, "", video.title));
+                        LinearLayout.LayoutParams params = UiKit.fullWidth(this);
+                        params.bottomMargin = UiKit.dp(this, 8);
+                        accountList.addView(row, params);
+                    }
+                });
+            } catch (YouTubeData.AuthExpiredException expired) {
+                handler.post(() -> {
+                    if (!destroyed) {
+                        handleSessionExpired();
+                    }
+                });
+            } catch (YouTubeData.QuotaException quota) {
+                handler.post(() -> {
+                    if (!destroyed) {
+                        accountStatus.setText(R.string.youtube_quota_exceeded);
+                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+            } catch (Exception error) {
+                handler.post(() -> {
+                    if (!destroyed) {
+                        accountStatus.setText(getString(R.string.youtube_login_failed,
+                                String.valueOf(error.getMessage())));
+                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                    }
+                });
+            }
+        });
+    }
+
     private void navigateBack() {
-        if (linkCard.getVisibility() == View.VISIBLE) {
+        if (accountCard.getVisibility() == View.VISIBLE) {
+            closeAccountView();
+        } else if (linkCard.getVisibility() == View.VISIBLE) {
             toggleLinkCard();
         } else if (webView.canGoBack()) {
             webView.goBack();
@@ -547,10 +979,12 @@ public final class YouTubeActivity extends LocaleActivity {
 
     private void updateConnectionStatus() {
         boolean connected = CarConnectionState.isConnected(this);
-        connectionStatus.setText(connected ? R.string.youtube_car_connected
+        connectionStatus.setText(connected ? R.string.phone_pill_connected
                 : R.string.car_not_connected);
-        connectionStatus.setTextColor(getColor(connected
-                ? R.color.deck_accent : R.color.deck_danger));
+        int tint = getColor(connected ? R.color.deck_accent : R.color.deck_danger);
+        connectionStatus.setTextColor(tint);
+        connectionStatus.setBackground(UiKit.shape(UiKit.withAlpha(tint, 24),
+                UiKit.dp(this, 18), UiKit.withAlpha(tint, 80), UiKit.dp(this, 1)));
     }
 
     private void renderPlayback() {
@@ -562,9 +996,9 @@ public final class YouTubeActivity extends LocaleActivity {
             playbackTitle.setText(R.string.youtube_choose_video);
             status.setText(R.string.youtube_controller_only);
             status.setTextColor(getColor(R.color.deck_muted));
-            playbackProgress.setText("");
+            playbackProgress.setVisibility(View.GONE);
             updatePlaybackSeek(0, 0);
-            playbackPlayPause.setText(R.string.play);
+            playbackPlayPause.setText("▶");
             playbackPlayPause.setEnabled(false);
             playbackStop.setEnabled(false);
             playbackCar.setEnabled(CarConnectionState.isConnected(this));
@@ -594,16 +1028,17 @@ public final class YouTubeActivity extends LocaleActivity {
             playbackProgress.setText(getString(R.string.playback_progress,
                     formatTime(CarSessionState.youtubePositionMs),
                     formatTime(CarSessionState.youtubeDurationMs)));
+            playbackProgress.setVisibility(View.VISIBLE);
             updatePlaybackSeek(CarSessionState.youtubePositionMs,
                     CarSessionState.youtubeDurationMs);
         } else {
-            playbackProgress.setText("");
+            playbackProgress.setVisibility(View.GONE);
             updatePlaybackSeek(0, 0);
         }
         playbackPlayPause.setText(CarSessionState.YOUTUBE_NO_INTERNET.equals(
                 CarSessionState.youtubeError)
-                ? R.string.youtube_retry
-                : CarSessionState.youtubeState == 1 ? R.string.pause : R.string.play);
+                ? "↻"
+                : CarSessionState.youtubeState == 1 ? "❚❚" : "▶");
         playbackPlayPause.setEnabled(CarConnectionState.isConnected(this));
         playbackStop.setEnabled(true);
         playbackCar.setEnabled(CarConnectionState.isConnected(this));
@@ -649,6 +1084,7 @@ public final class YouTubeActivity extends LocaleActivity {
         boolean available = durationMs > 0;
         playbackSeek.setEnabled(available);
         playbackSeek.setAlpha(available ? 1f : 0.4f);
+        playbackSeek.setVisibility(available ? View.VISIBLE : View.GONE);
         if (playbackSeeking) {
             return;
         }
@@ -802,7 +1238,9 @@ public final class YouTubeActivity extends LocaleActivity {
 
     @Override
     public void onBackPressed() {
-        if (linkCard.getVisibility() == View.VISIBLE) {
+        if (accountCard != null && accountCard.getVisibility() == View.VISIBLE) {
+            closeAccountView();
+        } else if (linkCard.getVisibility() == View.VISIBLE) {
             toggleLinkCard();
         } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -815,6 +1253,8 @@ public final class YouTubeActivity extends LocaleActivity {
     protected void onDestroy() {
         destroyed = true;
         handler.removeCallbacksAndMessages(null);
+        youtubeAuth.cancel();
+        accountExecutor.shutdownNow();
         if (webView != null) {
             webView.loadUrl("about:blank");
             webView.removeJavascriptInterface(JS_NAME);

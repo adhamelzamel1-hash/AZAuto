@@ -3,6 +3,8 @@ package org.adham.drivdeck;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -39,8 +41,14 @@ public final class IptvNetwork {
 
     public List<IptvParser.Channel> loadChannels(IptvSource source, String categoryId)
             throws Exception {
-        String content = fetch(xtreamUrl(source, "get_live_streams", categoryId, null), source);
-        return IptvParser.parseXtreamChannels(content, source);
+        HttpURLConnection connection = open(
+                xtreamUrl(source, "get_live_streams", categoryId, null), source);
+        try (Reader reader = new InputStreamReader(connection.getInputStream(),
+                StandardCharsets.UTF_8)) {
+            return IptvParser.readXtreamChannels(reader, source);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public List<IptvParser.Category> loadVodCategories(IptvSource source) throws Exception {
@@ -50,8 +58,14 @@ public final class IptvNetwork {
 
     public List<IptvParser.Video> loadVod(IptvSource source, String categoryId)
             throws Exception {
-        String content = fetch(xtreamUrl(source, "get_vod_streams", categoryId, null), source);
-        return IptvParser.parseXtreamVod(content, source);
+        HttpURLConnection connection = open(
+                xtreamUrl(source, "get_vod_streams", categoryId, null), source);
+        try (Reader reader = new InputStreamReader(connection.getInputStream(),
+                StandardCharsets.UTF_8)) {
+            return IptvParser.readXtreamVod(reader, source);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public List<IptvParser.Category> loadSeriesCategories(IptvSource source) throws Exception {
@@ -61,8 +75,14 @@ public final class IptvNetwork {
 
     public List<IptvParser.Series> loadSeries(IptvSource source, String categoryId)
             throws Exception {
-        String content = fetch(xtreamUrl(source, "get_series", categoryId, null), source);
-        return IptvParser.parseXtreamSeries(content, source);
+        HttpURLConnection connection = open(
+                xtreamUrl(source, "get_series", categoryId, null), source);
+        try (Reader reader = new InputStreamReader(connection.getInputStream(),
+                StandardCharsets.UTF_8)) {
+            return IptvParser.readXtreamSeries(reader, source);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public List<IptvParser.Episode> loadEpisodes(IptvSource source, String seriesId)

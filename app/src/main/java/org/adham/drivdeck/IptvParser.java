@@ -1,12 +1,17 @@
 package org.adham.drivdeck;
 
+import android.util.JsonReader;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.Reader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -226,6 +231,101 @@ public final class IptvParser {
                     object.optString("rating", "")));
         }
         return series;
+    }
+
+    public static List<Channel> readXtreamChannels(Reader reader, IptvSource source)
+            throws Exception {
+        List<Channel> channels = new ArrayList<>();
+        JsonReader json = new JsonReader(reader);
+        json.beginArray();
+        while (json.hasNext()) {
+            Map<String, String> row = readRow(json);
+            String streamId = rowValue(row, "stream_id");
+            if (streamId.isEmpty()) {
+                continue;
+            }
+            channels.add(new Channel(stableId(source.id, "live|" + streamId),
+                    rowValue(row, "name", "Channel " + streamId), "",
+                    rowValue(row, "stream_icon"), source.liveUrl(streamId),
+                    rowValue(row, "category_id")));
+        }
+        json.endArray();
+        return channels;
+    }
+
+    public static List<Video> readXtreamVod(Reader reader, IptvSource source)
+            throws Exception {
+        List<Video> videos = new ArrayList<>();
+        JsonReader json = new JsonReader(reader);
+        json.beginArray();
+        while (json.hasNext()) {
+            Map<String, String> row = readRow(json);
+            String streamId = rowValue(row, "stream_id");
+            if (streamId.isEmpty()) {
+                continue;
+            }
+            String extension = rowValue(row, "container_extension", "mp4");
+            videos.add(new Video(stableId(source.id, "movie|" + streamId),
+                    rowValue(row, "name", "Movie " + streamId),
+                    rowValue(row, "category_id"), rowValue(row, "stream_icon"),
+                    source.movieUrl(streamId, extension), extension,
+                    rowValue(row, "plot"), rowValue(row, "genre"),
+                    rowValue(row, "rating")));
+        }
+        json.endArray();
+        return videos;
+    }
+
+    public static List<Series> readXtreamSeries(Reader reader, IptvSource source)
+            throws Exception {
+        List<Series> seriesList = new ArrayList<>();
+        JsonReader json = new JsonReader(reader);
+        json.beginArray();
+        while (json.hasNext()) {
+            Map<String, String> row = readRow(json);
+            String seriesId = rowValue(row, "series_id");
+            if (seriesId.isEmpty()) {
+                continue;
+            }
+            seriesList.add(new Series(stableId(source.id, "series|" + seriesId), seriesId,
+                    rowValue(row, "name", "Series " + seriesId),
+                    rowValue(row, "category_id"), rowValue(row, "cover"),
+                    rowValue(row, "plot"), rowValue(row, "genre"),
+                    rowValue(row, "rating")));
+        }
+        json.endArray();
+        return seriesList;
+    }
+
+    private static Map<String, String> readRow(JsonReader json) throws IOException {
+        Map<String, String> row = new HashMap<>();
+        json.beginObject();
+        while (json.hasNext()) {
+            String key = json.nextName();
+            switch (json.peek()) {
+                case STRING:
+                case NUMBER:
+                    row.put(key, json.nextString());
+                    break;
+                case BOOLEAN:
+                    row.put(key, Boolean.toString(json.nextBoolean()));
+                    break;
+                default:
+                    json.skipValue();
+            }
+        }
+        json.endObject();
+        return row;
+    }
+
+    private static String rowValue(Map<String, String> row, String key) {
+        String value = row.get(key);
+        return value == null ? "" : value;
+    }
+
+    private static String rowValue(Map<String, String> row, String key, String fallback) {
+        String value = row.get(key);
+        return value == null || value.isEmpty() ? fallback : value;
     }
 
     public static List<Episode> parseXtreamEpisodes(String content, IptvSource source,

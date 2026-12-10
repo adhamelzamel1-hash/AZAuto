@@ -6,14 +6,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Button;
@@ -62,6 +65,28 @@ public final class DriveCarActivity extends CarActivity {
     private int youtubeCommandGeneration = -1;
     private boolean youtubeReady;
 
+    private FrameLayout appRoot;
+    private LinearLayout playerRoot;
+    private FrameLayout playerVideoPane;
+    private FrameLayout playerSplitPane;
+    private View playerChrome;
+    private Button playerFitButton;
+    private Button playerFullButton;
+    private boolean playerChromeVisible = true;
+    private boolean playerFullscreen;
+    private boolean playerSplit;
+    private boolean playerFill;
+    private final Runnable hidePlayerChrome = () -> setPlayerChromeVisible(false);
+
+    private FrameLayout youtubeVideoPane;
+    private FrameLayout youtubeSplitPane;
+    private View youtubeChrome;
+    private Button youtubeFullButton;
+    private boolean youtubeChromeVisible = true;
+    private boolean youtubeFullscreen;
+    private boolean youtubeSplit;
+    private final Runnable hideYoutubeChrome = () -> setYoutubeChromeVisible(false);
+
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onEvents(Player player, Player.Events events) {
@@ -78,6 +103,7 @@ public final class DriveCarActivity extends CarActivity {
             if (mediaItem != null) {
                 CarSessionState.showPlayer = true;
                 CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
+                setPlayerChromeVisible(true);
             }
             updateScreen();
         }
@@ -94,6 +120,7 @@ public final class DriveCarActivity extends CarActivity {
             syncYouTubeCommand();
             if (browser != null) {
                 browser.refreshLocalFolderIfChanged();
+                browser.updateNowPlaying(nowPlayingSnapshot());
             }
             updateScreen();
             renderPlayer();
@@ -110,19 +137,28 @@ public final class DriveCarActivity extends CarActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        buildUi();
+        CarDiagnostics.log(this, "DriveCarActivity.onCreate begin");
+        try {
+            super.onCreate(savedInstanceState);
+            buildUi();
 
-        client = new PlaybackClient(this);
-        client.connect(controller -> {
-            controller.addListener(playerListener);
-            attachVideo();
-            renderPlayer();
-        });
+            client = new PlaybackClient(this);
+            client.connect(controller -> {
+                controller.addListener(playerListener);
+                attachVideo();
+                renderPlayer();
+            });
+            CarDiagnostics.log(this, "DriveCarActivity.onCreate ready");
+        } catch (Throwable error) {
+            CarDiagnostics.log(this, "DriveCarActivity.onCreate failed: "
+                    + android.util.Log.getStackTraceString(error));
+            throw error;
+        }
     }
 
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
+        appRoot = root;
         root.setBackgroundColor(getColor(R.color.deck_background));
         browser = new CarMediaBrowser(this, new CarMediaBrowser.Callback() {
             @Override
@@ -161,6 +197,16 @@ public final class DriveCarActivity extends CarActivity {
             public void openArticle(String link) {
                 openOnPhone(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)));
             }
+
+            @Override
+            public void openPlayerScreen() {
+                DriveCarActivity.this.openPlayerScreen();
+            }
+
+            @Override
+            public void togglePlayback() {
+                DriveCarActivity.this.togglePlayback();
+            }
         });
         home = browser.createView();
         playerScreen = createPlayerScreen();
@@ -197,6 +243,19 @@ public final class DriveCarActivity extends CarActivity {
         youtubeReady = false;
         playerSeeking = false;
         youtubeSeeking = false;
+        playerChromeVisible = true;
+        youtubeChromeVisible = true;
+        playerFullscreen = false;
+        youtubeFullscreen = false;
+        playerSplit = false;
+        youtubeSplit = false;
+        playerFill = false;
+        playerChrome = null;
+        youtubeChrome = null;
+        playerVideoPane = null;
+        playerSplitPane = null;
+        youtubeVideoPane = null;
+        youtubeSplitPane = null;
 
         Locale locale = new Locale(LocaleHelper.getLanguage(this));
         Configuration configuration = new Configuration(getResources().getConfiguration());
@@ -212,6 +271,7 @@ public final class DriveCarActivity extends CarActivity {
     @Override
     public void onStart() {
         super.onStart();
+        CarDiagnostics.log(this, "DriveCarActivity.onStart");
         if (localeGeneration != LocaleHelper.getGeneration()) {
             localeGeneration = LocaleHelper.getGeneration();
             rebuildForLocale();
@@ -223,12 +283,17 @@ public final class DriveCarActivity extends CarActivity {
         if (browser != null) {
             browser.onStart();
         }
+        setPlayerChromeVisible(true);
+        setYoutubeChromeVisible(true);
     }
 
     @Override
     public void onStop() {
+        CarDiagnostics.log(this, "DriveCarActivity.onStop");
         CarSessionState.carVisible = false;
         handler.removeCallbacks(refresh);
+        handler.removeCallbacks(hidePlayerChrome);
+        handler.removeCallbacks(hideYoutubeChrome);
         if (browser != null) {
             browser.onStop();
         }
@@ -259,12 +324,30 @@ public final class DriveCarActivity extends CarActivity {
 
     @Override
     public void onBackPressed() {
+        boolean playerVisible = playerScreen != null
+                && playerScreen.getVisibility() == View.VISIBLE;
+        boolean youtubeVisible = youtubeScreen != null
+                && youtubeScreen.getVisibility() == View.VISIBLE;
+        if (playerVisible && playerFullscreen) {
+            setPlayerFullscreen(false);
+            return;
+        }
+        if (youtubeVisible && youtubeFullscreen) {
+            setYoutubeFullscreen(false);
+            return;
+        }
+        if (playerVisible && playerSplit) {
+            setPlayerSplit(false);
+            return;
+        }
+        if (youtubeVisible && youtubeSplit) {
+            setYoutubeSplit(false);
+            return;
+        }
         if (browser != null && browser.handleBack()) {
             return;
         }
-        if (youtubeScreen != null && youtubeScreen.getVisibility() == View.VISIBLE) {
-            showHome();
-        } else if (playerScreen != null && playerScreen.getVisibility() == View.VISIBLE) {
+        if (youtubeVisible || playerVisible) {
             showHome();
         } else {
             super.onBackPressed();
@@ -276,12 +359,16 @@ public final class DriveCarActivity extends CarActivity {
         if (controller == null) {
             return;
         }
+        if (youtubeSplit) {
+            setYoutubeSplit(false);
+        }
         leaveYouTube();
         controller.setMediaItem(item.toMediaItem(), true);
         controller.prepare();
         controller.play();
         CarSessionState.showPlayer = true;
         CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
+        setPlayerChromeVisible(true);
         updateScreen();
     }
 
@@ -290,14 +377,74 @@ public final class DriveCarActivity extends CarActivity {
         if (controller != null) {
             controller.pause();
         }
+        if (playerSplit) {
+            setPlayerSplit(false);
+        }
         CarSessionState.playYouTube(videoId, title);
         new YouTubeHistory(this).record(videoId, title);
         CarSessionState.lastCarMessage = getString(R.string.youtube_car_opened);
+        setYoutubeChromeVisible(true);
         updateScreen();
     }
 
     private void openPhoneSetup(Class<?> activityClass) {
         openOnPhone(new Intent(this, activityClass));
+    }
+
+    private void openPlayerScreen() {
+        MediaController controller = client == null ? null : client.get();
+        boolean hasMedia = CarSessionState.youtubeActive
+                || (controller != null && controller.getCurrentMediaItem() != null);
+        if (!hasMedia) {
+            return;
+        }
+        CarSessionState.showPlayer = true;
+        setPlayerChromeVisible(true);
+        setYoutubeChromeVisible(true);
+        updateScreen();
+    }
+
+    private CarMediaBrowser.NowPlaying nowPlayingSnapshot() {
+        if (CarSessionState.youtubeActive) {
+            long position = CarSessionState.youtubePositionMs;
+            long duration = CarSessionState.youtubeDurationMs;
+            float fraction = duration > 0
+                    ? Math.min(1f, position / (float) duration) : 0f;
+            String time = duration > 0
+                    ? formatTime(position) + " / " + formatTime(duration) : "";
+            boolean playing = CarSessionState.youtubeState == 1;
+            String state = getString(playing
+                    ? R.string.player_playing : R.string.player_paused);
+            return new CarMediaBrowser.NowPlaying(true, playing,
+                    CarSessionState.youtubeTitle, "", state, time, fraction);
+        }
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null || controller.getCurrentMediaItem() == null) {
+            return new CarMediaBrowser.NowPlaying(false, false, "", "", "", "", 0f);
+        }
+        MediaItem item = controller.getCurrentMediaItem();
+        String title = item.mediaMetadata.title == null
+                ? "" : item.mediaMetadata.title.toString();
+        String subtitle = item.mediaMetadata.artist == null
+                ? "" : item.mediaMetadata.artist.toString();
+        boolean playing = controller.isPlaying();
+        long position = controller.getCurrentPosition();
+        long duration = controller.getDuration();
+        float fraction = duration != C.TIME_UNSET && duration > 0
+                ? Math.min(1f, position / (float) duration) : 0f;
+        String time = duration != C.TIME_UNSET && duration > 0
+                ? formatTime(position) + " / " + formatTime(duration) : "";
+        String state;
+        if (controller.getPlaybackState() == Player.STATE_BUFFERING) {
+            state = getString(R.string.player_buffering);
+        } else if (controller.getPlaybackState() == Player.STATE_ENDED) {
+            state = getString(R.string.player_ended);
+        } else {
+            state = getString(playing
+                    ? R.string.player_playing : R.string.player_paused);
+        }
+        return new CarMediaBrowser.NowPlaying(true, playing, title, subtitle, state, time,
+                fraction);
     }
 
     private void openOnPhone(Intent intent) {
@@ -317,116 +464,64 @@ public final class DriveCarActivity extends CarActivity {
     }
 
     private View createPlayerScreen() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(getColor(R.color.deck_background));
-        int padding = dp(24);
-        layout.setPadding(padding, padding, padding, padding);
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(Color.BLACK);
 
-        LinearLayout header = UiKit.card(this);
-        header.addView(UiKit.eyebrow(this, getString(R.string.now_playing)));
-        title = UiKit.text(this, "", 22, getColor(R.color.deck_text), true);
-        title.setMaxLines(1);
-        header.addView(title, UiKit.fullWidth(this));
-        subtitle = UiKit.muted(this, "");
-        subtitle.setMaxLines(1);
-        header.addView(subtitle, UiKit.fullWidth(this));
-        layout.addView(header);
+        playerRoot = new LinearLayout(this);
+        playerRoot.setOrientation(LinearLayout.HORIZONTAL);
+        screen.addView(playerRoot, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        playerVideoPane = new FrameLayout(this);
+        playerVideoPane.setBackgroundColor(Color.BLACK);
+        playerRoot.addView(playerVideoPane, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        playerSplitPane = new FrameLayout(this);
+        playerSplitPane.setBackgroundColor(getColor(R.color.deck_background));
+        playerSplitPane.setVisibility(View.GONE);
+        playerRoot.addView(playerSplitPane, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 0f));
 
         videoFrame = new FrameLayout(this);
-        videoFrame.setBackground(UiKit.shape(Color.BLACK, dp(18),
-                getColor(R.color.deck_border), dp(1)));
-        videoFrame.setClipToOutline(true);
+        videoFrame.setBackgroundColor(Color.BLACK);
+        videoFrame.setClickable(true);
         videoTexture = new TextureView(this);
         videoTexture.setOpaque(true);
         videoFrame.addView(videoTexture, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         videoFrame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop,
                                                oldRight, oldBottom) -> updateVideoScale());
-        LinearLayout.LayoutParams videoParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        videoParams.bottomMargin = dp(12);
-        layout.addView(videoFrame, videoParams);
+        videoFrame.setOnClickListener(v -> setPlayerChromeVisible(!playerChromeVisible));
+        playerVideoPane.addView(videoFrame, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout controls = UiKit.card(this);
-        LinearLayout statusRow = UiKit.row(this);
-        state = UiKit.text(this, getString(R.string.player_idle), 14,
-                getColor(R.color.deck_accent), true);
-        progress = UiKit.muted(this, "");
-        progress.setTypeface(android.graphics.Typeface.MONOSPACE);
-        progress.setGravity(Gravity.END);
-        statusRow.addView(state, UiKit.weighted(this));
-        statusRow.addView(progress, UiKit.weighted(this));
-        controls.addView(statusRow, UiKit.fullWidth(this));
-
-        playerSeekBar = UiKit.seekBar(this);
-        playerSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar bar) {
-                playerSeeking = true;
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar bar) {
-                playerSeekToFraction(bar.getProgress() / 1000f);
-                playerSeeking = false;
-                renderPlayer();
-            }
-        });
-        controls.addView(playerSeekBar, UiKit.fullWidth(this));
-
-        LinearLayout seekRow = UiKit.row(this);
-        Button back = UiKit.button(this, getString(R.string.back_10),
-                UiKit.ButtonStyle.SECONDARY);
-        back.setTextSize(15);
-        back.setOnClickListener(v -> seekBy(-10_000));
-        playPause = UiKit.button(this, getString(R.string.play), UiKit.ButtonStyle.PRIMARY);
-        playPause.setTextSize(17);
-        playPause.setOnClickListener(v -> togglePlayback());
-        Button forward = UiKit.button(this, getString(R.string.forward_10),
-                UiKit.ButtonStyle.SECONDARY);
-        forward.setTextSize(15);
-        forward.setOnClickListener(v -> seekBy(10_000));
-        seekRow.addView(back, UiKit.weighted(this));
-        seekRow.addView(playPause, UiKit.weighted(this));
-        seekRow.addView(forward, UiKit.weighted(this));
-        controls.addView(seekRow, UiKit.fullWidth(this, 56));
-
-        LinearLayout navRow = UiKit.row(this);
-        Button stop = UiKit.button(this, getString(R.string.stop), UiKit.ButtonStyle.DANGER);
-        stop.setOnClickListener(v -> stopPlayback());
-        Button homeButton = UiKit.button(this, getString(R.string.car_home),
-                UiKit.ButtonStyle.SECONDARY);
-        homeButton.setOnClickListener(v -> showHome());
-        navRow.addView(stop, UiKit.weighted(this));
-        navRow.addView(homeButton, UiKit.weighted(this));
-        controls.addView(navRow, UiKit.fullWidth(this, 52));
-        layout.addView(controls, UiKit.fullWidth(this));
-        return layout;
+        playerChrome = buildPlayerChrome(false);
+        playerVideoPane.addView(playerChrome, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return screen;
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private View createYouTubeScreen() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int padding = dp(24);
-        layout.setPadding(padding, padding, padding, padding);
-        layout.setBackgroundColor(getColor(R.color.deck_background));
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(Color.BLACK);
 
-        LinearLayout header = UiKit.card(this);
-        header.addView(UiKit.eyebrow(this, getString(R.string.youtube_title)));
-        youtubeTitle = UiKit.text(this, getString(R.string.youtube_title), 22,
-                getColor(R.color.deck_text), true);
-        youtubeTitle.setMaxLines(1);
-        header.addView(youtubeTitle, UiKit.fullWidth(this));
-        youtubeSubtitle = UiKit.muted(this, getString(R.string.youtube_official_player));
-        youtubeSubtitle.setMaxLines(1);
-        header.addView(youtubeSubtitle, UiKit.fullWidth(this));
-        layout.addView(header);
+        LinearLayout youtubeRoot = new LinearLayout(this);
+        youtubeRoot.setOrientation(LinearLayout.HORIZONTAL);
+        screen.addView(youtubeRoot, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        youtubeVideoPane = new FrameLayout(this);
+        youtubeVideoPane.setBackgroundColor(Color.BLACK);
+        youtubeRoot.addView(youtubeVideoPane, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        youtubeSplitPane = new FrameLayout(this);
+        youtubeSplitPane.setBackgroundColor(getColor(R.color.deck_background));
+        youtubeSplitPane.setVisibility(View.GONE);
+        youtubeRoot.addView(youtubeSplitPane, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 0f));
 
         youtubeWeb = new WebView(this);
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -454,77 +549,241 @@ public final class DriveCarActivity extends CarActivity {
         });
         youtubeWeb.addJavascriptInterface(new YouTubeBridge(), "DriveDeckYouTube");
         FrameLayout webFrame = new FrameLayout(this);
-        webFrame.setBackground(UiKit.shape(Color.BLACK, dp(18),
-                getColor(R.color.deck_border), dp(1)));
-        webFrame.setClipToOutline(true);
+        webFrame.setBackgroundColor(Color.BLACK);
+        webFrame.setClickable(true);
         webFrame.addView(youtubeWeb, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        webParams.bottomMargin = dp(12);
-        layout.addView(webFrame, webParams);
+        webFrame.setOnClickListener(v -> setYoutubeChromeVisible(!youtubeChromeVisible));
+        youtubeVideoPane.addView(webFrame, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout controls = UiKit.card(this);
-        LinearLayout statusRow = UiKit.row(this);
-        youtubeStateText = UiKit.text(this, getString(R.string.youtube_loading), 14,
-                getColor(R.color.deck_accent), true);
-        youtubeStateText.setMaxLines(3);
-        youtubeProgress = UiKit.muted(this, "");
-        youtubeProgress.setTypeface(android.graphics.Typeface.MONOSPACE);
-        youtubeProgress.setGravity(Gravity.END);
-        statusRow.addView(youtubeStateText, UiKit.weighted(this));
-        statusRow.addView(youtubeProgress, UiKit.weighted(this));
-        controls.addView(statusRow, UiKit.fullWidth(this));
+        youtubeChrome = buildPlayerChrome(true);
+        youtubeVideoPane.addView(youtubeChrome, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return screen;
+    }
 
-        youtubeSeekBar = UiKit.seekBar(this);
-        youtubeSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-            }
+    private View buildPlayerChrome(boolean youtube) {
+        LinearLayout chrome = new LinearLayout(this);
+        chrome.setOrientation(LinearLayout.VERTICAL);
 
-            @Override
-            public void onStartTrackingTouch(SeekBar bar) {
-                youtubeSeeking = true;
-            }
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xE6000000, 0x99000000, 0x00000000}));
+        top.setPadding(dp(4), dp(4), dp(10), dp(12));
 
-            @Override
-            public void onStopTrackingTouch(SeekBar bar) {
-                youtubeSeekToFraction(bar.getProgress() / 1000f);
-                youtubeSeeking = false;
-                renderYouTube();
-            }
-        });
-        controls.addView(youtubeSeekBar, UiKit.fullWidth(this));
+        Button back = UiKit.button(this, "\u2039", UiKit.ButtonStyle.GHOST);
+        back.setTextSize(26);
+        back.setContentDescription(getString(R.string.car_back));
+        back.setOnClickListener(v -> showHome());
+        top.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
-        LinearLayout seekRow = UiKit.row(this);
-        Button back = UiKit.button(this, getString(R.string.back_10),
+        LinearLayout titleBlock = new LinearLayout(this);
+        titleBlock.setOrientation(LinearLayout.VERTICAL);
+        titleBlock.setGravity(Gravity.CENTER_VERTICAL);
+        titleBlock.setPadding(dp(6), 0, dp(8), 0);
+        TextView mainTitle = UiKit.text(this, "", 16, getColor(R.color.deck_text), true);
+        mainTitle.setSingleLine(true);
+        mainTitle.setEllipsize(TextUtils.TruncateAt.END);
+        TextView subTitle = UiKit.text(this, "", 11, getColor(R.color.deck_muted), false);
+        subTitle.setSingleLine(true);
+        subTitle.setEllipsize(TextUtils.TruncateAt.END);
+        titleBlock.addView(mainTitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        titleBlock.addView(subTitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.addView(titleBlock, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView chip = UiKit.text(this, "", 12, getColor(R.color.deck_accent), true);
+        chip.setSingleLine(true);
+        chip.setEllipsize(TextUtils.TruncateAt.END);
+        chip.setPadding(dp(10), dp(4), dp(10), dp(4));
+        chip.setBackground(UiKit.shape(0xCC082F49, dp(10), 0, 0));
+        top.addView(chip, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        chrome.addView(top, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        chrome.addView(new View(this), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xF2000000, 0x99000000, 0x00000000}));
+        bottom.setPadding(dp(12), dp(10), dp(12), dp(6));
+
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView stateView = UiKit.text(this, "", 12, getColor(R.color.deck_accent), true);
+        stateView.setSingleLine(true);
+        stateView.setEllipsize(TextUtils.TruncateAt.END);
+        TextView progressView = UiKit.text(this, "", 12, getColor(R.color.deck_muted), false);
+        progressView.setTypeface(android.graphics.Typeface.MONOSPACE);
+        progressView.setGravity(Gravity.END);
+        progressView.setSingleLine(true);
+        statusRow.addView(stateView, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        statusRow.addView(progressView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottom.addView(statusRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        SeekBar seek = UiKit.seekBar(this);
+        seek.setPadding(0, 0, 0, 0);
+        bottom.addView(seek, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button rewind = overlayButton("\u221210", UiKit.ButtonStyle.SECONDARY);
+        rewind.setContentDescription(getString(R.string.back_10));
+        Button play = overlayButton("▶", UiKit.ButtonStyle.PRIMARY);
+        play.setContentDescription(getString(R.string.play));
+        play.setTextSize(15);
+        Button forward = overlayButton("+10", UiKit.ButtonStyle.SECONDARY);
+        forward.setContentDescription(getString(R.string.forward_10));
+        Button fit = youtube ? null : overlayButton(getString(R.string.car_fit),
                 UiKit.ButtonStyle.SECONDARY);
-        back.setTextSize(15);
-        back.setOnClickListener(v -> youtubeSeek(-10));
-        youtubePlayPause = UiKit.button(this, getString(R.string.play),
-                UiKit.ButtonStyle.PRIMARY);
-        youtubePlayPause.setTextSize(17);
-        youtubePlayPause.setOnClickListener(v -> toggleYouTube());
-        Button forward = UiKit.button(this, getString(R.string.forward_10),
+        Button split = overlayButton(getString(R.string.car_split),
                 UiKit.ButtonStyle.SECONDARY);
-        forward.setTextSize(15);
-        forward.setOnClickListener(v -> youtubeSeek(10));
-        seekRow.addView(back, UiKit.weighted(this));
-        seekRow.addView(youtubePlayPause, UiKit.weighted(this));
-        seekRow.addView(forward, UiKit.weighted(this));
-        controls.addView(seekRow, UiKit.fullWidth(this, 56));
+        Button full = overlayButton(getString(R.string.car_fullscreen),
+                UiKit.ButtonStyle.SECONDARY);
+        Button stop = overlayButton(getString(R.string.stop), UiKit.ButtonStyle.DANGER);
+        addOverlayButton(row, rewind);
+        addOverlayButton(row, play);
+        addOverlayButton(row, forward);
+        if (fit != null) {
+            addOverlayButton(row, fit);
+        }
+        addOverlayButton(row, split);
+        addOverlayButton(row, full);
+        addOverlayButton(row, stop);
+        bottom.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
+        chrome.addView(bottom, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout navRow = UiKit.row(this);
-        Button stop = UiKit.button(this, getString(R.string.stop), UiKit.ButtonStyle.DANGER);
-        stop.setOnClickListener(v -> stopYouTube());
-        Button homeButton = UiKit.button(this, getString(R.string.car_home),
-                UiKit.ButtonStyle.SECONDARY);
-        homeButton.setOnClickListener(v -> showHome());
-        navRow.addView(stop, UiKit.weighted(this));
-        navRow.addView(homeButton, UiKit.weighted(this));
-        controls.addView(navRow, UiKit.fullWidth(this, 52));
-        layout.addView(controls, UiKit.fullWidth(this));
-        return layout;
+        if (youtube) {
+            youtubeChrome = chrome;
+            youtubeTitle = mainTitle;
+            youtubeSubtitle = subTitle;
+            youtubeStateText = stateView;
+            youtubeProgress = progressView;
+            youtubeSeekBar = seek;
+            youtubePlayPause = play;
+            youtubeFullButton = full;
+            seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar bar) {
+                    youtubeSeeking = true;
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar bar) {
+                    youtubeSeekToFraction(bar.getProgress() / 1000f);
+                    youtubeSeeking = false;
+                    renderYouTube();
+                }
+            });
+            rewind.setOnClickListener(v -> {
+                youtubeSeek(-10);
+                setYoutubeChromeVisible(true);
+            });
+            forward.setOnClickListener(v -> {
+                youtubeSeek(10);
+                setYoutubeChromeVisible(true);
+            });
+            play.setOnClickListener(v -> {
+                toggleYouTube();
+                setYoutubeChromeVisible(true);
+            });
+            stop.setOnClickListener(v -> stopYouTube());
+            split.setOnClickListener(v -> {
+                setYoutubeSplit(!youtubeSplit);
+                setYoutubeChromeVisible(true);
+            });
+            full.setOnClickListener(v -> {
+                setYoutubeFullscreen(!youtubeFullscreen);
+                setYoutubeChromeVisible(true);
+            });
+        } else {
+            title = mainTitle;
+            subtitle = subTitle;
+            state = stateView;
+            progress = progressView;
+            playerSeekBar = seek;
+            playPause = play;
+            playerFitButton = fit;
+            playerFullButton = full;
+            seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar bar) {
+                    playerSeeking = true;
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar bar) {
+                    playerSeekToFraction(bar.getProgress() / 1000f);
+                    playerSeeking = false;
+                    renderPlayer();
+                }
+            });
+            rewind.setOnClickListener(v -> {
+                seekBy(-10_000);
+                setPlayerChromeVisible(true);
+            });
+            forward.setOnClickListener(v -> {
+                seekBy(10_000);
+                setPlayerChromeVisible(true);
+            });
+            play.setOnClickListener(v -> {
+                togglePlayback();
+                setPlayerChromeVisible(true);
+            });
+            fit.setOnClickListener(v -> {
+                playerFill = !playerFill;
+                fit.setText(playerFill ? R.string.car_fill : R.string.car_fit);
+                updateVideoScale();
+                setPlayerChromeVisible(true);
+            });
+            split.setOnClickListener(v -> {
+                setPlayerSplit(!playerSplit);
+                setPlayerChromeVisible(true);
+            });
+            full.setOnClickListener(v -> {
+                setPlayerFullscreen(!playerFullscreen);
+                setPlayerChromeVisible(true);
+            });
+            stop.setOnClickListener(v -> stopPlayback());
+        }
+        return chrome;
+    }
+
+    private Button overlayButton(String label, UiKit.ButtonStyle style) {
+        Button button = UiKit.button(this, label, style);
+        button.setTextSize(12);
+        button.setPadding(dp(2), 0, dp(2), 0);
+        button.setMinimumWidth(0);
+        return button;
+    }
+
+    private void addOverlayButton(LinearLayout row, Button button) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        params.setMargins(dp(3), 0, dp(3), 0);
+        row.addView(button, params);
     }
 
     private void playDemo() {
@@ -543,6 +802,10 @@ public final class DriveCarActivity extends CarActivity {
     }
 
     private void togglePlayback() {
+        if (CarSessionState.youtubeActive) {
+            toggleYouTube();
+            return;
+        }
         MediaController controller = client.get();
         if (controller == null) {
             return;
@@ -584,6 +847,10 @@ public final class DriveCarActivity extends CarActivity {
         if (CarSessionState.youtubeActive) {
             youtubeCommand("if (window.player) player.pauseVideo();");
         }
+        setPlayerFullscreen(false);
+        setYoutubeFullscreen(false);
+        setPlayerSplit(false);
+        setYoutubeSplit(false);
         CarSessionState.showPlayer = false;
         if (browser != null) {
             browser.showHome();
@@ -597,7 +864,8 @@ public final class DriveCarActivity extends CarActivity {
         }
         boolean showPlayer = CarSessionState.showPlayer;
         boolean showYouTube = showPlayer && CarSessionState.youtubeActive;
-        home.setVisibility(showPlayer ? View.GONE : View.VISIBLE);
+        boolean splitActive = showYouTube ? youtubeSplit : (showPlayer && playerSplit);
+        home.setVisibility(showPlayer && !splitActive ? View.GONE : View.VISIBLE);
         playerScreen.setVisibility(showPlayer && !showYouTube ? View.VISIBLE : View.GONE);
         youtubeScreen.setVisibility(showYouTube ? View.VISIBLE : View.GONE);
         if (showPlayer && !showYouTube) {
@@ -605,6 +873,157 @@ public final class DriveCarActivity extends CarActivity {
         } else {
             detachVideo();
         }
+    }
+
+    private void setPlayerChromeVisible(boolean visible) {
+        if (playerChrome == null) {
+            return;
+        }
+        playerChromeVisible = visible;
+        playerChrome.setVisibility(visible ? View.VISIBLE : View.GONE);
+        handler.removeCallbacks(hidePlayerChrome);
+        if (visible && (playerFullscreen || isMediaPlaying())) {
+            handler.postDelayed(hidePlayerChrome, 4500);
+        }
+    }
+
+    private void setYoutubeChromeVisible(boolean visible) {
+        if (youtubeChrome == null) {
+            return;
+        }
+        youtubeChromeVisible = visible;
+        youtubeChrome.setVisibility(visible ? View.VISIBLE : View.GONE);
+        handler.removeCallbacks(hideYoutubeChrome);
+        if (visible && youtubeFullscreen) {
+            // The WebView consumes taps, so only fullscreen auto-hides; back restores chrome.
+            handler.postDelayed(hideYoutubeChrome, 4500);
+        }
+    }
+
+    private boolean isMediaPlaying() {
+        MediaController controller = client == null ? null : client.get();
+        return controller != null && controller.isPlaying();
+    }
+
+    private void setPlayerFullscreen(boolean fullscreen) {
+        if (fullscreen && playerSplit) {
+            setPlayerSplit(false);
+        }
+        playerFullscreen = fullscreen;
+        if (playerFullButton != null) {
+            playerFullButton.setText(fullscreen
+                    ? R.string.car_windowed : R.string.car_fullscreen);
+        }
+        applyImmersive(fullscreen);
+        setPlayerChromeVisible(true);
+    }
+
+    private void setYoutubeFullscreen(boolean fullscreen) {
+        if (fullscreen && youtubeSplit) {
+            setYoutubeSplit(false);
+        }
+        youtubeFullscreen = fullscreen;
+        if (youtubeFullButton != null) {
+            youtubeFullButton.setText(fullscreen
+                    ? R.string.car_windowed : R.string.car_fullscreen);
+        }
+        applyImmersive(fullscreen);
+        setYoutubeChromeVisible(true);
+    }
+
+    private void setPlayerSplit(boolean split) {
+        if (playerRoot == null || split == playerSplit) {
+            return;
+        }
+        playerSplit = split;
+        if (split && playerFullscreen) {
+            setPlayerFullscreen(false);
+        }
+        LinearLayout.LayoutParams videoParams =
+                (LinearLayout.LayoutParams) playerVideoPane.getLayoutParams();
+        LinearLayout.LayoutParams splitParams =
+                (LinearLayout.LayoutParams) playerSplitPane.getLayoutParams();
+        if (split) {
+            attachBrowser(playerSplitPane);
+            videoParams.weight = 1.7f;
+            splitParams.weight = 1f;
+            playerSplitPane.setVisibility(View.VISIBLE);
+        } else {
+            playerSplitPane.setVisibility(View.GONE);
+            videoParams.weight = 1f;
+            splitParams.weight = 0f;
+            restoreBrowser();
+        }
+        playerVideoPane.setLayoutParams(videoParams);
+        playerSplitPane.setLayoutParams(splitParams);
+        updateScreen();
+    }
+
+    private void setYoutubeSplit(boolean split) {
+        if (youtubeVideoPane == null || split == youtubeSplit) {
+            return;
+        }
+        youtubeSplit = split;
+        if (split && youtubeFullscreen) {
+            setYoutubeFullscreen(false);
+        }
+        LinearLayout.LayoutParams videoParams =
+                (LinearLayout.LayoutParams) youtubeVideoPane.getLayoutParams();
+        LinearLayout.LayoutParams splitParams =
+                (LinearLayout.LayoutParams) youtubeSplitPane.getLayoutParams();
+        if (split) {
+            attachBrowser(youtubeSplitPane);
+            videoParams.weight = 1.7f;
+            splitParams.weight = 1f;
+            youtubeSplitPane.setVisibility(View.VISIBLE);
+        } else {
+            youtubeSplitPane.setVisibility(View.GONE);
+            videoParams.weight = 1f;
+            splitParams.weight = 0f;
+            restoreBrowser();
+        }
+        youtubeVideoPane.setLayoutParams(videoParams);
+        youtubeSplitPane.setLayoutParams(splitParams);
+        updateScreen();
+    }
+
+    private void attachBrowser(FrameLayout pane) {
+        if (home == null || pane == null) {
+            return;
+        }
+        ViewParent parent = home.getParent();
+        if (parent instanceof ViewGroup && parent != pane) {
+            ((ViewGroup) parent).removeView(home);
+        }
+        if (home.getParent() == null) {
+            pane.addView(home, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        home.setVisibility(View.VISIBLE);
+        if (browser != null) {
+            browser.showHome();
+        }
+    }
+
+    private void restoreBrowser() {
+        if (home == null || appRoot == null || home.getParent() == appRoot) {
+            if (home != null && home.getParent() == appRoot) {
+                home.setVisibility(CarSessionState.showPlayer ? View.GONE : View.VISIBLE);
+            }
+            return;
+        }
+        ViewParent parent = home.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(home);
+        }
+        appRoot.addView(home, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        home.setVisibility(CarSessionState.showPlayer ? View.GONE : View.VISIBLE);
+    }
+
+    private void applyImmersive(boolean immersive) {
+        // Projected car content has no system bars; fullscreen is handled by the video filling the
+        // whole car viewport with auto-hidden chrome.
     }
 
     private void attachVideo() {
@@ -632,7 +1051,7 @@ public final class DriveCarActivity extends CarActivity {
             state.setText(R.string.player_idle);
             progress.setText("");
             updatePlayerSeek(0, 0);
-            playPause.setText(R.string.play);
+            playPause.setText("▶");
             return;
         }
         CharSequence itemTitle = item.mediaMetadata.title;
@@ -648,7 +1067,7 @@ public final class DriveCarActivity extends CarActivity {
         } else {
             state.setText(R.string.player_paused);
         }
-        playPause.setText(controller.isPlaying() ? R.string.pause : R.string.play);
+        playPause.setText(controller.isPlaying() ? "❚❚" : "▶");
         long duration = controller.getDuration();
         if (duration != C.TIME_UNSET && duration > 0) {
             progress.setText(getString(R.string.playback_progress,
@@ -715,13 +1134,28 @@ public final class DriveCarActivity extends CarActivity {
         }
         float frameRatio = width / (float) height;
         float videoRatio = videoSize.width / (float) videoSize.height;
-        if (videoRatio > frameRatio) {
-            videoTexture.setScaleX(videoRatio / frameRatio);
-            videoTexture.setScaleY(1f);
+        boolean widerVideo = videoRatio > frameRatio;
+        float scaleX;
+        float scaleY;
+        if (playerFill) {
+            if (widerVideo) {
+                scaleX = videoRatio / frameRatio;
+                scaleY = 1f;
+            } else {
+                scaleX = 1f;
+                scaleY = frameRatio / videoRatio;
+            }
         } else {
-            videoTexture.setScaleX(1f);
-            videoTexture.setScaleY(frameRatio / videoRatio);
+            if (widerVideo) {
+                scaleX = 1f;
+                scaleY = frameRatio / videoRatio;
+            } else {
+                scaleX = videoRatio / frameRatio;
+                scaleY = 1f;
+            }
         }
+        videoTexture.setScaleX(scaleX);
+        videoTexture.setScaleY(scaleY);
     }
 
     private void syncYouTube() {
@@ -808,7 +1242,7 @@ public final class DriveCarActivity extends CarActivity {
                     CarSessionState.youtubeError));
             youtubeProgress.setText("");
             updateYouTubeSeek(0, 0);
-            youtubePlayPause.setText(R.string.play);
+            youtubePlayPause.setText("▶");
             return;
         }
         int youtubeState = CarSessionState.youtubeState;
@@ -833,7 +1267,7 @@ public final class DriveCarActivity extends CarActivity {
             youtubeProgress.setText("");
             updateYouTubeSeek(0, 0);
         }
-        youtubePlayPause.setText(youtubeState == 1 ? R.string.pause : R.string.play);
+        youtubePlayPause.setText(youtubeState == 1 ? "❚❚" : "▶");
     }
 
     private void youtubeSeekToFraction(float fraction) {

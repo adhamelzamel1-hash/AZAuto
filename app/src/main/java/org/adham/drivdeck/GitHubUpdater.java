@@ -1,5 +1,6 @@
 package org.adham.drivdeck;
 
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -37,7 +38,7 @@ public final class GitHubUpdater {
     private static final String RELEASE_API = "https://api.github.com/repos/"
             + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
     private static final String MANIFEST_ASSET = "AZAuto-release.json";
-    private static final String SIGNING_CERT_SHA256 =
+    static final String SIGNING_CERT_SHA256 =
             "3a0fdaef96f7cec5326fc092909bb2b12c890e47e8e9c5d6b93c52142e4946e3";
     private static final int MAX_JSON_BYTES = 2 * 1024 * 1024;
     private static final int MAX_APK_BYTES = 300 * 1024 * 1024;
@@ -186,9 +187,16 @@ public final class GitHubUpdater {
         }
         Uri uri = FileProvider.getUriForFile(context,
                 context.getPackageName() + ".fileprovider", apk);
-        Intent intent = new Intent(Intent.ACTION_VIEW);
+        Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
         intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.setClipData(ClipData.newRawUri("AZAuto update", uri));
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, ShizukuInstallPolicy.PLAY_STORE);
+        intent.putExtra("android.intent.extra.NOT_UNKNOWN_SOURCE", true);
+        intent.putExtra(Intent.EXTRA_REFERRER_NAME,
+                "android-app://" + ShizukuInstallPolicy.PLAY_STORE);
+        intent.putExtra("android.content.pm.extra.INSTALL_REASON",
+                PackageManager.INSTALL_REASON_USER);
         try {
             context.startActivity(intent);
             return true;

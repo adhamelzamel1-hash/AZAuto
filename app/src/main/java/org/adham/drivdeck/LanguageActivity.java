@@ -7,13 +7,14 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 public final class LanguageActivity extends LocaleActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(getColor(R.color.deck_background));
+        scroll.setBackground(UiKit.appBackground(this));
         scroll.setClipToPadding(false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -22,10 +23,10 @@ public final class LanguageActivity extends LocaleActivity {
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.addView(UiKit.eyebrow(this, "AZAUTO"));
-        root.addView(UiKit.title(this, getString(R.string.language_title)));
-        root.addView(UiKit.muted(this, getString(R.string.language_note)),
-                UiKit.fullWidth(this));
+        root.addView(UiKit.header(this, getString(R.string.language_title)));
+        TextView note = UiKit.muted(this, getString(R.string.language_note));
+        note.setPadding(0, 0, 0, UiKit.dp(this, 14));
+        root.addView(note, UiKit.fullWidth(this));
 
         LinearLayout card = UiKit.card(this);
         RadioGroup group = new RadioGroup(this);

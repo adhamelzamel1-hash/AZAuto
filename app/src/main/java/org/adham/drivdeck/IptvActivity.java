@@ -93,7 +93,7 @@ public final class IptvActivity extends LocaleActivity {
 
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(getColor(R.color.deck_background));
+        screen.setBackground(UiKit.appBackground(this));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -106,10 +106,9 @@ public final class IptvActivity extends LocaleActivity {
         screen.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        content.addView(UiKit.eyebrow(this, "AZAUTO"));
-        content.addView(UiKit.title(this, getString(R.string.iptv_title)));
+        content.addView(UiKit.header(this, getString(R.string.iptv_title)));
         TextView note = UiKit.muted(this, getString(R.string.iptv_note));
-        note.setPadding(0, 0, 0, dp(16));
+        note.setPadding(0, 0, 0, dp(14));
         content.addView(note);
 
         LinearLayout sourceCard = UiKit.card(this);
@@ -280,7 +279,7 @@ public final class IptvActivity extends LocaleActivity {
         channelList.setDivider(null);
         channelList.setDividerHeight(dp(8));
         channelList.setSelector(android.R.color.transparent);
-        channelList.setBackgroundColor(getColor(R.color.deck_background));
+        channelList.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         channelList.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < visibleChannels.size()) {
                 selectedChannel = visibleChannels.get(position);

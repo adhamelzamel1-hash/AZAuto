@@ -1,6 +1,5 @@
 package org.adham.drivdeck;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -16,8 +15,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class UpdateActivity extends LocaleActivity {
+    private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+
     private TextView currentVersion;
     private TextView status;
     private TextView releaseNotes;
@@ -32,11 +35,16 @@ public final class UpdateActivity extends LocaleActivity {
     private TextView shizukuStatus;
     private Button shizukuAuthButton;
 
+    private TextView carInstallStatus;
+    private TextView carInstallTracker;
+    private Button carInstallButton;
+    private boolean carInstallBusy;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(getColor(R.color.deck_background));
+        scroll.setBackground(UiKit.appBackground(this));
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         LinearLayout root = new LinearLayout(this);
@@ -46,8 +54,7 @@ public final class UpdateActivity extends LocaleActivity {
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.addView(UiKit.eyebrow(this, "AZAUTO"));
-        root.addView(UiKit.title(this, getString(R.string.updates_title)));
+        root.addView(UiKit.header(this, getString(R.string.updates_title)));
         currentVersion = UiKit.muted(this, "");
         currentVersion.setPadding(0, 0, 0, UiKit.dp(this, 16));
         root.addView(currentVersion, UiKit.fullWidth(this));
@@ -74,9 +81,26 @@ public final class UpdateActivity extends LocaleActivity {
         updateCard.addView(installButton, UiKit.fullWidth(this, 52));
         root.addView(updateCard);
 
-        // Shizuku Integration Card
+        LinearLayout carCard = UiKit.card(this);
+        carCard.addView(UiKit.section(this, getString(R.string.car_install_title)),
+                UiKit.fullWidth(this));
+        carInstallStatus = UiKit.status(this, "");
+        carCard.addView(carInstallStatus, UiKit.fullWidth(this));
+        carInstallTracker = UiKit.muted(this, "");
+        carInstallTracker.setVisibility(View.GONE);
+        carCard.addView(carInstallTracker, UiKit.fullWidth(this));
+        TextView carInstallNote = UiKit.muted(this, getString(R.string.car_install_note));
+        carInstallNote.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
+        carCard.addView(carInstallNote, UiKit.fullWidth(this));
+        carInstallButton = UiKit.button(this, getString(R.string.car_install_repair),
+                UiKit.ButtonStyle.PRIMARY);
+        carInstallButton.setOnClickListener(v -> onCarInstallAction());
+        carCard.addView(carInstallButton, UiKit.fullWidth(this, 52));
+        root.addView(carCard);
+
         LinearLayout shizukuCard = UiKit.card(this);
-        shizukuCard.addView(UiKit.title(this, getString(R.string.shizuku_title)), UiKit.fullWidth(this));
+        shizukuCard.addView(UiKit.section(this, getString(R.string.shizuku_title)),
+                UiKit.fullWidth(this));
         shizukuStatus = UiKit.status(this, "");
         shizukuCard.addView(shizukuStatus, UiKit.fullWidth(this));
         TextView shizukuNote = UiKit.muted(this, getString(R.string.shizuku_note));
@@ -99,6 +123,8 @@ public final class UpdateActivity extends LocaleActivity {
         UiKit.applySystemBarInsets(scroll);
         showInstalledVersion();
         updateShizukuUi();
+        pollInstallTracker();
+        refreshCarInstallState();
         checkForUpdates();
     }
 
@@ -106,6 +132,8 @@ public final class UpdateActivity extends LocaleActivity {
     protected void onResume() {
         super.onResume();
         updateShizukuUi();
+        pollInstallTracker();
+        refreshCarInstallState();
         if (pendingInstall != null && GitHubUpdater.canInstall(this)) {
             installDownloadedApk();
         }
@@ -131,8 +159,137 @@ public final class UpdateActivity extends LocaleActivity {
         }
     }
 
+    private void refreshCarInstallState() {
+        InstallSource source = InstallSource.read(this);
+        String authority = getPackageName() + ".downloads";
+        if (!source.installed) {
+            carInstallStatus.setText(R.string.car_install_unknown);
+            carInstallStatus.setTextColor(getColor(R.color.deck_danger));
+            carInstallButton.setVisibility(View.GONE);
+            return;
+        }
+        if (source.matchesExpected(getPackageManager(), authority)) {
+            carInstallStatus.setText(R.string.car_install_ready);
+            carInstallStatus.setTextColor(getColor(R.color.deck_accent));
+            carInstallButton.setVisibility(View.GONE);
+            return;
+        }
+        if (source.viaPlayStore()) {
+            carInstallStatus.setText(getString(R.string.car_install_partial,
+                    showPackage(source.initiating)));
+            carInstallStatus.setTextColor(getColor(R.color.deck_accent));
+        } else {
+            carInstallStatus.setText(getString(R.string.car_install_missing,
+                    showPackage(source.installing)));
+            carInstallStatus.setTextColor(getColor(R.color.deck_danger));
+        }
+        carInstallButton.setVisibility(View.VISIBLE);
+        carInstallButton.setEnabled(!carInstallBusy);
+        if (!ShizukuManager.isShizukuAvailable()) {
+            carInstallButton.setText(R.string.shizuku_btn_open);
+        } else if (!ShizukuManager.hasPermission()) {
+            carInstallButton.setText(R.string.shizuku_btn_request);
+        } else {
+            carInstallButton.setText(R.string.car_install_repair);
+        }
+    }
+
+    private static String showPackage(String value) {
+        return value == null || value.isEmpty() ? "unknown" : value;
+    }
+
+    private void pollInstallTracker() {
+        ShizukuInstallTracker.Pending pending = ShizukuInstallTracker.poll(this);
+        if (pending.status == ShizukuInstallTracker.Status.NONE) {
+            carInstallTracker.setVisibility(View.GONE);
+            return;
+        }
+        carInstallTracker.setVisibility(View.VISIBLE);
+        switch (pending.status) {
+            case WAITING:
+                carInstallTracker.setText(R.string.car_install_waiting);
+                carInstallTracker.setTextColor(getColor(R.color.deck_muted));
+                break;
+            case FINISHED:
+                InstallSource source = InstallSource.read(this);
+                carInstallTracker.setText(getString(R.string.car_install_finished,
+                        showPackage(source.installing)));
+                carInstallTracker.setTextColor(getColor(R.color.deck_accent));
+                break;
+            case EXPIRED:
+                carInstallTracker.setText(R.string.car_install_expired);
+                carInstallTracker.setTextColor(getColor(R.color.deck_danger));
+                break;
+            default:
+                carInstallTracker.setVisibility(View.GONE);
+                break;
+        }
+    }
+
+    private void onCarInstallAction() {
+        if (!ShizukuManager.isShizukuAvailable()) {
+            openShizuku();
+        } else if (!ShizukuManager.hasPermission()) {
+            requestShizukuPermission();
+        } else {
+            repairCarInstallation();
+        }
+    }
+
+    private void repairCarInstallation() {
+        if (carInstallBusy) {
+            return;
+        }
+        carInstallBusy = true;
+        carInstallButton.setEnabled(false);
+        carInstallTracker.setVisibility(View.VISIBLE);
+        carInstallTracker.setText(R.string.car_install_preparing);
+        carInstallTracker.setTextColor(getColor(R.color.deck_muted));
+        IO.execute(() -> {
+            File repair;
+            try {
+                repair = RepairApk.prepare(getApplicationContext());
+            } catch (Exception failure) {
+                String message = failure.getMessage() == null
+                        ? failure.getClass().getSimpleName() : failure.getMessage();
+                runOnUiThread(() -> {
+                    carInstallBusy = false;
+                    carInstallTracker.setText(getString(R.string.car_install_failed, message));
+                    carInstallTracker.setTextColor(getColor(R.color.deck_danger));
+                    refreshCarInstallState();
+                });
+                return;
+            }
+            ShizukuManager.openInstaller(getApplicationContext(), repair, true,
+                    new ShizukuManager.OpenCallback() {
+                        @Override
+                        public void onOpened(boolean opened, String message) {
+                            runOnUiThread(() -> {
+                                if (isDestroyed()) {
+                                    return;
+                                }
+                                carInstallBusy = false;
+                                if (opened) {
+                                    carInstallTracker.setText(R.string.car_install_waiting);
+                                    carInstallTracker.setTextColor(getColor(R.color.deck_accent));
+                                } else {
+                                    carInstallTracker.setText(
+                                            getString(R.string.car_install_failed, message));
+                                    carInstallTracker.setTextColor(
+                                            getColor(R.color.deck_danger));
+                                }
+                                refreshCarInstallState();
+                            });
+                        }
+                    });
+        });
+    }
+
     private void requestShizukuPermission() {
-        ShizukuManager.requestPermission((requestCode, grantResult) -> runOnUiThread(this::updateShizukuUi));
+        ShizukuManager.requestPermission((requestCode, grantResult) -> runOnUiThread(() -> {
+            updateShizukuUi();
+            refreshCarInstallState();
+        }));
     }
 
     private void openShizuku() {
@@ -259,23 +416,23 @@ public final class UpdateActivity extends LocaleActivity {
             return;
         }
 
-        // Install directly through Shizuku when the user has authorized it.
+        // The Shizuku route opens Android's real installer with Play Store attribution.
         if (ShizukuManager.hasPermission()) {
             status.setText(R.string.shizuku_install_start);
             status.setTextColor(getColor(R.color.deck_accent));
-            ShizukuManager.install(this, pendingInstall, new ShizukuManager.InstallCallback() {
+            File apk = pendingInstall;
+            ShizukuManager.openInstaller(this, apk, false, new ShizukuManager.OpenCallback() {
                 @Override
-                public void onProgress(String message) {
-                    runOnUiThread(() -> status.setText(message));
-                }
-
-                @Override
-                public void onFinished(boolean success, String message) {
+                public void onOpened(boolean opened, String message) {
                     runOnUiThread(() -> {
-                        if (success) {
+                        if (isDestroyed()) {
+                            return;
+                        }
+                        if (opened) {
+                            pendingInstall = null;
                             status.setText(R.string.shizuku_install_success);
                             status.setTextColor(getColor(R.color.deck_accent));
-                            pendingInstall = null;
+                            pollInstallTracker();
                         } else {
                             status.setText(getString(R.string.shizuku_install_failed, message));
                             status.setTextColor(getColor(R.color.deck_danger));

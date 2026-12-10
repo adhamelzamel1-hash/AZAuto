@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckedTextView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -57,15 +56,14 @@ public final class NewsWeatherActivity extends LocaleActivity {
         ScrollView screen = new ScrollView(this);
         screen.setFillViewport(true);
         screen.setClipToPadding(false);
-        screen.setBackgroundColor(getColor(R.color.deck_background));
+        screen.setBackground(UiKit.appBackground(this));
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(28));
         screen.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        content.addView(UiKit.eyebrow(this, "AZAUTO"));
-        content.addView(UiKit.title(this, getString(R.string.news_weather_title)));
+        content.addView(UiKit.header(this, getString(R.string.news_weather_title)));
 
         LinearLayout countryCard = UiKit.card(this);
         countryCard.addView(UiKit.section(this, getString(R.string.news_country)));
@@ -144,8 +142,14 @@ public final class NewsWeatherActivity extends LocaleActivity {
         content.addView(locationCard);
 
         LinearLayout weatherCard = UiKit.card(this);
-        weatherCard.addView(UiKit.section(this, getString(R.string.weather_current_location)));
-        weatherTemperature = UiKit.text(this, "—", 36, getColor(R.color.deck_accent), true);
+        weatherCard.setBackground(UiKit.heroBackground(this, 20));
+        weatherCard.addView(UiKit.badge(this,
+                        getString(R.string.weather_current_location), getColor(R.color.deck_accent)),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+        weatherTemperature = UiKit.text(this, "—", 44, getColor(R.color.deck_accent), true);
+        weatherTemperature.setIncludeFontPadding(false);
+        weatherTemperature.setPadding(0, dp(10), 0, 0);
         weatherCard.addView(weatherTemperature, UiKit.fullWidth(this));
         weatherCondition = UiKit.body(this, "");
         weatherCondition.setPadding(0, dp(2), 0, 0);
@@ -436,22 +440,43 @@ public final class NewsWeatherActivity extends LocaleActivity {
         newsStatus.setText(getString(R.string.news_loaded, loaded.size()));
         newsStatus.setTextColor(getColor(R.color.deck_accent));
         for (NewsWeatherRepository.NewsItem item : loaded) {
-            CheckedTextView row = UiKit.listItem(this, item.title, newsSubtitle(item));
+            LinearLayout row = UiKit.row(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(dp(14), dp(12), dp(14), dp(14));
+            row.setBackground(UiKit.ripple(getColor(R.color.deck_surface), 0xFF22304A,
+                    dp(14), getColor(R.color.deck_border), dp(1)));
+            LinearLayout meta = UiKit.row(this);
+            if (!item.source.isEmpty()) {
+                meta.addView(UiKit.badge(this, item.source, getColor(R.color.deck_accent)));
+            }
+            String date = NewsWeatherRepository.formatPubDate(item.publishedAt);
+            if (!date.isEmpty()) {
+                TextView dateView = UiKit.text(this, date, 11,
+                        getColor(R.color.deck_muted), false);
+                dateView.setGravity(android.view.Gravity.END);
+                LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                dateParams.setMarginStart(dp(8));
+                meta.addView(dateView, dateParams);
+            }
+            if (meta.getChildCount() > 0) {
+                row.addView(meta, UiKit.fullWidth(this));
+            }
+            TextView titleView = UiKit.text(this, item.title, 15,
+                    getColor(R.color.deck_text), true);
+            titleView.setMaxLines(3);
+            titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            titleView.setPadding(0, dp(8), 0, 0);
+            row.addView(titleView, UiKit.fullWidth(this));
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setOnClickListener(v -> openArticle(item.link));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             params.bottomMargin = dp(8);
             row.setLayoutParams(params);
-            row.setOnClickListener(v -> openArticle(item.link));
             newsContainer.addView(row, params);
         }
-    }
-
-    private String newsSubtitle(NewsWeatherRepository.NewsItem item) {
-        String date = NewsWeatherRepository.formatPubDate(item.publishedAt);
-        if (item.source.isEmpty()) {
-            return date;
-        }
-        return date.isEmpty() ? item.source : item.source + " · " + date;
     }
 
     private void openArticle(String link) {

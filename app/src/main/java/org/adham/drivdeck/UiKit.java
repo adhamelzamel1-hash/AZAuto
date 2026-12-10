@@ -60,6 +60,87 @@ public final class UiKit {
         return new RippleDrawable(ColorStateList.valueOf(pressed), content, mask);
     }
 
+    public static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (Math.max(0, Math.min(255, alpha)) << 24);
+    }
+
+    public static GradientDrawable gradient(int[] colors) {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+    }
+
+    public static GradientDrawable appBackground(Context context) {
+        return gradient(new int[]{0xFF0B1324, 0xFF05070C});
+    }
+
+    public static GradientDrawable heroBackground(Context context, int radiusDp) {
+        GradientDrawable drawable = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF0B1324, 0xFF10243E, 0xFF090D16});
+        drawable.setCornerRadius(dp(context, radiusDp));
+        drawable.setStroke(dp(context, 1), color(context, R.color.deck_border));
+        return drawable;
+    }
+
+    public static LinearLayout header(Context context, String titleText) {
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.addView(eyebrow(context, "AZAUTO"));
+        header.addView(title(context, titleText));
+        return header;
+    }
+
+    public static TextView badge(Context context, String label, int tint) {
+        TextView view = text(context, label, 11, tint, true);
+        view.setLetterSpacing(0.08f);
+        view.setPadding(dp(context, 10), dp(context, 5), dp(context, 10), dp(context, 5));
+        view.setBackground(shape(withAlpha(tint, 38), dp(context, 9),
+                withAlpha(tint, 90), dp(context, 1)));
+        return view;
+    }
+
+    public static Button circleButton(Context context, String glyph, int sizeDp, float textSize,
+                                      int fill, int textColor) {
+        Button view = new Button(context);
+        view.setText(glyph);
+        view.setTextSize(textSize);
+        view.setAllCaps(false);
+        view.setGravity(Gravity.CENTER);
+        view.setMinWidth(0);
+        view.setMinHeight(0);
+        view.setPadding(0, 0, 0, 0);
+        view.setStateListAnimator(null);
+        view.setBackgroundTintList(null);
+        int size = dp(context, sizeDp);
+        view.setBackground(ripple(fill, withAlpha(0xFFFFFF, 40), size / 2, 0, 0));
+        view.setTextColor(textColor);
+        view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+        return view;
+    }
+
+    public static LinearLayout tile(Context context, String glyph, String label, int tint) {
+        LinearLayout tile = new LinearLayout(context);
+        tile.setOrientation(LinearLayout.HORIZONTAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 12));
+        tile.setBackground(ripple(color(context, R.color.deck_surface), 0xFF22304A,
+                dp(context, 16), color(context, R.color.deck_border), dp(context, 1)));
+        TextView icon = text(context, glyph, 19, tint, true);
+        icon.setGravity(Gravity.CENTER);
+        int box = dp(context, 40);
+        icon.setBackground(shape(withAlpha(tint, 34), dp(context, 12), 0, 0));
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(box, box);
+        iconParams.setMarginEnd(dp(context, 10));
+        tile.addView(icon, iconParams);
+        TextView title = text(context, label, 14, color(context, R.color.deck_text), true);
+        title.setMaxLines(2);
+        tile.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        return tile;
+    }
+
     public static LinearLayout card(Context context) {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);

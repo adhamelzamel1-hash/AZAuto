@@ -14,10 +14,20 @@ import javax.crypto.spec.GCMParameterSpec;
 
 public final class SecureStore {
     private static final String KEYSTORE = "AndroidKeyStore";
-    private static final String ALIAS = "drivedeck_iptv_sources_v1";
+    private static final String DEFAULT_ALIAS = "drivedeck_iptv_sources_v1";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
+
+    private final String alias;
+
+    public SecureStore() {
+        this(DEFAULT_ALIAS);
+    }
+
+    public SecureStore(String alias) {
+        this.alias = alias;
+    }
 
     public String encrypt(String value) throws Exception {
         SecretKey key = getOrCreateKey();
@@ -48,16 +58,16 @@ public final class SecureStore {
         return new String(cipher.doFinal(encrypted), "UTF-8");
     }
 
-    private static SecretKey getOrCreateKey() throws Exception {
+    private SecretKey getOrCreateKey() throws Exception {
         KeyStore keyStore = KeyStore.getInstance(KEYSTORE);
         keyStore.load(null);
-        if (keyStore.containsAlias(ALIAS)) {
-            return (SecretKey) keyStore.getKey(ALIAS, null);
+        if (keyStore.containsAlias(alias)) {
+            return (SecretKey) keyStore.getKey(alias, null);
         }
         KeyGenerator generator = KeyGenerator.getInstance(
                 KeyProperties.KEY_ALGORITHM_AES, KEYSTORE);
         generator.init(new KeyGenParameterSpec.Builder(
-                ALIAS,
+                alias,
                 KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)

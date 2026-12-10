@@ -44,7 +44,7 @@ public final class LocalMediaActivity extends LocaleActivity {
 
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(getColor(R.color.deck_background));
+        screen.setBackground(UiKit.appBackground(this));
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -52,8 +52,7 @@ public final class LocalMediaActivity extends LocaleActivity {
         screen.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        content.addView(UiKit.eyebrow(this, "AZAUTO"));
-        content.addView(UiKit.title(this, getString(R.string.local_title)));
+        content.addView(UiKit.header(this, getString(R.string.local_title)));
 
         LinearLayout headerCard = UiKit.card(this);
         TextView note = UiKit.muted(this, getString(R.string.local_note));
@@ -81,13 +80,13 @@ public final class LocalMediaActivity extends LocaleActivity {
                 UiKit.ButtonStyle.SECONDARY);
         refresh.setOnClickListener(v -> loadVideos());
         headerCard.addView(refresh, UiKit.fullWidth(this));
-        status = UiKit.status(this, "");
+        status = UiKit.text(this, "", 13, getColor(R.color.deck_accent), true);
         status.setPadding(0, dp(12), 0, 0);
         headerCard.addView(status, UiKit.fullWidth(this));
         content.addView(headerCard);
 
         list = new ListView(this);
-        list.setBackgroundColor(getColor(R.color.deck_background));
+        list.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         list.setClipToPadding(false);
         list.setPadding(dp(16), dp(4), dp(16), dp(24));
         list.setDivider(new android.graphics.drawable.ColorDrawable(

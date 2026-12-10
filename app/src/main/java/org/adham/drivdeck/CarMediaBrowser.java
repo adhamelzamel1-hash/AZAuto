@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,11 +15,13 @@ import android.widget.CheckedTextView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.ScrollView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -39,6 +42,31 @@ public final class CarMediaBrowser {
         void openPhoneFolderPicker();
 
         void openArticle(String link);
+
+        void openPlayerScreen();
+
+        void togglePlayback();
+    }
+
+    public static final class NowPlaying {
+        public final boolean hasMedia;
+        public final boolean playing;
+        public final String title;
+        public final String subtitle;
+        public final String state;
+        public final String time;
+        public final float fraction;
+
+        public NowPlaying(boolean hasMedia, boolean playing, String title, String subtitle,
+                          String state, String time, float fraction) {
+            this.hasMedia = hasMedia;
+            this.playing = playing;
+            this.title = title == null ? "" : title;
+            this.subtitle = subtitle == null ? "" : subtitle;
+            this.state = state == null ? "" : state;
+            this.time = time == null ? "" : time;
+            this.fraction = fraction;
+        }
     }
 
     private enum IptvStage {
@@ -69,11 +97,67 @@ public final class CarMediaBrowser {
     private final List<NewsWeatherRepository.NewsItem> newsItems = new ArrayList<>();
 
     private FrameLayout root;
+    private FrameLayout content;
+    private LinearLayout rail;
+    private final List<View> railItems = new ArrayList<>();
+    private final List<TextView> railIcons = new ArrayList<>();
+    private final List<TextView> railLabels = new ArrayList<>();
+    private boolean railCompact;
+    private int railActive = -1;
+    private static final int TAB_HOME = 0;
+    private static final int TAB_LIVE = 1;
+    private static final int TAB_VOD = 2;
+    private static final int TAB_YOUTUBE = 3;
+    private static final int TAB_OFFLINE = 4;
+    private static final int TAB_NEWS = 5;
+    private int iptvTab = TAB_LIVE;
+    private IptvMode pendingIptvMode;
+
     private View homeView;
     private View localView;
     private View iptvView;
     private View youtubeView;
     private View newsView;
+
+    private TextView homeWeatherPill;
+    private TextView homeTicker;
+    private TextView homeClock;
+    private LinearLayout homeCardsRow;
+    private TextView homeWeatherCity;
+    private TextView homeWeatherTemp;
+    private TextView homeWeatherDetail;
+    private final TextView[] homeNewsBadge = new TextView[2];
+    private final TextView[] homeNewsTime = new TextView[2];
+    private final TextView[] homeNewsTitle = new TextView[2];
+
+    private TextView heroBadge;
+    private TextView heroCategory;
+    private TextView heroTitle;
+    private TextView heroSubtitle;
+    private TextView heroTime;
+    private Button heroPlay;
+    private ProgressBar heroProgress;
+    private boolean nowHasMedia;
+    private boolean nowPlaying;
+    private float nowFraction;
+    private String nowTitle = "";
+    private String nowSubtitle = "";
+    private String nowState = "";
+    private String nowTime = "";
+    private long homeFeedLoadedAt;
+
+    private final Runnable clockTick = new Runnable() {
+        @Override
+        public void run() {
+            if (homeClock != null && homeView != null
+                    && homeView.getVisibility() == View.VISIBLE) {
+                homeClock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault())
+                        .format(new Date()));
+            }
+            handler.postDelayed(this, 30_000L);
+        }
+    };
+
     private TextView localStatus;
     private TextView localFolderLabel;
     private ListView localList;
@@ -118,27 +202,113 @@ public final class CarMediaBrowser {
 
     public View createView() {
         root = new FrameLayout(activity);
+        LinearLayout shell = new LinearLayout(activity);
+        shell.setOrientation(LinearLayout.HORIZONTAL);
+        shell.setBackgroundColor(activity.getColor(R.color.deck_background));
+
+        rail = buildRail();
+        rail.setBackground(UiKit.shape(0xFF0B0F1A, 0,
+                activity.getColor(R.color.deck_border), dp(1)));
+        shell.addView(rail, new LinearLayout.LayoutParams(dp(62),
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        content = new FrameLayout(activity);
+        shell.addView(content, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        root.addView(shell, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         homeView = createHomeView();
         localView = createLocalView();
         iptvView = createIptvView();
         youtubeView = createYouTubeView();
         newsView = createNewsView();
-        root.addView(homeView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(localView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(iptvView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(youtubeView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(newsView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(homeView, frameParams());
+        content.addView(localView, frameParams());
+        content.addView(iptvView, frameParams());
+        content.addView(youtubeView, frameParams());
+        content.addView(newsView, frameParams());
+
+        root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop,
+                                         oldRight, oldBottom) -> {
+            boolean compact = right - left < dp(520);
+            applyRailCompact(compact);
+            if (homeCardsRow != null) {
+                homeCardsRow.setVisibility(compact ? View.GONE : View.VISIBLE);
+            }
+            if (homeClock != null) {
+                homeClock.setVisibility(compact ? View.GONE : View.VISIBLE);
+            }
+        });
+        setRailActive(TAB_HOME);
         showHome();
+        handler.post(clockTick);
         return root;
     }
 
+    private FrameLayout.LayoutParams frameParams() {
+        return new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
     public void showHome() {
+        pendingIptvMode = null;
         showView(homeView);
+        long age = System.currentTimeMillis() - homeFeedLoadedAt;
+        if (age > 5 * 60_000L || newsItems.isEmpty()) {
+            homeFeedLoadedAt = System.currentTimeMillis();
+            loadNewsWeather();
+        }
+    }
+
+    public void updateNowPlaying(NowPlaying status) {
+        boolean changed = status.hasMedia != nowHasMedia
+                || status.playing != nowPlaying
+                || Math.abs(status.fraction - nowFraction) > 0.004f
+                || !status.title.equals(nowTitle)
+                || !status.subtitle.equals(nowSubtitle)
+                || !status.state.equals(nowState)
+                || !status.time.equals(nowTime);
+        if (!changed) {
+            return;
+        }
+        nowHasMedia = status.hasMedia;
+        nowPlaying = status.playing;
+        nowFraction = status.fraction;
+        nowTitle = status.title;
+        nowSubtitle = status.subtitle;
+        nowState = status.state;
+        nowTime = status.time;
+        renderHero();
+    }
+
+    private void renderHero() {
+        if (heroTitle == null) {
+            return;
+        }
+        if (!nowHasMedia) {
+            heroBadge.setText(getStringSafe(R.string.car_home_title));
+            heroCategory.setText(getStringSafe(R.string.car_home_title).toUpperCase(
+                    Locale.getDefault()));
+            heroTitle.setText(R.string.car_ready_title);
+            heroSubtitle.setText(R.string.car_ready_subtitle);
+            heroTime.setText("");
+            heroProgress.setProgress(0);
+            heroPlay.setText("\u25B6");
+        } else {
+            heroBadge.setText(nowState);
+            heroCategory.setText(getStringSafe(R.string.car_now_playing).toUpperCase(
+                    Locale.getDefault()));
+            heroTitle.setText(nowTitle);
+            heroSubtitle.setText(nowSubtitle);
+            heroTime.setText(nowTime);
+            heroProgress.setProgress(Math.round(nowFraction * 1000));
+            heroPlay.setText(nowPlaying ? "\u275A\u275A" : "\u25B6");
+        }
+    }
+
+    private String getStringSafe(int resource) {
+        return activity.getString(resource);
     }
 
     public boolean handleBack() {
@@ -211,79 +381,422 @@ public final class CarMediaBrowser {
     }
 
     private View createHomeView() {
-        FrameLayout container = new FrameLayout(activity);
-        container.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF0B0F14, 0xFF111C2B, 0xFF080B10}));
+        LinearLayout home = new LinearLayout(activity);
+        home.setOrientation(LinearLayout.VERTICAL);
+        home.setBackgroundColor(activity.getColor(R.color.deck_background));
+        home.setPadding(dp(6), dp(6), dp(6), dp(6));
 
-        ScrollView scroll = new ScrollView(activity);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        int padding = dp(36);
-        scroll.setPadding(padding, padding, padding, padding);
-        container.addView(scroll, new FrameLayout.LayoutParams(
+        home.addView(buildTopStrip(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(32)));
+
+        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        heroParams.setMargins(0, dp(3), 0, 0);
+        home.addView(buildHero(), heroParams);
+
+        homeCardsRow = buildHomeCards();
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(90));
+        cardParams.setMargins(0, dp(3), 0, 0);
+        home.addView(homeCardsRow, cardParams);
+        return home;
+    }
+
+    private LinearLayout buildRail() {
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        addRailItem("\u2302", getStringSafe(R.string.car_home), TAB_HOME, v -> showHome());
+        addRailItem("\u25AD", getStringSafe(R.string.iptv_live), TAB_LIVE, v -> showIptv());
+        addRailItem("\u25A6", getStringSafe(R.string.car_rail_vod), TAB_VOD,
+                v -> showIptvVod());
+        addRailItem("\u25B6", getStringSafe(R.string.youtube_title), TAB_YOUTUBE,
+                v -> showYouTube());
+        addRailItem("\u2193", getStringSafe(R.string.car_rail_offline), TAB_OFFLINE,
+                v -> showLocalVideos());
+        addRailItem("\u2261", getStringSafe(R.string.news_weather_title), TAB_NEWS,
+                v -> showNews());
+        return bar;
+    }
+
+    private void addRailItem(String icon, String label, int tab, View.OnClickListener listener) {
+        LinearLayout item = new LinearLayout(activity);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(1), dp(2), dp(1), dp(2));
+        item.setClickable(true);
+        item.setFocusable(true);
+        TextView iconView = UiKit.text(activity, icon, 16,
+                activity.getColor(R.color.deck_muted), true);
+        iconView.setGravity(Gravity.CENTER);
+        TextView labelView = UiKit.text(activity, label, 9,
+                activity.getColor(R.color.deck_muted), true);
+        labelView.setGravity(Gravity.CENTER);
+        labelView.setMaxLines(2);
+        labelView.setEllipsize(TextUtils.TruncateAt.END);
+        item.addView(iconView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        item.addView(labelView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        item.setOnClickListener(v -> {
+            listener.onClick(v);
+            setRailActive(tab);
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        params.setMargins(0, 0, 0, dp(2));
+        rail.addView(item, params);
+        railItems.add(item);
+        railIcons.add(iconView);
+        railLabels.add(labelView);
+    }
+
+    private void setRailActive(int tab) {
+        railActive = tab;
+        int accent = activity.getColor(R.color.deck_accent);
+        int accentDark = activity.getColor(R.color.deck_accent_dark);
+        int muted = activity.getColor(R.color.deck_muted);
+        for (int index = 0; index < railItems.size(); index++) {
+            boolean active = index == tab;
+            railItems.get(index).setBackground(UiKit.ripple(
+                    active ? accent : 0x00000000,
+                    active ? 0xFF7DE9FF : activity.getColor(R.color.deck_surface_elevated),
+                    dp(12), active ? accent : 0x00000000, dp(1)));
+            railIcons.get(index).setTextColor(active ? accentDark : muted);
+            railLabels.get(index).setTextColor(active ? accentDark : muted);
+        }
+    }
+
+    private void applyRailCompact(boolean compact) {
+        if (rail == null || compact == railCompact) {
+            return;
+        }
+        railCompact = compact;
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) rail.getLayoutParams();
+        params.width = dp(compact ? 44 : 62);
+        rail.setLayoutParams(params);
+        for (TextView label : railLabels) {
+            label.setVisibility(compact ? View.GONE : View.VISIBLE);
+        }
+        for (TextView icon : railIcons) {
+            icon.setTextSize(compact ? 19 : 16);
+        }
+    }
+
+    private View buildTopStrip() {
+        LinearLayout strip = UiKit.row(activity);
+
+        homeWeatherPill = UiKit.text(activity, "\u2014", 11,
+                activity.getColor(R.color.deck_accent), true);
+        homeWeatherPill.setSingleLine(true);
+        homeWeatherPill.setEllipsize(TextUtils.TruncateAt.END);
+        homeWeatherPill.setPadding(dp(8), 0, dp(8), 0);
+        homeWeatherPill.setGravity(Gravity.CENTER);
+        homeWeatherPill.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
+                activity.getColor(R.color.deck_surface_elevated), dp(10),
+                activity.getColor(R.color.deck_border), dp(1)));
+        homeWeatherPill.setOnClickListener(v -> showNews());
+        strip.addView(homeWeatherPill, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout ticker = UiKit.row(activity);
+        ticker.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
+                activity.getColor(R.color.deck_surface_elevated), dp(10),
+                activity.getColor(R.color.deck_border), dp(1)));
+        ticker.setPadding(dp(6), 0, dp(8), 0);
+        ticker.setClickable(true);
+        ticker.setOnClickListener(v -> showNews());
+        TextView badge = newsBadge("NEWS", activity.getColor(R.color.deck_amber), 9);
+        ticker.addView(badge, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        homeTicker = UiKit.text(activity, "", 11,
+                activity.getColor(R.color.deck_text), false);
+        homeTicker.setSingleLine(true);
+        homeTicker.setEllipsize(TextUtils.TruncateAt.END);
+        homeTicker.setPadding(dp(6), 0, 0, 0);
+        ticker.addView(homeTicker, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams tickerParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        tickerParams.setMargins(dp(4), 0, dp(4), 0);
+        strip.addView(ticker, tickerParams);
+
+        homeClock = UiKit.text(activity, "", 12,
+                activity.getColor(R.color.deck_text), true);
+        homeClock.setSingleLine(true);
+        homeClock.setGravity(Gravity.CENTER);
+        homeClock.setTypeface(android.graphics.Typeface.MONOSPACE,
+                android.graphics.Typeface.BOLD);
+        homeClock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+        homeClock.setPadding(dp(8), 0, dp(8), 0);
+        strip.addView(homeClock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return strip;
+    }
+
+    private View buildHero() {
+        FrameLayout hero = new FrameLayout(activity);
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF0B1324, 0xFF10243E, 0xFF090D16});
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), activity.getColor(R.color.deck_border));
+        hero.setBackground(background);
+        hero.setClickable(true);
+        hero.setOnClickListener(v -> {
+            if (nowHasMedia) {
+                callback.openPlayerScreen();
+            } else {
+                showIptv();
+            }
+        });
+
+        LinearLayout info = new LinearLayout(activity);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(12), dp(8), dp(84), dp(8));
+        hero.addView(info, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout content = new LinearLayout(activity);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER_VERTICAL);
-        scroll.addView(content, new ScrollView.LayoutParams(
+        LinearLayout top = UiKit.row(activity);
+        heroBadge = UiKit.text(activity, "", 10,
+                activity.getColor(R.color.deck_accent_dark), true);
+        heroBadge.setSingleLine(true);
+        heroBadge.setEllipsize(TextUtils.TruncateAt.END);
+        heroBadge.setPadding(dp(8), dp(2), dp(8), dp(2));
+        heroBadge.setBackground(UiKit.shape(activity.getColor(R.color.deck_accent),
+                dp(6), 0, 0));
+        top.addView(heroBadge, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.addView(new TextView(activity), new LinearLayout.LayoutParams(0, 1, 1f));
+        heroTime = UiKit.text(activity, "", 11,
+                activity.getColor(R.color.deck_muted), true);
+        heroTime.setSingleLine(true);
+        heroTime.setGravity(Gravity.END);
+        top.addView(heroTime, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        info.addView(top, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        content.addView(UiKit.eyebrow(activity,
-                activity.getString(R.string.car_home_title).toUpperCase(Locale.getDefault())));
-        content.addView(UiKit.title(activity, activity.getString(R.string.car_choose_media)));
-        TextView note = UiKit.muted(activity, activity.getString(R.string.car_source_note));
-        note.setPadding(0, 0, 0, dp(20));
-        note.setMaxLines(3);
-        content.addView(note, UiKit.fullWidth(activity));
+        info.addView(new View(activity), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout sourcesCard = UiKit.card(activity);
-        int cardPadding = dp(20);
-        sourcesCard.setPadding(cardPadding, cardPadding, cardPadding, cardPadding);
+        heroCategory = UiKit.text(activity, "", 9,
+                activity.getColor(R.color.deck_accent), true);
+        heroCategory.setSingleLine(true);
+        heroCategory.setLetterSpacing(0.1f);
+        info.addView(heroCategory, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        heroTitle = UiKit.text(activity, "", 18,
+                activity.getColor(R.color.deck_text), true);
+        heroTitle.setSingleLine(true);
+        heroTitle.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(heroTitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        heroSubtitle = UiKit.text(activity, "", 11,
+                activity.getColor(R.color.deck_muted), false);
+        heroSubtitle.setSingleLine(true);
+        heroSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(heroSubtitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout rowOne = UiKit.row(activity);
-        Button iptv = sourceButton(activity.getString(R.string.iptv_title),
-                UiKit.ButtonStyle.PRIMARY, v -> showIptv());
-        Button local = sourceButton(activity.getString(R.string.local_title),
-                UiKit.ButtonStyle.SECONDARY, v -> showLocalVideos());
-        rowOne.addView(iptv, UiKit.weighted(activity));
-        rowOne.addView(local, UiKit.weighted(activity));
-        sourcesCard.addView(rowOne, UiKit.fullWidth(activity));
+        heroProgress = new ProgressBar(activity, null,
+                android.R.attr.progressBarStyleHorizontal);
+        heroProgress.setMax(1000);
+        heroProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                activity.getColor(R.color.deck_accent)));
+        heroProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                activity.getColor(R.color.deck_border)));
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+        progressParams.topMargin = dp(5);
+        info.addView(heroProgress, progressParams);
 
-        LinearLayout rowTwo = UiKit.row(activity);
-        Button youtube = sourceButton(activity.getString(R.string.youtube_title),
-                UiKit.ButtonStyle.SECONDARY, v -> showYouTube());
-        Button demo = sourceButton(activity.getString(R.string.play_demo),
-                UiKit.ButtonStyle.SECONDARY, v -> callback.playDemo());
-        rowTwo.addView(youtube, UiKit.weighted(activity));
-        rowTwo.addView(demo, UiKit.weighted(activity));
-        sourcesCard.addView(rowTwo, UiKit.fullWidth(activity));
+        heroPlay = UiKit.button(activity, "\u25B6", UiKit.ButtonStyle.PRIMARY);
+        heroPlay.setTextSize(18);
+        heroPlay.setPadding(0, 0, 0, 0);
+        heroPlay.setBackground(UiKit.ripple(activity.getColor(R.color.deck_accent),
+                0xFF7DE9FF, dp(28), 0, 0));
+        heroPlay.setTextColor(activity.getColor(R.color.deck_accent_dark));
+        heroPlay.setOnClickListener(v -> {
+            if (nowHasMedia) {
+                callback.togglePlayback();
+            } else {
+                showIptv();
+            }
+        });
+        FrameLayout.LayoutParams playParams = new FrameLayout.LayoutParams(dp(56), dp(56),
+                Gravity.END | Gravity.CENTER_VERTICAL);
+        playParams.setMargins(0, 0, dp(14), 0);
+        hero.addView(heroPlay, playParams);
 
-        Button news = sourceButton(activity.getString(R.string.news_weather_title),
-                UiKit.ButtonStyle.PRIMARY, v -> showNews());
-        sourcesCard.addView(news, UiKit.fullWidth(activity));
-        content.addView(sourcesCard);
-        return container;
+        renderHero();
+        return hero;
+    }
+
+    private LinearLayout buildHomeCards() {
+        LinearLayout row = UiKit.row(activity);
+
+        LinearLayout weatherCard = homeCard();
+        weatherCard.setOnClickListener(v -> showNews());
+        homeWeatherCity = UiKit.text(activity, "", 10,
+                activity.getColor(R.color.deck_accent), true);
+        homeWeatherCity.setSingleLine(true);
+        homeWeatherCity.setEllipsize(TextUtils.TruncateAt.END);
+        weatherCard.addView(homeWeatherCity, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        homeWeatherTemp = UiKit.text(activity, "\u2014", 24,
+                activity.getColor(R.color.deck_text), true);
+        homeWeatherTemp.setSingleLine(true);
+        weatherCard.addView(homeWeatherTemp, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        homeWeatherDetail = UiKit.text(activity, "", 9,
+                activity.getColor(R.color.deck_muted), false);
+        homeWeatherDetail.setSingleLine(true);
+        homeWeatherDetail.setEllipsize(TextUtils.TruncateAt.END);
+        weatherCard.addView(homeWeatherDetail, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams weatherParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 0.9f);
+        weatherParams.setMargins(0, 0, dp(4), 0);
+        row.addView(weatherCard, weatherParams);
+
+        for (int index = 0; index < 2; index++) {
+            final int slot = index;
+            LinearLayout card = homeCard();
+            card.setOnClickListener(v -> {
+                if (slot < newsItems.size()) {
+                    callback.openArticle(newsItems.get(slot).link);
+                } else {
+                    showNews();
+                }
+            });
+            LinearLayout meta = UiKit.row(activity);
+            homeNewsBadge[index] = newsBadge("", activity.getColor(R.color.deck_amber), 9);
+            meta.addView(homeNewsBadge[index], new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            homeNewsTime[index] = UiKit.text(activity, "", 9,
+                    activity.getColor(R.color.deck_muted), false);
+            homeNewsTime[index].setSingleLine(true);
+            homeNewsTime[index].setGravity(Gravity.END);
+            meta.addView(homeNewsTime[index], new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            card.addView(meta, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            homeNewsTitle[index] = UiKit.text(activity, "", 11,
+                    activity.getColor(R.color.deck_text), true);
+            homeNewsTitle[index].setMaxLines(2);
+            homeNewsTitle[index].setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            titleParams.topMargin = dp(2);
+            card.addView(homeNewsTitle[index], titleParams);
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1.05f);
+            cardParams.setMargins(index == 0 ? 0 : dp(4), 0, index == 0 ? dp(4) : 0, 0);
+            row.addView(card, cardParams);
+        }
+        return row;
+    }
+
+    private LinearLayout homeCard() {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(9), dp(5), dp(9), dp(5));
+        card.setClickable(true);
+        card.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
+                activity.getColor(R.color.deck_surface_elevated), dp(12),
+                activity.getColor(R.color.deck_border), dp(1)));
+        return card;
+    }
+
+    private TextView newsBadge(String label, int tint, int size) {
+        TextView badge = UiKit.text(activity, label, size, tint, true);
+        badge.setSingleLine(true);
+        badge.setEllipsize(TextUtils.TruncateAt.END);
+        badge.setPadding(dp(5), dp(1), dp(5), dp(1));
+        badge.setBackground(UiKit.shape(withAlpha(tint, 40), dp(5), 0, 0));
+        return badge;
+    }
+
+    private int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    private int newsTint(String source) {
+        int[] palette = {
+                activity.getColor(R.color.deck_accent),
+                activity.getColor(R.color.deck_amber),
+                activity.getColor(R.color.deck_success),
+                activity.getColor(R.color.deck_danger)
+        };
+        int hash = source == null ? 0 : (source.hashCode() & 0x7FFFFFFF);
+        return palette[hash % palette.length];
+    }
+
+    private void renderHomeNews() {
+        if (homeTicker == null) {
+            return;
+        }
+        homeTicker.setText(newsItems.isEmpty()
+                ? getStringSafe(R.string.news_loading) : newsItems.get(0).title);
+        for (int slot = 0; slot < 2; slot++) {
+            if (homeNewsTitle[slot] == null) {
+                continue;
+            }
+            if (slot < newsItems.size()) {
+                NewsWeatherRepository.NewsItem item = newsItems.get(slot);
+                String source = item.source == null || item.source.isEmpty()
+                        ? getStringSafe(R.string.car_news_latest) : item.source;
+                int tint = newsTint(item.source);
+                homeNewsBadge[slot].setText(source.toUpperCase(Locale.getDefault()));
+                homeNewsBadge[slot].setTextColor(tint);
+                homeNewsBadge[slot].setBackground(UiKit.shape(withAlpha(tint, 40),
+                        dp(5), 0, 0));
+                homeNewsTime[slot].setText(
+                        NewsWeatherRepository.formatPubDate(item.publishedAt));
+                homeNewsTitle[slot].setText(item.title);
+            } else {
+                homeNewsBadge[slot].setText(
+                        getStringSafe(R.string.car_news_latest).toUpperCase(Locale.getDefault()));
+                homeNewsTitle[slot].setText(R.string.news_empty);
+                homeNewsTime[slot].setText("");
+            }
+        }
+    }
+
+    private void renderHomeWeather(String head, int headColor, String city, String detail) {
+        if (homeWeatherPill != null) {
+            homeWeatherPill.setText(head);
+            homeWeatherPill.setTextColor(headColor);
+        }
+        if (homeWeatherCity != null) {
+            homeWeatherCity.setText(city);
+        }
+        if (homeWeatherTemp != null) {
+            homeWeatherTemp.setText(head);
+            homeWeatherTemp.setTextColor(headColor);
+        }
+        if (homeWeatherDetail != null) {
+            homeWeatherDetail.setText(detail);
+        }
     }
 
     private View createLocalView() {
         LinearLayout layout = baseScreen();
-        LinearLayout header = UiKit.card(activity);
-        LinearLayout titleRow = UiKit.row(activity);
-        titleRow.addView(backButton(v -> showHome()));
-        TextView title = UiKit.title(activity, activity.getString(R.string.local_title));
-        titleRow.addView(title, UiKit.weighted(activity));
-        header.addView(titleRow, UiKit.fullWidth(activity));
-        TextView note = UiKit.muted(activity, activity.getString(R.string.car_local_note));
-        note.setPadding(0, dp(6), 0, dp(10));
-        header.addView(note, UiKit.fullWidth(activity));
+        LinearLayout bar = toolbar();
+        TextView title = UiKit.text(activity, activity.getString(R.string.local_title), 17,
+                activity.getColor(R.color.deck_text), true);
         localFolderLabel = UiKit.text(activity,
-                LocalMediaLibrary.getFolderLabel(activity), 16,
+                LocalMediaLibrary.getFolderLabel(activity), 11,
                 activity.getColor(R.color.deck_accent), true);
-        localFolderLabel.setPadding(0, 0, 0, dp(10));
-        header.addView(localFolderLabel, UiKit.fullWidth(activity));
-        LinearLayout folderButtons = UiKit.row(activity);
+        bar.addView(toolbarTitleBlock(title, localFolderLabel),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        localStatus = toolbarStatus();
+        bar.addView(localStatus, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        layout.addView(bar);
+
+        LinearLayout actions = UiKit.row(activity);
         Button chooseFolder = UiKit.button(activity,
                 activity.getString(R.string.local_choose_folder_phone),
                 UiKit.ButtonStyle.PRIMARY);
@@ -296,17 +809,21 @@ public final class CarMediaBrowser {
                 loadLocalVideos();
             }
         });
-        folderButtons.addView(chooseFolder, UiKit.weighted(activity));
-        folderButtons.addView(allVideos, UiKit.weighted(activity));
-        header.addView(folderButtons, UiKit.fullWidth(activity));
         Button refresh = UiKit.button(activity, activity.getString(R.string.local_refresh),
                 UiKit.ButtonStyle.SECONDARY);
         refresh.setOnClickListener(v -> loadLocalVideos());
-        header.addView(refresh, UiKit.fullWidth(activity));
-        layout.addView(header);
+        LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(0, dp(48), 1.4f);
+        chooseParams.setMargins(0, 0, dp(3), dp(6));
+        actions.addView(chooseFolder, chooseParams);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        actionParams.setMargins(0, 0, dp(3), dp(6));
+        actions.addView(allVideos, actionParams);
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        refreshParams.setMargins(0, 0, 0, dp(6));
+        actions.addView(refresh, refreshParams);
+        layout.addView(actions, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        localStatus = UiKit.status(activity, "");
-        layout.addView(localStatus, UiKit.fullWidth(activity));
         localList = new ListView(activity);
         styleList(localList);
         localAdapter = new ArrayAdapter<LocalVideo>(activity, 0, localVideos) {
@@ -314,7 +831,7 @@ public final class CarMediaBrowser {
             public View getView(int position, View convertView, ViewGroup parent) {
                 CheckedTextView row = convertView instanceof CheckedTextView
                         ? (CheckedTextView) convertView
-                        : UiKit.listItem(activity, "", "");
+                        : compactListItem();
                 LocalVideo video = getItem(position);
                 if (video != null) {
                     UiKit.bindListItem(row, video.name, video.getDetail());
@@ -338,42 +855,46 @@ public final class CarMediaBrowser {
 
     private View createIptvView() {
         LinearLayout layout = baseScreen();
-        LinearLayout header = UiKit.card(activity);
-        LinearLayout titleRow = UiKit.row(activity);
-        titleRow.addView(backButton(v -> backIptv()));
-        iptvTitle = UiKit.title(activity, activity.getString(R.string.iptv_title));
-        titleRow.addView(iptvTitle, UiKit.weighted(activity));
-        header.addView(titleRow, UiKit.fullWidth(activity));
-        iptvSubtitle = UiKit.muted(activity, "");
-        iptvSubtitle.setMaxLines(2);
-        header.addView(iptvSubtitle, UiKit.fullWidth(activity));
+        LinearLayout bar = toolbar();
+        iptvTitle = UiKit.text(activity, activity.getString(R.string.iptv_title), 17,
+                activity.getColor(R.color.deck_text), true);
+        iptvSubtitle = UiKit.text(activity, "", 11,
+                activity.getColor(R.color.deck_muted), false);
+        bar.addView(toolbarTitleBlock(iptvTitle, iptvSubtitle),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        iptvStatus = toolbarStatus();
+        bar.addView(iptvStatus, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        layout.addView(bar);
 
         iptvAddSource = UiKit.button(activity, activity.getString(R.string.car_iptv_add_phone),
                 UiKit.ButtonStyle.SECONDARY);
         iptvAddSource.setOnClickListener(v -> callback.openPhoneSetup(IptvActivity.class));
-        header.addView(iptvAddSource, UiKit.fullWidth(activity));
+        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        addParams.bottomMargin = dp(6);
+        layout.addView(iptvAddSource, addParams);
 
-        iptvModes = new LinearLayout(activity);
-        iptvModes.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout modeRowOne = UiKit.row(activity);
-        modeRowOne.addView(modeButton(activity.getString(R.string.iptv_live), IptvMode.LIVE),
-                UiKit.weighted(activity));
-        modeRowOne.addView(modeButton(activity.getString(R.string.iptv_load_movies),
-                IptvMode.MOVIES), UiKit.weighted(activity));
-        iptvModes.addView(modeRowOne, UiKit.fullWidth(activity));
-        LinearLayout modeRowTwo = UiKit.row(activity);
-        modeRowTwo.addView(modeButton(activity.getString(R.string.iptv_load_series),
-                IptvMode.SERIES), UiKit.weighted(activity));
-        modeRowTwo.addView(modeButton(activity.getString(R.string.iptv_load_favourites),
-                IptvMode.FAVOURITES), UiKit.weighted(activity));
-        modeRowTwo.addView(modeButton(activity.getString(R.string.iptv_downloads),
-                IptvMode.DOWNLOADS), UiKit.weighted(activity));
-        iptvModes.addView(modeRowTwo, UiKit.fullWidth(activity));
-        header.addView(iptvModes, UiKit.fullWidth(activity));
-        layout.addView(header);
+        iptvModes = UiKit.row(activity);
+        String[] modeLabels = {
+                activity.getString(R.string.iptv_live),
+                activity.getString(R.string.iptv_load_movies),
+                activity.getString(R.string.iptv_load_series),
+                activity.getString(R.string.iptv_load_favourites),
+                activity.getString(R.string.iptv_downloads)
+        };
+        IptvMode[] modes = {
+                IptvMode.LIVE, IptvMode.MOVIES, IptvMode.SERIES,
+                IptvMode.FAVOURITES, IptvMode.DOWNLOADS
+        };
+        for (int index = 0; index < modes.length; index++) {
+            LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(0, dp(48), 1f);
+            modeParams.setMargins(0, 0, index == modes.length - 1 ? 0 : dp(3), dp(6));
+            iptvModes.addView(modeButton(modeLabels[index], modes[index]), modeParams);
+        }
+        layout.addView(iptvModes, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        iptvStatus = UiKit.status(activity, "");
-        layout.addView(iptvStatus, UiKit.fullWidth(activity));
         iptvList = new ListView(activity);
         styleList(iptvList);
         iptvAdapter = new ArrayAdapter<Object>(activity, 0, iptvRows) {
@@ -381,7 +902,7 @@ public final class CarMediaBrowser {
             public View getView(int position, View convertView, ViewGroup parent) {
                 CheckedTextView row = convertView instanceof CheckedTextView
                         ? (CheckedTextView) convertView
-                        : UiKit.listItem(activity, "", "");
+                        : compactListItem();
                 Object item = getItem(position);
                 if (item != null) {
                     UiKit.bindListItem(row, iptvRowTitle(item), iptvRowSubtitle(item));
@@ -402,23 +923,26 @@ public final class CarMediaBrowser {
 
     private View createYouTubeView() {
         LinearLayout layout = baseScreen();
-        LinearLayout header = UiKit.card(activity);
-        LinearLayout titleRow = UiKit.row(activity);
-        titleRow.addView(backButton(v -> showHome()));
-        TextView title = UiKit.title(activity, activity.getString(R.string.youtube_title));
-        titleRow.addView(title, UiKit.weighted(activity));
-        header.addView(titleRow, UiKit.fullWidth(activity));
-        TextView note = UiKit.muted(activity, activity.getString(R.string.car_youtube_note));
-        note.setPadding(0, dp(6), 0, dp(10));
-        header.addView(note, UiKit.fullWidth(activity));
+        LinearLayout bar = toolbar();
+        TextView title = UiKit.text(activity, activity.getString(R.string.youtube_title), 17,
+                activity.getColor(R.color.deck_text), true);
+        TextView note = UiKit.text(activity, activity.getString(R.string.car_youtube_note), 11,
+                activity.getColor(R.color.deck_muted), false);
+        bar.addView(toolbarTitleBlock(title, note),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        youtubeStatus = toolbarStatus();
+        bar.addView(youtubeStatus, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        layout.addView(bar);
+
         Button add = UiKit.button(activity, activity.getString(R.string.car_youtube_add_phone),
                 UiKit.ButtonStyle.SECONDARY);
         add.setOnClickListener(v -> callback.openPhoneSetup(YouTubeActivity.class));
-        header.addView(add, UiKit.fullWidth(activity));
-        layout.addView(header);
+        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        addParams.bottomMargin = dp(6);
+        layout.addView(add, addParams);
 
-        youtubeStatus = UiKit.status(activity, "");
-        layout.addView(youtubeStatus, UiKit.fullWidth(activity));
         youtubeList = new ListView(activity);
         styleList(youtubeList);
         youtubeAdapter = new ArrayAdapter<YouTubeHistory.Item>(activity, 0, youtubeItems) {
@@ -426,7 +950,7 @@ public final class CarMediaBrowser {
             public View getView(int position, View convertView, ViewGroup parent) {
                 CheckedTextView row = convertView instanceof CheckedTextView
                         ? (CheckedTextView) convertView
-                        : UiKit.listItem(activity, "", "");
+                        : compactListItem();
                 YouTubeHistory.Item item = getItem(position);
                 if (item != null) {
                     UiKit.bindListItem(row, item.title,
@@ -449,50 +973,46 @@ public final class CarMediaBrowser {
 
     private View createNewsView() {
         LinearLayout layout = baseScreen();
-        LinearLayout header = UiKit.card(activity);
-        LinearLayout titleRow = UiKit.row(activity);
-        titleRow.addView(backButton(v -> showHome()));
-        TextView title = UiKit.title(activity, activity.getString(R.string.news_weather_title));
-        titleRow.addView(title, UiKit.weighted(activity));
-        header.addView(titleRow, UiKit.fullWidth(activity));
-        TextView note = UiKit.muted(activity, activity.getString(R.string.car_news_weather_note));
-        note.setPadding(0, dp(6), 0, dp(10));
-        header.addView(note, UiKit.fullWidth(activity));
-        Button settings = UiKit.button(activity,
-                activity.getString(R.string.car_news_weather_settings),
-                UiKit.ButtonStyle.SECONDARY);
-        settings.setOnClickListener(v -> callback.openPhoneSetup(NewsWeatherActivity.class));
-        header.addView(settings, UiKit.fullWidth(activity));
-        layout.addView(header);
-
-        LinearLayout weatherCard = UiKit.card(activity);
-        weatherCard.addView(UiKit.section(activity,
-                activity.getString(R.string.weather_current_location)));
-        newsWeatherStatus = UiKit.text(activity, "—", 28,
+        LinearLayout bar = toolbar();
+        TextView title = UiKit.text(activity, activity.getString(R.string.news_weather_title), 17,
+                activity.getColor(R.color.deck_text), true);
+        newsWeatherDetails = UiKit.text(activity, "", 11,
+                activity.getColor(R.color.deck_muted), false);
+        bar.addView(toolbarTitleBlock(title, newsWeatherDetails),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        newsWeatherStatus = UiKit.text(activity, "—", 18,
                 activity.getColor(R.color.deck_accent), true);
-        newsWeatherStatus.setMaxLines(2);
-        weatherCard.addView(newsWeatherStatus, UiKit.fullWidth(activity));
-        newsWeatherDetails = UiKit.muted(activity, "");
-        newsWeatherDetails.setMaxLines(3);
-        newsWeatherDetails.setPadding(0, dp(4), 0, 0);
-        weatherCard.addView(newsWeatherDetails, UiKit.fullWidth(activity));
-        layout.addView(weatherCard);
+        newsWeatherStatus.setSingleLine(true);
+        newsWeatherStatus.setEllipsize(TextUtils.TruncateAt.END);
+        newsWeatherStatus.setGravity(Gravity.END);
+        newsWeatherStatus.setPadding(0, 0, dp(6), 0);
+        bar.addView(newsWeatherStatus, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Button settings = UiKit.button(activity, "\u2699", UiKit.ButtonStyle.GHOST);
+        settings.setTextSize(20);
+        settings.setPadding(0, 0, 0, 0);
+        settings.setContentDescription(activity.getString(R.string.car_news_weather_settings));
+        settings.setOnClickListener(v -> callback.openPhoneSetup(NewsWeatherActivity.class));
+        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(dp(48), dp(46));
+        settingsParams.setMargins(dp(4), 0, 0, 0);
+        bar.addView(settings, settingsParams);
+        layout.addView(bar);
 
-        newsStatus = UiKit.status(activity, activity.getString(R.string.news_loading));
-        layout.addView(newsStatus, UiKit.fullWidth(activity));
+        newsStatus = UiKit.text(activity, activity.getString(R.string.news_loading), 11,
+                activity.getColor(R.color.deck_accent), true);
+        newsStatus.setSingleLine(true);
+        newsStatus.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusParams.setMargins(dp(4), 0, dp(4), dp(4));
+        layout.addView(newsStatus, statusParams);
+
         newsList = new ListView(activity);
         styleList(newsList);
         newsAdapter = new ArrayAdapter<NewsWeatherRepository.NewsItem>(activity, 0, newsItems) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
-                CheckedTextView row = convertView instanceof CheckedTextView
-                        ? (CheckedTextView) convertView
-                        : UiKit.listItem(activity, "", "");
-                NewsWeatherRepository.NewsItem item = getItem(position);
-                if (item != null) {
-                    UiKit.bindListItem(row, item.title, newsSubtitle(item));
-                }
-                return row;
+                return newsRow(getItem(position));
             }
         };
         newsList.setAdapter(newsAdapter);
@@ -557,6 +1077,15 @@ public final class CarMediaBrowser {
     }
 
     private void showIptv() {
+        iptvTab = TAB_LIVE;
+        pendingIptvMode = null;
+        showView(iptvView);
+        showIptvSources();
+    }
+
+    private void showIptvVod() {
+        iptvTab = TAB_VOD;
+        pendingIptvMode = IptvMode.MOVIES;
         showView(iptvView);
         showIptvSources();
     }
@@ -589,11 +1118,23 @@ public final class CarMediaBrowser {
                     iptvStatus.setText(activity.getString(R.string.car_iptv_sources_loaded,
                             loaded.size()));
                 }
+                if (pendingIptvMode != null) {
+                    IptvMode pending = pendingIptvMode;
+                    pendingIptvMode = null;
+                    if (loaded.size() == 1) {
+                        openSource(loaded.get(0), pending);
+                    }
+                }
             });
         });
     }
 
     private void openSource(IptvSource source) {
+        openSource(source, IptvMode.LIVE);
+    }
+
+    private void openSource(IptvSource source, IptvMode initialMode) {
+        pendingIptvMode = null;
         currentSource = source;
         iptvStage = IptvStage.LIBRARY;
         iptvModes.setVisibility(View.VISIBLE);
@@ -601,15 +1142,24 @@ public final class CarMediaBrowser {
         iptvTitle.setText(source.name);
         String[] types = activity.getResources().getStringArray(R.array.iptv_source_types);
         iptvSubtitle.setText(types[source.type.ordinal()]);
-        loadIptvMode(IptvMode.LIVE);
+        loadIptvMode(initialMode);
     }
 
     private void loadIptvMode(IptvMode requested) {
-        if (currentSource == null) {
+        if (currentSource == null && requested != IptvMode.FAVOURITES
+                && requested != IptvMode.DOWNLOADS) {
             return;
         }
         iptvMode = requested;
-        if (currentSource.type == IptvSource.Type.M3U
+        if (requested == IptvMode.MOVIES || requested == IptvMode.SERIES) {
+            iptvTab = TAB_VOD;
+        } else if (requested == IptvMode.LIVE) {
+            iptvTab = TAB_LIVE;
+        }
+        if (iptvView != null && iptvView.getVisibility() == View.VISIBLE) {
+            setRailActive(iptvTab);
+        }
+        if (currentSource != null && currentSource.type == IptvSource.Type.M3U
                 && (requested == IptvMode.MOVIES || requested == IptvMode.SERIES
                 || requested == IptvMode.EPISODES)) {
             iptvRows.clear();
@@ -883,14 +1433,20 @@ public final class CarMediaBrowser {
     }
 
     private void loadWeather(final int generation) {
+        String countryName = NewsWeatherStore.getCountryName(activity,
+                NewsWeatherStore.getCountryIso(activity));
         if (!PhoneLocation.hasPermission(activity)) {
             newsWeatherStatus.setText(R.string.weather_location_permission);
             newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
             newsWeatherDetails.setText("");
+            renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                    countryName, activity.getString(R.string.weather_location_permission));
             return;
         }
         newsWeatherStatus.setText(R.string.weather_location_getting);
         newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_accent));
+        renderHomeWeather("\u2026", activity.getColor(R.color.deck_accent),
+                countryName, activity.getString(R.string.weather_location_getting));
         PhoneLocation.getCurrent(activity, executor, handler, new PhoneLocation.Callback() {
             @Override
             public void onLocation(double latitude, double longitude) {
@@ -907,12 +1463,16 @@ public final class CarMediaBrowser {
                     newsWeatherStatus.setText(messageResource);
                     newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
                     newsWeatherDetails.setText("");
+                    renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                            countryName, activity.getString(messageResource));
                 }
             }
         });
     }
 
     private void fetchWeather(final int generation, double latitude, double longitude) {
+        String countryName = NewsWeatherStore.getCountryName(activity,
+                NewsWeatherStore.getCountryIso(activity));
         newsWeatherStatus.setText(R.string.weather_loading);
         newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_accent));
         newsWeatherDetails.setText("");
@@ -922,6 +1482,8 @@ public final class CarMediaBrowser {
                     if (generation == newsWeatherLoadGeneration) {
                         newsWeatherStatus.setText(R.string.weather_no_internet);
                         newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
+                        renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                                countryName, activity.getString(R.string.weather_no_internet));
                     }
                 });
                 return;
@@ -931,11 +1493,15 @@ public final class CarMediaBrowser {
                         newsRepository.loadWeather(latitude, longitude);
                 handler.post(() -> {
                     if (generation == newsWeatherLoadGeneration) {
-                        newsWeatherStatus.setText(WeatherFormat.temperature(activity,
-                                weather.temperature) + " · "
+                        String temperature = WeatherFormat.temperature(activity,
+                                weather.temperature);
+                        String details = WeatherFormat.details(activity, weather);
+                        newsWeatherStatus.setText(temperature + " · "
                                 + WeatherFormat.condition(activity, weather));
                         newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_accent));
-                        newsWeatherDetails.setText(WeatherFormat.details(activity, weather));
+                        newsWeatherDetails.setText(details);
+                        renderHomeWeather(temperature, activity.getColor(R.color.deck_accent),
+                                countryName, details);
                     }
                 });
             } catch (Exception error) {
@@ -944,6 +1510,9 @@ public final class CarMediaBrowser {
                         newsWeatherStatus.setText(activity.getString(R.string.weather_load_failed,
                                 safeError(error)));
                         newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
+                        renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                                countryName, activity.getString(R.string.weather_load_failed,
+                                        safeError(error)));
                     }
                 });
             }
@@ -961,14 +1530,7 @@ public final class CarMediaBrowser {
             newsStatus.setText(activity.getString(R.string.news_loaded, loaded.size()));
             newsStatus.setTextColor(activity.getColor(R.color.deck_accent));
         }
-    }
-
-    private String newsSubtitle(NewsWeatherRepository.NewsItem item) {
-        String date = NewsWeatherRepository.formatPubDate(item.publishedAt);
-        if (item.source.isEmpty()) {
-            return date;
-        }
-        return date.isEmpty() ? item.source : item.source + " · " + date;
+        renderHomeNews();
     }
 
     private void backIptv() {
@@ -992,37 +1554,132 @@ public final class CarMediaBrowser {
         youtubeView.setVisibility(view == youtubeView ? View.VISIBLE : View.GONE);
         newsView.setVisibility(view == newsView ? View.VISIBLE : View.GONE);
         view.bringToFront();
+        setRailActive(view == homeView ? TAB_HOME
+                : view == localView ? TAB_OFFLINE
+                : view == youtubeView ? TAB_YOUTUBE
+                : view == newsView ? TAB_NEWS
+                : iptvTab);
     }
 
     private LinearLayout baseScreen() {
         LinearLayout layout = new LinearLayout(activity);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(activity.getColor(R.color.deck_background));
-        int padding = dp(24);
+        int padding = dp(10);
         layout.setPadding(padding, padding, padding, padding);
         return layout;
     }
 
-    private Button sourceButton(String label, UiKit.ButtonStyle style,
-                                View.OnClickListener listener) {
-        Button button = UiKit.button(activity, label, style);
-        button.setTextSize(18);
-        button.setMinHeight(dp(88));
-        button.setOnClickListener(listener);
-        return button;
+    private LinearLayout toolbar() {
+        LinearLayout bar = UiKit.row(activity);
+        bar.setBackground(UiKit.shape(activity.getColor(R.color.deck_surface), dp(12),
+                activity.getColor(R.color.deck_border), dp(1)));
+        bar.setPadding(dp(4), dp(4), dp(8), dp(4));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        params.bottomMargin = dp(6);
+        bar.setLayoutParams(params);
+        bar.addView(backButton(v -> backIptvOrHome()), new LinearLayout.LayoutParams(dp(44), dp(44)));
+        return bar;
+    }
+
+    private void backIptvOrHome() {
+        if (iptvView != null && iptvView.getVisibility() == View.VISIBLE
+                && iptvStage == IptvStage.LIBRARY) {
+            showIptvSources();
+        } else {
+            showHome();
+        }
+    }
+
+    private LinearLayout toolbarTitleBlock(TextView main, TextView subtitle) {
+        main.setTextSize(17);
+        main.setSingleLine(true);
+        main.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout block = new LinearLayout(activity);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.setPadding(dp(4), 0, dp(6), 0);
+        block.addView(main, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (subtitle != null) {
+            subtitle.setTextSize(11);
+            subtitle.setSingleLine(true);
+            subtitle.setEllipsize(TextUtils.TruncateAt.END);
+            block.addView(subtitle, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        return block;
+    }
+
+    private TextView toolbarStatus() {
+        TextView view = UiKit.text(activity, "", 11,
+                activity.getColor(R.color.deck_accent), true);
+        view.setSingleLine(true);
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        view.setGravity(Gravity.END);
+        return view;
+    }
+
+    private CheckedTextView compactListItem() {
+        CheckedTextView row = UiKit.listItem(activity, "", "");
+        row.setPadding(dp(12), dp(5), dp(12), dp(5));
+        row.setMinimumHeight(dp(52));
+        row.setMaxLines(2);
+        row.setEllipsize(TextUtils.TruncateAt.END);
+        return row;
+    }
+
+    private View newsRow(NewsWeatherRepository.NewsItem item) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(10), dp(6), dp(10), dp(6));
+        row.setMinimumHeight(dp(54));
+        row.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
+                activity.getColor(R.color.deck_surface_elevated), dp(12),
+                activity.getColor(R.color.deck_border), dp(1)));
+        if (item == null) {
+            return row;
+        }
+        LinearLayout meta = UiKit.row(activity);
+        String source = item.source == null || item.source.isEmpty()
+                ? getStringSafe(R.string.car_news_latest) : item.source;
+        int tint = newsTint(item.source);
+        TextView badge = newsBadge(source.toUpperCase(Locale.getDefault()), tint, 9);
+        meta.addView(badge, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView time = UiKit.text(activity,
+                NewsWeatherRepository.formatPubDate(item.publishedAt), 9,
+                activity.getColor(R.color.deck_muted), false);
+        time.setSingleLine(true);
+        time.setGravity(Gravity.END);
+        meta.addView(time, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(meta, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView title = UiKit.text(activity, item.title, 12,
+                activity.getColor(R.color.deck_text), true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPadding(0, dp(2), 0, 0);
+        row.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
     }
 
     private Button modeButton(String label, IptvMode mode) {
         Button button = UiKit.button(activity, label, UiKit.ButtonStyle.SECONDARY);
-        button.setTextSize(13);
+        button.setTextSize(12);
         button.setMinHeight(dp(48));
+        button.setPadding(dp(4), 0, dp(4), 0);
         button.setOnClickListener(v -> loadIptvMode(mode));
         return button;
     }
 
     private Button backButton(View.OnClickListener listener) {
-        Button button = UiKit.button(activity, activity.getString(R.string.car_back),
-                UiKit.ButtonStyle.SECONDARY);
+        Button button = UiKit.button(activity, "\u2039", UiKit.ButtonStyle.GHOST);
+        button.setTextSize(24);
+        button.setPadding(0, 0, 0, dp(2));
+        button.setContentDescription(activity.getString(R.string.car_back));
         button.setOnClickListener(listener);
         return button;
     }
@@ -1030,11 +1687,10 @@ public final class CarMediaBrowser {
     private void styleList(ListView list) {
         list.setBackgroundColor(activity.getColor(R.color.deck_background));
         list.setClipToPadding(false);
-        int padding = dp(4);
-        list.setPadding(padding, padding, padding, padding);
+        list.setPadding(0, 0, 0, 0);
         list.setDivider(new android.graphics.drawable.ColorDrawable(
                 activity.getColor(R.color.deck_border)));
-        list.setDividerHeight(dp(8));
+        list.setDividerHeight(dp(4));
     }
 
     private String mediaDetail(String genre, String rating) {

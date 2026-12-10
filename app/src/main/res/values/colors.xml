@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_background">#FFFFFF</color>
-    <color name="launch_background">#0B0F14</color>
-    <color name="deck_background">#0B0F14</color>
-    <color name="deck_surface">#151B23</color>
-    <color name="deck_surface_elevated">#1D2630</color>
-    <color name="deck_border">#2A3644</color>
+    <color name="launch_background">#05070C</color>
+    <color name="deck_background">#05070C</color>
+    <color name="deck_surface">#121826</color>
+    <color name="deck_surface_elevated">#192234</color>
+    <color name="deck_border">#22304A</color>
     <color name="deck_text">#F8FAFC</color>
     <color name="deck_muted">#94A3B8</color>
-    <color name="deck_accent">#38BDF8</color>
-    <color name="deck_accent_dark">#082F49</color>
-    <color name="deck_danger">#F87171</color>
+    <color name="deck_accent">#00D2FF</color>
+    <color name="deck_accent_dark">#090D16</color>
+    <color name="deck_danger">#EF4444</color>
+    <color name="deck_amber">#F59E0B</color>
+    <color name="deck_success">#34D399</color>
 </resources>
