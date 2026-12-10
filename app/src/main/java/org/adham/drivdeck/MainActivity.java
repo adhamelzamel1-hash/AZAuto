@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -226,6 +227,14 @@ public final class MainActivity extends LocaleActivity {
         LinearLayout.LayoutParams carRowParams = UiKit.fullWidth(this, 50);
         carRowParams.topMargin = dp(14);
         hero.addView(carRow, carRowParams);
+
+        CheckBox autoStart = UiKit.checkBox(this, getString(R.string.autostart_label));
+        autoStart.setChecked(AutoStart.isEnabled(this));
+        autoStart.setOnCheckedChangeListener((view, checked) ->
+                AutoStart.setEnabled(this, checked));
+        LinearLayout.LayoutParams autoParams = UiKit.fullWidth(this);
+        autoParams.topMargin = dp(4);
+        hero.addView(autoStart, autoParams);
 
         content.addView(UiKit.section(this, getString(R.string.sources)));
 

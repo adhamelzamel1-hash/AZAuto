@@ -362,4 +362,5 @@
     <string name="remote_volume_short">Vol</string>
     <string name="remote_volume_up">Volume up</string>
     <string name="remote_volume_down">Volume down</string>
+    <string name="autostart_label">Start automatically when connected to car</string>
 </resources>

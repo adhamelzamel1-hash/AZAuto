@@ -3,6 +3,7 @@ package org.adham.drivdeck;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -11,6 +12,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -47,6 +50,10 @@ public final class NewsWeatherActivity extends LocaleActivity {
     private TextView weatherDetails;
     private TextView newsStatus;
     private LinearLayout newsContainer;
+    private final ImageView[] weatherPhotos = new ImageView[2];
+    private View weatherScrim;
+    private int activeWeatherPhoto;
+    private int currentWeatherPhoto;
     private boolean countriesReady;
     private int loadGeneration;
 
@@ -141,22 +148,55 @@ public final class NewsWeatherActivity extends LocaleActivity {
         locationCard.addView(locationButtons, UiKit.fullWidth(this));
         content.addView(locationCard);
 
-        LinearLayout weatherCard = UiKit.card(this);
+        FrameLayout weatherCard = new FrameLayout(this);
         weatherCard.setBackground(UiKit.heroBackground(this, 20));
-        weatherCard.addView(UiKit.badge(this,
-                        getString(R.string.weather_current_location), getColor(R.color.deck_accent)),
+        weatherCard.setClipToOutline(true);
+        LinearLayout.LayoutParams weatherCardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        weatherCardParams.bottomMargin = dp(12);
+        weatherCard.setLayoutParams(weatherCardParams);
+
+        for (int index = 0; index < weatherPhotos.length; index++) {
+            ImageView photo = new ImageView(this);
+            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            photo.setAlpha(0f);
+            photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            weatherCard.addView(photo, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            weatherPhotos[index] = photo;
+        }
+
+        weatherScrim = new View(this);
+        weatherScrim.setBackground(UiKit.gradient(new int[]{0x73040A14, 0xB3040A14}));
+        weatherScrim.setAlpha(0f);
+        weatherCard.addView(weatherScrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout weatherContent = new LinearLayout(this);
+        weatherContent.setOrientation(LinearLayout.VERTICAL);
+        weatherContent.setPadding(dp(16), dp(16), dp(16), dp(16));
+        weatherContent.addView(UiKit.badge(this,
+                getString(R.string.weather_current_location), getColor(R.color.deck_accent)),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
         weatherTemperature = UiKit.text(this, "—", 44, getColor(R.color.deck_accent), true);
         weatherTemperature.setIncludeFontPadding(false);
         weatherTemperature.setPadding(0, dp(10), 0, 0);
-        weatherCard.addView(weatherTemperature, UiKit.fullWidth(this));
+        weatherContent.addView(weatherTemperature, UiKit.fullWidth(this));
         weatherCondition = UiKit.body(this, "");
         weatherCondition.setPadding(0, dp(2), 0, 0);
-        weatherCard.addView(weatherCondition, UiKit.fullWidth(this));
+        weatherContent.addView(weatherCondition, UiKit.fullWidth(this));
         weatherDetails = UiKit.muted(this, "");
         weatherDetails.setPadding(0, dp(6), 0, 0);
-        weatherCard.addView(weatherDetails, UiKit.fullWidth(this));
+        weatherContent.addView(weatherDetails, UiKit.fullWidth(this));
+        weatherCard.addView(weatherContent, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View weatherBorder = new View(this);
+        weatherBorder.setBackground(UiKit.shape(0x00000000, dp(20),
+                getColor(R.color.deck_border), dp(1)));
+        weatherCard.addView(weatherBorder, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         content.addView(weatherCard);
 
         LinearLayout newsCard = UiKit.card(this);
@@ -414,6 +454,8 @@ public final class NewsWeatherActivity extends LocaleActivity {
                         weatherCondition.setTextColor(getColor(R.color.deck_text));
                         weatherDetails.setText(WeatherFormat.details(
                                 NewsWeatherActivity.this, weather));
+                        showWeatherPhoto(WeatherCodes.backgroundRes(
+                                weather.code, weather.isDay));
                     }
                 });
             } catch (Exception error) {
@@ -426,6 +468,28 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 });
             }
         });
+    }
+
+    private void showWeatherPhoto(int photoRes) {
+        if (photoRes == currentWeatherPhoto) {
+            return;
+        }
+        Bitmap bitmap = WeatherBackdrop.load(this, photoRes);
+        if (bitmap == null) {
+            return;
+        }
+        boolean firstPhoto = currentWeatherPhoto == 0;
+        int next = 1 - activeWeatherPhoto;
+        ImageView incoming = weatherPhotos[next];
+        incoming.setImageBitmap(bitmap);
+        incoming.setAlpha(0f);
+        incoming.animate().alpha(1f).setDuration(450).start();
+        weatherPhotos[activeWeatherPhoto].animate().alpha(0f).setDuration(450).start();
+        if (firstPhoto) {
+            weatherScrim.animate().alpha(1f).setDuration(450).start();
+        }
+        activeWeatherPhoto = next;
+        currentWeatherPhoto = photoRes;
     }
 
     private void renderNews(List<NewsWeatherRepository.NewsItem> loaded) {

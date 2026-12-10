@@ -1,7 +1,7 @@
 {
-  "versionCode": 35,
-  "versionName": "0.7.22",
-  "apk": "AZAuto-0.7.22.apk",
-  "sha256": "e0d34c2a24cc55363793fb5f46c0703a0af1b827e94329a46593829bd3b444a6",
-  "notes": "Adds a remote mode on the phone: previous and next channel, play/pause, stop, and volume in 10 steps while the channel plays on the car screen. The remote shows the current channel and the car connection state. The README includes the new remote screenshot."
+  "versionCode": 36,
+  "versionName": "0.7.23",
+  "apk": "AZAuto-0.7.23.apk",
+  "sha256": "82e8f5a66a5ae6939df6c41e49c6622bee5dddd48cd3fc8a8bf8e24582d86377",
+  "notes": "New phone remote (previous/next item, play/pause, stop, 10-step volume), automatic start on Android Auto connection (toggle on the phone home), and a weather card whose photo changes with the conditions: sunny day, clear night, clouds, fog, rain, snow and thunderstorm."
 }

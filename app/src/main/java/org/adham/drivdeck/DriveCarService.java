@@ -1,12 +1,18 @@
 package org.adham.drivdeck;
 
 import android.content.Intent;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
 import com.google.android.apps.auto.sdk.CarActivity;
 import com.google.android.apps.auto.sdk.CarActivityService;
 
 public final class DriveCarService extends CarActivityService {
+    private static final long AUTO_START_DELAY_MS = 1_200;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -26,9 +32,13 @@ public final class DriveCarService extends CarActivityService {
                 + (intent == null ? "null" : intent.getAction()) + " binder="
                 + (binder == null ? "null" : "ok"));
         if (binder != null) {
+            boolean newSession = !CarSessionState.serviceBound;
             CarSessionState.serviceBound = true;
             CarSessionState.connectionGeneration++;
             CarSessionState.lastCarMessage = "Car service bound";
+            if (newSession) {
+                scheduleAutoStart();
+            }
         }
         return binder;
     }
@@ -37,9 +47,13 @@ public final class DriveCarService extends CarActivityService {
     public void onRebind(Intent intent) {
         super.onRebind(intent);
         CarDiagnostics.log(this, "DriveCarService.onRebind");
+        boolean newSession = !CarSessionState.serviceBound;
         CarSessionState.serviceBound = true;
         CarSessionState.connectionGeneration++;
         CarSessionState.lastCarMessage = "Car service rebound";
+        if (newSession) {
+            scheduleAutoStart();
+        }
     }
 
     @Override
@@ -58,5 +72,22 @@ public final class DriveCarService extends CarActivityService {
         CarSessionState.carVisible = false;
         CarSessionState.lastCarMessage = "Car service stopped";
         super.onDestroy();
+    }
+
+    private void scheduleAutoStart() {
+        if (!AutoStart.isEnabled(this)) {
+            return;
+        }
+        handler.postDelayed(() -> {
+            if (!AutoStart.isEnabled(this) || CarSessionState.carVisible) {
+                return;
+            }
+            new CarProjectionLauncher(this, DriveCarActivity.class).start((success, status) -> {
+                CarDiagnostics.log(this, "auto-start " + status);
+                if (success) {
+                    CarSessionState.lastCarMessage = "Auto-started on connection";
+                }
+            });
+        }, AUTO_START_DELAY_MS);
     }
 }

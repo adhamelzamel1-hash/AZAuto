@@ -362,4 +362,5 @@
     <string name="remote_volume_short">الصوت</string>
     <string name="remote_volume_up">رفع الصوت</string>
     <string name="remote_volume_down">خفض الصوت</string>
+    <string name="autostart_label">البدء تلقائيًا عند الاتصال بالسيارة</string>
 </resources>

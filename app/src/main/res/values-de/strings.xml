@@ -362,4 +362,5 @@
     <string name="remote_volume_short">Lautst.</string>
     <string name="remote_volume_up">Lauter</string>
     <string name="remote_volume_down">Leiser</string>
+    <string name="autostart_label">Automatisch starten, wenn das Auto verbunden ist</string>
 </resources>

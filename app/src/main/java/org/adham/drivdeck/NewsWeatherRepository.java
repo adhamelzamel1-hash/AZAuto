@@ -48,14 +48,16 @@ public final class NewsWeatherRepository {
         public final int humidity;
         public final int code;
         public final double windSpeed;
+        public final boolean isDay;
 
         Weather(double temperature, double feelsLike, int humidity, int code,
-                double windSpeed) {
+                double windSpeed, boolean isDay) {
             this.temperature = temperature;
             this.feelsLike = feelsLike;
             this.humidity = humidity;
             this.code = code;
             this.windSpeed = windSpeed;
+            this.isDay = isDay;
         }
     }
 
@@ -90,7 +92,7 @@ public final class NewsWeatherRepository {
                 + String.format(Locale.US, "%.6f", latitude)
                 + "&longitude=" + String.format(Locale.US, "%.6f", longitude)
                 + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
-                + "weather_code,wind_speed_10m&timezone=auto";
+                + "weather_code,wind_speed_10m,is_day&timezone=auto";
         return parseWeather(get(url));
     }
 
@@ -152,7 +154,8 @@ public final class NewsWeatherRepository {
                     current.getDouble("apparent_temperature"),
                     current.getInt("relative_humidity_2m"),
                     current.getInt("weather_code"),
-                    current.getDouble("wind_speed_10m"));
+                    current.getDouble("wind_speed_10m"),
+                    current.optInt("is_day", 1) == 1);
         } catch (Exception error) {
             throw new IOException(error);
         }

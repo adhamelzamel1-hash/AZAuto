@@ -45,10 +45,11 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - Favourites and downloads kept on the phone.
 - Channel and video zapping: the player bar, Android Auto skip buttons and the phone remote move to the previous / next item (⏮ ⏭).
 - Remote mode on the phone: previous/next channel, play/pause, stop and 10-step volume control, showing the current channel and connection state.
+- Auto-start: AZAuto can open itself on the car screen as soon as Android Auto connects; toggle it on the phone home screen.
 - Fit, split and fullscreen playback modes.
 - YouTube: browse, search and sign in on the phone, then play on the car with the official player. Recent videos appear on the car screen. No stream ripping or downloading.
 - Offline videos: pick a folder on the phone once and play its videos on the car.
-- News headlines and phone-location weather.
+- News headlines and phone-location weather, with a card photo that changes with the conditions (sunny day, clear night, clouds, fog, rain, snow, thunderstorm).
 - English, Arabic and German interface, including right-to-left layout for Arabic.
 - In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
 
@@ -58,10 +59,11 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - المفضلة والتنزيلات محفوظة على الهاتف.
 - التنقل بين القنوات والمقاطع: شريط المشغّل وأزرار التخطي في Android Auto وجهاز التحكم في الهاتف تنتقل إلى العنصر السابق أو التالي (⏮ ⏭).
 - وضع جهاز التحكم على الهاتف: القناة السابقة والتالية، التشغيل والإيقاف المؤقت، الإيقاف، والتحكم بالصوت بعشر درجات، مع عرض القناة الحالية وحالة الاتصال.
+- البدء التلقائي: يمكن لـ AZAuto فتح نفسه على شاشة السيارة بمجرد اتصال Android Auto؛ فعّله من الشاشة الرئيسية على الهاتف.
 - أوضاع العرض: ملاءمة الشاشة، تقسيم الشاشة، وملء الشاشة.
 - يوتيوب: التصفح والبحث وتسجيل الدخول من الهاتف، ثم التشغيل على الشاشة بالمشغّل الرسمي، وتظهر آخر المقاطع على شاشة السيارة. بدون تنزيل أو استخراج بث.
 - فيديوهات الهاتف: اختر مجلدًا مرة واحدة وشغّل فيديوهاته على شاشة السيارة.
-- عناوين الأخبار والطقس حسب موقع الهاتف.
+- عناوين الأخبار والطقس حسب موقع الهاتف، مع صورة تتغير حسب حالة الطقس (نهار مشمس، ليل صافٍ، غيوم، ضباب، مطر، ثلوج، عاصفة رعدية).
 - واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.
 - تحديثات من داخل التطبيق عبر إصدارات GitHub العامة، مع التحقق من البصمة والإصدار وشهادة التوقيع قبل التثبيت. استخدام Shizuku اختياري للتثبيت بلمسة واحدة، ويعمل مثبّت أندرويد العادي بدونه.
 
