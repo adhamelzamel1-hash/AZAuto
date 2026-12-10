@@ -49,7 +49,7 @@ public class IptvParserTest {
         assertEquals(1, channels.size());
         assertEquals("Example Live", channels.get(0).name);
         assertEquals("7", channels.get(0).categoryId);
-        assertEquals("https://provider.example/xtream/user%20name/p%40ss/42.m3u8",
+        assertEquals("https://provider.example/xtream/live/user%20name/p%40ss/42.m3u8",
                 channels.get(0).uri);
     }
 
@@ -72,7 +72,7 @@ public class IptvParserTest {
         assertEquals(1, videos.size());
         assertEquals("Example Movie", videos.get(0).name);
         assertEquals("4", videos.get(0).categoryId);
-        assertEquals("https://provider.example/user/pass/99.mkv", videos.get(0).uri);
+        assertEquals("https://provider.example/movie/user/pass/99.mkv", videos.get(0).uri);
     }
 
     @Test
@@ -93,7 +93,7 @@ public class IptvParserTest {
         assertEquals("Second", arrayEpisodes.get(0).title);
         assertEquals(1, arrayEpisodes.get(0).season);
         assertEquals(2, arrayEpisodes.get(0).number);
-        assertEquals("https://provider.example/user/pass/101.mp4",
+        assertEquals("https://provider.example/series/user/pass/101.mp4",
                 arrayEpisodes.get(0).uri);
 
         List<IptvParser.Episode> seasonEpisodes = IptvParser.parseXtreamEpisodes(

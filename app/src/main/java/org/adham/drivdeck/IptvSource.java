@@ -45,14 +45,15 @@ public final class IptvSource {
     public String liveUrl(String streamId) {
         String base = baseUrl();
         try {
-            return base + "/" + encodePath(streamId) + ".m3u8";
+            return base + "/live/" + userPath() + "/" + encodePath(streamId) + ".m3u8";
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
     }
 
     public String movieUrl(String streamId, String extension) {
-        return baseUrl() + "/" + encodedPath(streamId) + "." + safeExtension(extension);
+        return baseUrl() + "/movie/" + userPath() + "/" + encodedPath(streamId) + "."
+                + safeExtension(extension);
     }
 
     public String movieUrl(String streamId) {
@@ -60,16 +61,20 @@ public final class IptvSource {
     }
 
     public String episodeUrl(String episodeId, String extension) {
-        return baseUrl() + "/" + encodedPath(episodeId) + "." + safeExtension(extension);
+        return baseUrl() + "/series/" + userPath() + "/" + encodedPath(episodeId) + "."
+                + safeExtension(extension);
     }
 
-    private String baseUrl() {
-        String base = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    private String userPath() {
         try {
-            return base + "/" + encodePath(username) + "/" + encodePath(password);
+            return encodePath(username) + "/" + encodePath(password);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private String baseUrl() {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
     private static String encodedPath(String value) {

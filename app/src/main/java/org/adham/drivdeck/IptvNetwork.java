@@ -41,11 +41,17 @@ public final class IptvNetwork {
 
     public List<IptvParser.Channel> loadChannels(IptvSource source, String categoryId)
             throws Exception {
+        return loadChannels(source, categoryId, null);
+    }
+
+    public List<IptvParser.Channel> loadChannels(IptvSource source, String categoryId,
+                                                 IptvParser.ItemCounter counter)
+            throws Exception {
         HttpURLConnection connection = open(
                 xtreamUrl(source, "get_live_streams", categoryId, null), source);
         try (Reader reader = new InputStreamReader(connection.getInputStream(),
                 StandardCharsets.UTF_8)) {
-            return IptvParser.readXtreamChannels(reader, source);
+            return IptvParser.readXtreamChannels(reader, source, counter);
         } finally {
             connection.disconnect();
         }
@@ -58,11 +64,16 @@ public final class IptvNetwork {
 
     public List<IptvParser.Video> loadVod(IptvSource source, String categoryId)
             throws Exception {
+        return loadVod(source, categoryId, null);
+    }
+
+    public List<IptvParser.Video> loadVod(IptvSource source, String categoryId,
+                                          IptvParser.ItemCounter counter) throws Exception {
         HttpURLConnection connection = open(
                 xtreamUrl(source, "get_vod_streams", categoryId, null), source);
         try (Reader reader = new InputStreamReader(connection.getInputStream(),
                 StandardCharsets.UTF_8)) {
-            return IptvParser.readXtreamVod(reader, source);
+            return IptvParser.readXtreamVod(reader, source, counter);
         } finally {
             connection.disconnect();
         }
@@ -75,11 +86,16 @@ public final class IptvNetwork {
 
     public List<IptvParser.Series> loadSeries(IptvSource source, String categoryId)
             throws Exception {
+        return loadSeries(source, categoryId, null);
+    }
+
+    public List<IptvParser.Series> loadSeries(IptvSource source, String categoryId,
+                                              IptvParser.ItemCounter counter) throws Exception {
         HttpURLConnection connection = open(
                 xtreamUrl(source, "get_series", categoryId, null), source);
         try (Reader reader = new InputStreamReader(connection.getInputStream(),
                 StandardCharsets.UTF_8)) {
-            return IptvParser.readXtreamSeries(reader, source);
+            return IptvParser.readXtreamSeries(reader, source, counter);
         } finally {
             connection.disconnect();
         }
@@ -112,6 +128,26 @@ public final class IptvNetwork {
     }
 
     private static HttpURLConnection open(String url, IptvSource source) throws IOException {
+        IOException last = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                return openOnce(url, source);
+            } catch (java.net.UnknownHostException error) {
+                last = error;
+                if (attempt < 2) {
+                    try {
+                        Thread.sleep(400L * (attempt + 1));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw error;
+                    }
+                }
+            }
+        }
+        throw last;
+    }
+
+    private static HttpURLConnection openOnce(String url, IptvSource source) throws IOException {
         URI current = URI.create(url);
         for (int redirect = 0; redirect < 6; redirect++) {
             validateScheme(current, source);

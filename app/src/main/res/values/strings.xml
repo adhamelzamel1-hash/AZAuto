@@ -35,6 +35,9 @@
     <string name="player_playing">Playing</string>
     <string name="player_paused">Paused</string>
     <string name="player_ended">Finished</string>
+    <string name="player_error">Playback failed</string>
+    <string name="car_previous_item">Previous</string>
+    <string name="car_next_item">Next</string>
     <string name="playback_progress">%1$s / %2$s</string>
     <string name="back_10">−10 seconds</string>
     <string name="forward_10">+10 seconds</string>
@@ -60,6 +63,13 @@
     <string name="car_no_items">No items found</string>
     <string name="car_items_loaded">%1$d items</string>
     <string name="car_load_failed">Could not load: %1$s</string>
+    <string name="car_clock_analog">Analog</string>
+    <string name="car_clock_digital">Digital</string>
+    <string name="car_search_hint">Search movies, series or channels</string>
+    <string name="car_all_items">All</string>
+    <string name="car_kb_space">Space</string>
+    <string name="car_loading_items">Loading… %1$d</string>
+    <string name="car_categories_loaded">%1$d categories</string>
     <string name="car_episodes">Episodes</string>
     <string name="car_episode_label">Season %1$d · Episode %2$d</string>
     <string name="car_player_opened">Player opened on the car screen</string>

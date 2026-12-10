@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
@@ -54,7 +55,15 @@ public final class PlaybackService extends MediaSessionService {
                 0,
                 new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        session = new MediaSession.Builder(this, player)
+        session = new MediaSession.Builder(this, new androidx.media3.common.ForwardingPlayer(player) {
+            @Override
+            public Player.Commands getAvailableCommands() {
+                return super.getAvailableCommands().buildUpon()
+                        .remove(Player.COMMAND_SEEK_BACK)
+                        .remove(Player.COMMAND_SEEK_FORWARD)
+                        .build();
+            }
+        })
                 .setSessionActivity(openApp)
                 .build();
         handler.post(connectionWatchdog);

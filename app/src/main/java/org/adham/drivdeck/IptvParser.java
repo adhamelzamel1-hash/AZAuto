@@ -22,6 +22,13 @@ public final class IptvParser {
     private static final Pattern ATTRIBUTE = Pattern.compile(
             "([A-Za-z0-9_-]+)=\\\"([^\\\"]*)\\\"|([A-Za-z0-9_-]+)=([^\\s]+)");
 
+    public interface ItemCounter {
+        void onItem(int count);
+
+        default void onSnapshot(List<?> items) {
+        }
+    }
+
     public static final class Channel {
         public final String id;
         public final String name;
@@ -235,9 +242,15 @@ public final class IptvParser {
 
     public static List<Channel> readXtreamChannels(Reader reader, IptvSource source)
             throws Exception {
+        return readXtreamChannels(reader, source, null);
+    }
+
+    public static List<Channel> readXtreamChannels(Reader reader, IptvSource source,
+                                                   ItemCounter counter) throws Exception {
         List<Channel> channels = new ArrayList<>();
         JsonReader json = new JsonReader(reader);
         json.beginArray();
+        int count = 0;
         while (json.hasNext()) {
             Map<String, String> row = readRow(json);
             String streamId = rowValue(row, "stream_id");
@@ -248,6 +261,10 @@ public final class IptvParser {
                     rowValue(row, "name", "Channel " + streamId), "",
                     rowValue(row, "stream_icon"), source.liveUrl(streamId),
                     rowValue(row, "category_id")));
+            if (counter != null && ++count % 250 == 0) {
+                counter.onItem(count);
+                counter.onSnapshot(channels);
+            }
         }
         json.endArray();
         return channels;
@@ -255,9 +272,15 @@ public final class IptvParser {
 
     public static List<Video> readXtreamVod(Reader reader, IptvSource source)
             throws Exception {
+        return readXtreamVod(reader, source, null);
+    }
+
+    public static List<Video> readXtreamVod(Reader reader, IptvSource source,
+                                            ItemCounter counter) throws Exception {
         List<Video> videos = new ArrayList<>();
         JsonReader json = new JsonReader(reader);
         json.beginArray();
+        int count = 0;
         while (json.hasNext()) {
             Map<String, String> row = readRow(json);
             String streamId = rowValue(row, "stream_id");
@@ -271,6 +294,10 @@ public final class IptvParser {
                     source.movieUrl(streamId, extension), extension,
                     rowValue(row, "plot"), rowValue(row, "genre"),
                     rowValue(row, "rating")));
+            if (counter != null && ++count % 250 == 0) {
+                counter.onItem(count);
+                counter.onSnapshot(videos);
+            }
         }
         json.endArray();
         return videos;
@@ -278,9 +305,15 @@ public final class IptvParser {
 
     public static List<Series> readXtreamSeries(Reader reader, IptvSource source)
             throws Exception {
+        return readXtreamSeries(reader, source, null);
+    }
+
+    public static List<Series> readXtreamSeries(Reader reader, IptvSource source,
+                                                ItemCounter counter) throws Exception {
         List<Series> seriesList = new ArrayList<>();
         JsonReader json = new JsonReader(reader);
         json.beginArray();
+        int count = 0;
         while (json.hasNext()) {
             Map<String, String> row = readRow(json);
             String seriesId = rowValue(row, "series_id");
@@ -292,6 +325,10 @@ public final class IptvParser {
                     rowValue(row, "category_id"), rowValue(row, "cover"),
                     rowValue(row, "plot"), rowValue(row, "genre"),
                     rowValue(row, "rating")));
+            if (counter != null && ++count % 250 == 0) {
+                counter.onItem(count);
+                counter.onSnapshot(seriesList);
+            }
         }
         json.endArray();
         return seriesList;

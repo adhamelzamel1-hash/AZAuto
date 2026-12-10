@@ -167,6 +167,27 @@ public final class DriveCarActivity extends CarActivity {
             }
 
             @Override
+            public void playQueue(java.util.List<DeckItem> items, int startIndex) {
+                playCarQueue(items, startIndex);
+            }
+
+            @Override
+            public void skipNext() {
+                MediaController controller = client == null ? null : client.get();
+                if (controller != null) {
+                    controller.seekToNextMediaItem();
+                }
+            }
+
+            @Override
+            public void skipPrevious() {
+                MediaController controller = client == null ? null : client.get();
+                if (controller != null) {
+                    controller.seekToPreviousMediaItem();
+                }
+            }
+
+            @Override
             public void playDemo() {
                 DriveCarActivity.this.playDemo();
             }
@@ -372,6 +393,29 @@ public final class DriveCarActivity extends CarActivity {
         updateScreen();
     }
 
+    private void playCarQueue(java.util.List<DeckItem> items, int startIndex) {
+        MediaController controller = client.get();
+        if (controller == null || items.isEmpty()) {
+            return;
+        }
+        if (youtubeSplit) {
+            setYoutubeSplit(false);
+        }
+        leaveYouTube();
+        java.util.List<MediaItem> mediaItems = new java.util.ArrayList<>(items.size());
+        for (DeckItem item : items) {
+            mediaItems.add(item.toMediaItem());
+        }
+        int index = Math.max(0, Math.min(startIndex, mediaItems.size() - 1));
+        controller.setMediaItems(mediaItems, index, 0);
+        controller.prepare();
+        controller.play();
+        CarSessionState.showPlayer = true;
+        CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
+        setPlayerChromeVisible(true);
+        updateScreen();
+    }
+
     private void playCarYouTube(String videoId, String title) {
         MediaController controller = client.get();
         if (controller != null) {
@@ -435,7 +479,10 @@ public final class DriveCarActivity extends CarActivity {
         String time = duration != C.TIME_UNSET && duration > 0
                 ? formatTime(position) + " / " + formatTime(duration) : "";
         String state;
-        if (controller.getPlaybackState() == Player.STATE_BUFFERING) {
+        androidx.media3.common.PlaybackException error = controller.getPlayerError();
+        if (error != null) {
+            state = getString(R.string.player_error);
+        } else if (controller.getPlaybackState() == Player.STATE_BUFFERING) {
             state = getString(R.string.player_buffering);
         } else if (controller.getPlaybackState() == Player.STATE_ENDED) {
             state = getString(R.string.player_ended);
@@ -444,7 +491,7 @@ public final class DriveCarActivity extends CarActivity {
                     ? R.string.player_playing : R.string.player_paused);
         }
         return new CarMediaBrowser.NowPlaying(true, playing, title, subtitle, state, time,
-                fraction);
+                fraction, controller.hasNextMediaItem(), controller.hasPreviousMediaItem());
     }
 
     private void openOnPhone(Intent intent) {
@@ -640,13 +687,17 @@ public final class DriveCarActivity extends CarActivity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        Button rewind = overlayButton("\u221210", UiKit.ButtonStyle.SECONDARY);
-        rewind.setContentDescription(getString(R.string.back_10));
+        Button rewind = overlayButton(youtube ? "\u221210" : "\u23EE",
+                UiKit.ButtonStyle.SECONDARY);
+        rewind.setContentDescription(getString(youtube
+                ? R.string.back_10 : R.string.car_previous_item));
         Button play = overlayButton("▶", UiKit.ButtonStyle.PRIMARY);
         play.setContentDescription(getString(R.string.play));
         play.setTextSize(15);
-        Button forward = overlayButton("+10", UiKit.ButtonStyle.SECONDARY);
-        forward.setContentDescription(getString(R.string.forward_10));
+        Button forward = overlayButton(youtube ? "+10" : "\u23ED",
+                UiKit.ButtonStyle.SECONDARY);
+        forward.setContentDescription(getString(youtube
+                ? R.string.forward_10 : R.string.car_next_item));
         Button fit = youtube ? null : overlayButton(getString(R.string.car_fit),
                 UiKit.ButtonStyle.SECONDARY);
         Button split = overlayButton(getString(R.string.car_split),
@@ -742,11 +793,17 @@ public final class DriveCarActivity extends CarActivity {
                 }
             });
             rewind.setOnClickListener(v -> {
-                seekBy(-10_000);
+                MediaController controller = client == null ? null : client.get();
+                if (controller != null) {
+                    controller.seekToPreviousMediaItem();
+                }
                 setPlayerChromeVisible(true);
             });
             forward.setOnClickListener(v -> {
-                seekBy(10_000);
+                MediaController controller = client == null ? null : client.get();
+                if (controller != null) {
+                    controller.seekToNextMediaItem();
+                }
                 setPlayerChromeVisible(true);
             });
             play.setOnClickListener(v -> {

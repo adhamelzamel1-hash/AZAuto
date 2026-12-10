@@ -1,0 +1,562 @@
+package org.adham.drivdeck;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Locale;
+
+public final class CarClockView extends View {
+    public interface Listener {
+        void onClockChanged();
+    }
+
+    private static final String[] THEME_NAMES = {
+            "Midnight", "Ember", "Forest", "Ocean", "Mono", "Rose", "Gold", "Violet"
+    };
+    private static final int[] THEME_BG_TOP = {
+            0xFF0B1220, 0xFF201305, 0xFF0B1B10, 0xFF081625,
+            0xFF161616, 0xFF1F0A14, 0xFF1C1606, 0xFF150C24
+    };
+    private static final int[] THEME_BG_BOTTOM = {
+            0xFF060A13, 0xFF0C0703, 0xFF050D07, 0xFF040B14,
+            0xFF0A0A0A, 0xFF0D0408, 0xFF0D0A03, 0xFF090512
+    };
+    private static final int[] THEME_ACCENT = {
+            0xFF3DDCFF, 0xFFFFB454, 0xFF5DFF9E, 0xFF4D9BFF,
+            0xFFE5E7EB, 0xFFFF6E8F, 0xFFF5C542, 0xFFB388FF
+    };
+    private static final int[] THEME_TEXT = {
+            0xFFE8F2FF, 0xFFFFF2E0, 0xFFE6FFF0, 0xFFE6F0FF,
+            0xFFF5F5F5, 0xFFFFE8EE, 0xFFFFF7DF, 0xFFF1E9FF
+    };
+    private static final int[] THEME_MUTED = {
+            0xFF7A8CA6, 0xFF9A7A55, 0xFF6E937A, 0xFF5F7BA6,
+            0xFF8A8A8A, 0xFF9E6577, 0xFF9C8355, 0xFF8770A8
+    };
+
+    private static final String[] ANALOG_FACES = {
+            "Classic", "Minimal", "Roman", "Pilot", "Rings", "Neon"
+    };
+    private static final String[] DIGITAL_FACES = {
+            "Bold", "Minimal", "Seconds", "Stacked"
+    };
+
+    private static final String PREFS = "car_clock";
+    private static final String KEY_ANALOG = "analog";
+    private static final String KEY_ANALOG_FACE = "analog_face";
+    private static final String KEY_DIGITAL_FACE = "digital_face";
+    private static final String KEY_THEME = "theme";
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Calendar calendar = Calendar.getInstance();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final SimpleDateFormat dateFormat =
+            new SimpleDateFormat("EEE d MMM", Locale.getDefault());
+    private final SharedPreferences prefs;
+    private final float density;
+    private Listener listener;
+    private boolean analog = true;
+    private int analogFace;
+    private int digitalFace;
+    private int theme;
+    private boolean ticking;
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            invalidate();
+            scheduleNext();
+        }
+    };
+
+    public CarClockView(Context context) {
+        super(context);
+        density = getResources().getDisplayMetrics().density;
+        prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        analog = prefs.getBoolean(KEY_ANALOG, true);
+        analogFace = Math.floorMod(prefs.getInt(KEY_ANALOG_FACE, 0), ANALOG_FACES.length);
+        digitalFace = Math.floorMod(prefs.getInt(KEY_DIGITAL_FACE, 0), DIGITAL_FACES.length);
+        theme = Math.floorMod(prefs.getInt(KEY_THEME, 0), THEME_NAMES.length);
+        setClickable(true);
+        setOnClickListener(v -> nextFace());
+        refreshLayerType();
+    }
+
+    public void setListener(Listener listener) {
+        this.listener = listener;
+    }
+
+    public boolean isAnalog() {
+        return analog;
+    }
+
+    public String modeLabel() {
+        return getContext().getString(analog
+                ? R.string.car_clock_analog : R.string.car_clock_digital);
+    }
+
+    public String faceName() {
+        return analog ? ANALOG_FACES[analogFace] : DIGITAL_FACES[digitalFace];
+    }
+
+    public String themeName() {
+        return THEME_NAMES[theme];
+    }
+
+    public void toggleMode() {
+        analog = !analog;
+        persist();
+        changed();
+    }
+
+    public void nextFace() {
+        if (analog) {
+            analogFace = (analogFace + 1) % ANALOG_FACES.length;
+        } else {
+            digitalFace = (digitalFace + 1) % DIGITAL_FACES.length;
+        }
+        persist();
+        refreshLayerType();
+        changed();
+    }
+
+    public void nextTheme() {
+        theme = (theme + 1) % THEME_NAMES.length;
+        persist();
+        changed();
+    }
+
+    private void changed() {
+        invalidate();
+        if (listener != null) {
+            listener.onClockChanged();
+        }
+    }
+
+    private void persist() {
+        prefs.edit()
+                .putBoolean(KEY_ANALOG, analog)
+                .putInt(KEY_ANALOG_FACE, analogFace)
+                .putInt(KEY_DIGITAL_FACE, digitalFace)
+                .putInt(KEY_THEME, theme)
+                .apply();
+    }
+
+    private void refreshLayerType() {
+        setLayerType(analog && analogFace == 5 ? LAYER_TYPE_SOFTWARE : LAYER_TYPE_HARDWARE, null);
+    }
+
+    private void scheduleNext() {
+        if (!ticking) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        handler.postDelayed(tick, 1000L - now % 1000L);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ticking = true;
+        scheduleNext();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        ticking = false;
+        handler.removeCallbacks(tick);
+        super.onDetachedFromWindow();
+    }
+
+    private float dp(float value) {
+        return value * density;
+    }
+
+    private int accent() {
+        return THEME_ACCENT[theme];
+    }
+
+    private int textColor() {
+        return THEME_TEXT[theme];
+    }
+
+    private int muted() {
+        return THEME_MUTED[theme];
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        calendar.setTimeInMillis(System.currentTimeMillis());
+        float w = getWidth();
+        float h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        RectF bounds = new RectF(0, 0, w, h);
+        float radius = dp(16);
+        paint.reset();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new LinearGradient(0, 0, 0, h,
+                THEME_BG_TOP[theme], THEME_BG_BOTTOM[theme], Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(bounds, radius, radius, paint);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(1));
+        paint.setColor(withAlpha(accent(), 0x38));
+        canvas.drawRoundRect(new RectF(dp(0.5f), dp(0.5f), w - dp(0.5f), h - dp(0.5f)),
+                radius, radius, paint);
+        if (analog) {
+            drawAnalog(canvas, w, h);
+        } else {
+            drawDigital(canvas, w, h);
+        }
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    private void drawAnalog(Canvas canvas, float w, float h) {
+        float cx = w / 2f;
+        float cy = h / 2f;
+        float radius = Math.min(w, h) / 2f - dp(14);
+        int hour = calendar.get(Calendar.HOUR);
+        int minute = calendar.get(Calendar.MINUTE);
+        int second = calendar.get(Calendar.SECOND);
+        float secondFloat = second + calendar.get(Calendar.MILLISECOND) / 1000f;
+
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(1.2f));
+        paint.setColor(withAlpha(accent(), 0x44));
+        canvas.drawCircle(cx, cy, radius, paint);
+
+        switch (analogFace) {
+            case 1:
+                drawMinimalDial(canvas, cx, cy, radius);
+                break;
+            case 2:
+                drawRomanDial(canvas, cx, cy, radius);
+                break;
+            case 3:
+                drawPilotDial(canvas, cx, cy, radius);
+                break;
+            case 4:
+                drawRingsDial(canvas, cx, cy, radius);
+                break;
+            case 5:
+                drawNeonDial(canvas, cx, cy, radius);
+                break;
+            case 0:
+            default:
+                drawClassicDial(canvas, cx, cy, radius);
+                break;
+        }
+
+        boolean neon = analogFace == 5;
+        boolean pilot = analogFace == 3;
+
+        float hourAngle = (hour + minute / 60f) * 30f;
+        float minuteAngle = (minute + second / 60f) * 6f;
+        float secondAngle = secondFloat * 6f;
+
+        if (neon) {
+            paint.setShadowLayer(dp(7), 0, 0, withAlpha(accent(), 0xCC));
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(pilot ? 0xFFF5F5F5 : textColor());
+        paint.setStrokeWidth(dp(6.5f));
+        canvas.drawLine(cx, cy, cx + (float) Math.sin(Math.toRadians(hourAngle)) * radius * 0.48f,
+                cy - (float) Math.cos(Math.toRadians(hourAngle)) * radius * 0.48f, paint);
+        paint.setStrokeWidth(dp(4.2f));
+        paint.setColor(neon ? accent() : (pilot ? 0xFFF5F5F5 : textColor()));
+        canvas.drawLine(cx, cy, cx + (float) Math.sin(Math.toRadians(minuteAngle)) * radius * 0.70f,
+                cy - (float) Math.cos(Math.toRadians(minuteAngle)) * radius * 0.70f, paint);
+        paint.setStrokeWidth(dp(1.8f));
+        paint.setColor(accent());
+        float tail = radius * 0.16f;
+        canvas.drawLine(cx - (float) Math.sin(Math.toRadians(secondAngle)) * tail,
+                cy + (float) Math.cos(Math.toRadians(secondAngle)) * tail,
+                cx + (float) Math.sin(Math.toRadians(secondAngle)) * radius * 0.82f,
+                cy - (float) Math.cos(Math.toRadians(secondAngle)) * radius * 0.82f, paint);
+        paint.setShadowLayer(0, 0, 0, 0);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(accent());
+        canvas.drawCircle(cx, cy, dp(3.6f), paint);
+        paint.setColor(withAlpha(0xFF000000, 0x66));
+        canvas.drawCircle(cx, cy, dp(1.6f), paint);
+    }
+
+    private void drawClassicDial(Canvas canvas, float cx, float cy, float radius) {
+        for (int i = 0; i < 60; i++) {
+            boolean major = i % 5 == 0;
+            paint.reset();
+            paint.setAntiAlias(true);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(major ? dp(2.4f) : dp(1f));
+            paint.setColor(major
+                    ? (i % 15 == 0 ? accent() : withAlpha(textColor(), 0xCC))
+                    : withAlpha(muted(), 0x77));
+            float angle = (float) Math.toRadians(i * 6);
+            float inner = radius - (major ? dp(11) : dp(6));
+            float outer = radius - dp(2.5f);
+            canvas.drawLine(cx + (float) Math.sin(angle) * inner,
+                    cy - (float) Math.cos(angle) * inner,
+                    cx + (float) Math.sin(angle) * outer,
+                    cy - (float) Math.cos(angle) * outer, paint);
+        }
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(textColor(), 0xCC));
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(radius * 0.11f);
+        paint.setTextAlign(Paint.Align.CENTER);
+        for (int n = 1; n <= 12; n++) {
+            float angle = (float) Math.toRadians(n * 30);
+            float r = radius * 0.78f;
+            float x = cx + (float) Math.sin(angle) * r;
+            float y = cy - (float) Math.cos(angle) * r + radius * 0.037f;
+            canvas.drawText(String.valueOf(n), x, y, paint);
+        }
+    }
+
+    private void drawMinimalDial(Canvas canvas, float cx, float cy, float radius) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 12; i++) {
+            float angle = (float) Math.toRadians(i * 30);
+            float r = radius - dp(6);
+            boolean cardinal = i % 3 == 0;
+            paint.setColor(cardinal ? accent() : withAlpha(muted(), 0x99));
+            canvas.drawCircle(cx + (float) Math.sin(angle) * r,
+                    cy - (float) Math.cos(angle) * r,
+                    cardinal ? dp(3.2f) : dp(1.8f), paint);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(1));
+        paint.setColor(withAlpha(muted(), 0x44));
+        canvas.drawCircle(cx, cy, radius * 0.86f, paint);
+    }
+
+    private void drawRomanDial(Canvas canvas, float cx, float cy, float radius) {
+        String[] numerals = {"XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"};
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        paint.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < 12; i++) {
+            float angle = (float) Math.toRadians(i * 30);
+            float r = radius * 0.74f;
+            float x = cx + (float) Math.sin(angle) * r;
+            float y = cy - (float) Math.cos(angle) * r;
+            boolean big = i % 3 == 0;
+            paint.setTextSize(radius * (big ? 0.15f : 0.10f));
+            paint.setColor(big ? accent() : withAlpha(textColor(), 0xBB));
+            canvas.drawText(numerals[i], x, y + paint.getTextSize() * 0.34f, paint);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(1));
+        paint.setColor(withAlpha(accent(), 0x55));
+        canvas.drawCircle(cx, cy, radius * 0.88f, paint);
+    }
+
+    private void drawPilotDial(Canvas canvas, float cx, float cy, float radius) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        for (int i = 0; i < 60; i++) {
+            boolean major = i % 5 == 0;
+            if (!major && i % 5 != 2 && i % 5 != 3) {
+                continue;
+            }
+            paint.setStrokeWidth(major ? dp(2.6f) : dp(1.2f));
+            paint.setColor(major ? withAlpha(textColor(), 0xDD) : withAlpha(muted(), 0x88));
+            float angle = (float) Math.toRadians(i * 6);
+            float inner = radius - dp(major ? 12 : 7);
+            float outer = radius - dp(3);
+            canvas.drawLine(cx + (float) Math.sin(angle) * inner,
+                    cy - (float) Math.cos(angle) * inner,
+                    cx + (float) Math.sin(angle) * outer,
+                    cy - (float) Math.cos(angle) * outer, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(accent());
+        float r = radius * 0.80f;
+        float top = cy - r;
+        android.graphics.Path marker = new android.graphics.Path();
+        marker.moveTo(cx, top - dp(4));
+        marker.lineTo(cx - dp(6), top + dp(6));
+        marker.lineTo(cx + dp(6), top + dp(6));
+        marker.close();
+        canvas.drawPath(marker, paint);
+        paint.setColor(withAlpha(accent(), 0x99));
+        canvas.drawCircle(cx - dp(4), cy + r, dp(1.6f), paint);
+        canvas.drawCircle(cx + dp(4), cy + r, dp(1.6f), paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(1.4f));
+        paint.setColor(withAlpha(textColor(), 0x33));
+        canvas.drawCircle(cx, cy, radius * 0.6f, paint);
+    }
+
+    private void drawRingsDial(Canvas canvas, float cx, float cy, float radius) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        RectF arc = new RectF(cx - radius + dp(4), cy - radius + dp(4),
+                cx + radius - dp(4), cy + radius - dp(4));
+        paint.setStrokeWidth(dp(2));
+        paint.setColor(withAlpha(accent(), 0x66));
+        canvas.drawArc(arc, -90f, 120f, false, paint);
+        paint.setColor(withAlpha(muted(), 0x55));
+        canvas.drawArc(arc, 45f, 150f, false, paint);
+        paint.setStrokeWidth(dp(1.2f));
+        RectF inner = new RectF(cx - radius * 0.8f, cy - radius * 0.8f,
+                cx + radius * 0.8f, cy + radius * 0.8f);
+        paint.setColor(withAlpha(textColor(), 0x33));
+        canvas.drawCircle(cx, cy, radius * 0.8f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 12; i++) {
+            float angle = (float) Math.toRadians(i * 30);
+            float r = radius * 0.74f;
+            boolean cardinal = i % 3 == 0;
+            paint.setColor(cardinal ? accent() : withAlpha(muted(), 0xAA));
+            canvas.drawCircle(cx + (float) Math.sin(angle) * r,
+                    cy - (float) Math.cos(angle) * r,
+                    cardinal ? dp(2.8f) : dp(1.6f), paint);
+        }
+    }
+
+    private void drawNeonDial(Canvas canvas, float cx, float cy, float radius) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        for (int ring = 0; ring < 2; ring++) {
+            paint.setShadowLayer(dp(8), 0, 0, withAlpha(accent(), 0xAA));
+            paint.setStrokeWidth(dp(1.6f));
+            paint.setColor(withAlpha(accent(), ring == 0 ? 0xCC : 0x66));
+            canvas.drawCircle(cx, cy, radius - dp(2 + ring * 6), paint);
+        }
+        paint.setShadowLayer(dp(5), 0, 0, withAlpha(accent(), 0x99));
+        paint.setStrokeWidth(dp(2));
+        for (int i = 0; i < 12; i++) {
+            float angle = (float) Math.toRadians(i * 30);
+            float inner = radius - dp(12);
+            float outer = radius - dp(7);
+            paint.setColor(i % 3 == 0 ? accent() : withAlpha(accent(), 0x88));
+            canvas.drawLine(cx + (float) Math.sin(angle) * inner,
+                    cy - (float) Math.cos(angle) * inner,
+                    cx + (float) Math.sin(angle) * outer,
+                    cy - (float) Math.cos(angle) * outer, paint);
+        }
+        paint.setShadowLayer(0, 0, 0, 0);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(radius * 0.10f);
+        paint.setColor(withAlpha(accent(), 0xCC));
+        canvas.drawText(String.format(Locale.US, "%02d:%02d",
+                calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE)),
+                cx, cy + radius * 0.55f, paint);
+    }
+
+    private void drawDigital(Canvas canvas, float w, float h) {
+        int hour = calendar.get(Calendar.HOUR_OF_DAY);
+        int minute = calendar.get(Calendar.MINUTE);
+        int second = calendar.get(Calendar.SECOND);
+        String hh = String.format(Locale.US, "%02d", hour);
+        String mm = String.format(Locale.US, "%02d", minute);
+        String ss = String.format(Locale.US, "%02d", second);
+        String date = dateFormat.format(calendar.getTime());
+        float cx = w / 2f;
+
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setTextAlign(Paint.Align.CENTER);
+
+        switch (digitalFace) {
+            case 1: {
+                paint.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+                paint.setTextSize(Math.min(w, h) * 0.26f);
+                paint.setColor(textColor());
+                canvas.drawText(hh + ":" + mm, cx, h / 2f, paint);
+                paint.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+                paint.setTextSize(Math.min(w, h) * 0.075f);
+                paint.setColor(withAlpha(muted(), 0xDD));
+                canvas.drawText(date, cx, h / 2f + Math.min(w, h) * 0.16f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(withAlpha(accent(), 0x77));
+                canvas.drawCircle(cx, h * 0.22f, dp(2.2f), paint);
+                break;
+            }
+            case 2: {
+                paint.setTypeface(Typeface.MONOSPACE);
+                paint.setTextSize(Math.min(w, h) * 0.185f);
+                paint.setColor(textColor());
+                String sep = second % 2 == 0 ? ":" : " ";
+                String line = hh + sep + mm + sep + ss;
+                canvas.drawText(line, cx, h / 2f, paint);
+                paint.setTextSize(Math.min(w, h) * 0.062f);
+                paint.setColor(withAlpha(accent(), 0xCC));
+                canvas.drawText(date.toUpperCase(Locale.getDefault()), cx,
+                        h / 2f + Math.min(w, h) * 0.145f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(withAlpha(accent(), 0x55));
+                canvas.drawRoundRect(new RectF(cx - w * 0.22f, h / 2f - Math.min(w, h) * 0.10f,
+                        cx + w * 0.22f, h / 2f - Math.min(w, h) * 0.095f),
+                        dp(1), dp(1), paint);
+                break;
+            }
+            case 3: {
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextSize(Math.min(w, h) * 0.30f);
+                paint.setColor(textColor());
+                canvas.drawText(hh, cx, h * 0.40f, paint);
+                paint.setColor(accent());
+                canvas.drawText(mm, cx, h * 0.40f + Math.min(w, h) * 0.30f, paint);
+                paint.setTypeface(Typeface.MONOSPACE);
+                paint.setTextSize(Math.min(w, h) * 0.07f);
+                paint.setColor(withAlpha(muted(), 0xEE));
+                canvas.drawText(ss + "  ·  " + date, cx,
+                        h * 0.40f + Math.min(w, h) * 0.30f + Math.min(w, h) * 0.115f, paint);
+                break;
+            }
+            case 0:
+            default: {
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextSize(Math.min(w, h) * 0.30f);
+                paint.setColor(textColor());
+                canvas.drawText(hh + ":" + mm, cx, h * 0.44f, paint);
+                paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+                paint.setTextSize(Math.min(w, h) * 0.08f);
+                paint.setColor(withAlpha(accent(), 0xDD));
+                canvas.drawText(ss + "  ·  " + date, cx, h * 0.44f + Math.min(w, h) * 0.12f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(accent());
+                canvas.drawRoundRect(new RectF(cx - w * 0.18f, h * 0.44f + Math.min(w, h) * 0.16f,
+                        cx + w * 0.18f, h * 0.44f + Math.min(w, h) * 0.175f),
+                        dp(2), dp(2), paint);
+                break;
+            }
+        }
+    }
+}
