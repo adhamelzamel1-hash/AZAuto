@@ -355,4 +355,11 @@
     <string name="youtube_channel_label">Channel</string>
     <string name="youtube_session_expired">Google session expired. Sign in again.</string>
     <string name="youtube_quota_exceeded">YouTube daily API limit reached. Try again tomorrow.</string>
+    <string name="remote_open">Remote</string>
+    <string name="remote_title">Remote</string>
+    <string name="remote_hint">Play something on the car, then use these buttons.</string>
+    <string name="remote_volume">Volume %1$d%%</string>
+    <string name="remote_volume_short">Vol</string>
+    <string name="remote_volume_up">Volume up</string>
+    <string name="remote_volume_down">Volume down</string>
 </resources>

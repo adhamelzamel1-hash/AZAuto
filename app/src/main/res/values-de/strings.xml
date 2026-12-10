@@ -355,4 +355,11 @@
     <string name="youtube_channel_label">Kanal</string>
     <string name="youtube_session_expired">Google-Sitzung abgelaufen. Melde dich erneut an.</string>
     <string name="youtube_quota_exceeded">Tageslimit der YouTube-API erreicht. Versuche es morgen erneut.</string>
+    <string name="remote_open">Fernbedienung</string>
+    <string name="remote_title">Fernbedienung</string>
+    <string name="remote_hint">Starte etwas im Auto und nutze dann diese Tasten.</string>
+    <string name="remote_volume">Lautstärke %1$d %%</string>
+    <string name="remote_volume_short">Lautst.</string>
+    <string name="remote_volume_up">Lauter</string>
+    <string name="remote_volume_down">Leiser</string>
 </resources>

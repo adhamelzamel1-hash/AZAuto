@@ -209,12 +209,23 @@ public final class MainActivity extends LocaleActivity {
         controlsParams.topMargin = dp(14);
         hero.addView(controls, controlsParams);
 
+        LinearLayout carRow = UiKit.row(this);
         carScreen = UiKit.button(this, getString(R.string.open_car_screen),
                 UiKit.ButtonStyle.SECONDARY);
         carScreen.setOnClickListener(v -> showCarScreen());
-        LinearLayout.LayoutParams carParams = UiKit.fullWidth(this, 50);
-        carParams.topMargin = dp(14);
-        hero.addView(carScreen, carParams);
+        Button remote = UiKit.button(this, getString(R.string.remote_open),
+                UiKit.ButtonStyle.PRIMARY);
+        remote.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, RemoteActivity.class)));
+        LinearLayout.LayoutParams carParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        carParams.setMarginEnd(dp(6));
+        carRow.addView(carScreen, carParams);
+        carRow.addView(remote, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        LinearLayout.LayoutParams carRowParams = UiKit.fullWidth(this, 50);
+        carRowParams.topMargin = dp(14);
+        hero.addView(carRow, carRowParams);
 
         content.addView(UiKit.section(this, getString(R.string.sources)));
 

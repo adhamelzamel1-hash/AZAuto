@@ -1,7 +1,7 @@
 {
-  "versionCode": 34,
-  "versionName": "0.7.21",
-  "apk": "AZAuto-0.7.21.apk",
-  "sha256": "f1f03abc883976041816ab1c79e003144c9596e7ae954f4176c73990b074324c",
-  "notes": "IPTV playback fixes: live channels stream again, movie and series links are corrected, and old favourites play without re-adding them. The car keyboard and mini player bar now appear reliably. Previous/next buttons on the player bar and Android Auto move between channels and videos instead of seeking 10 seconds. The README now includes car-screen and phone screenshots with English and Arabic explanations."
+  "versionCode": 35,
+  "versionName": "0.7.22",
+  "apk": "AZAuto-0.7.22.apk",
+  "sha256": "e0d34c2a24cc55363793fb5f46c0703a0af1b827e94329a46593829bd3b444a6",
+  "notes": "Adds a remote mode on the phone: previous and next channel, play/pause, stop, and volume in 10 steps while the channel plays on the car screen. The remote shows the current channel and the car connection state. The README includes the new remote screenshot."
 }

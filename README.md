@@ -32,10 +32,10 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 
 ### Phone app / تطبيق الهاتف
 
-| Remote / الريموت | IPTV setup / إعداد IPTV | YouTube / يوتيوب |
-|---|---|---|
-| <img src="docs/screenshots/phone-home.png" width="210"> | <img src="docs/screenshots/phone-iptv.png" width="210"> | <img src="docs/screenshots/phone-youtube.png" width="210"> |
-| Playback controls and shortcuts / أدوات التشغيل والاختصارات | Sources, library and downloads / المصادر والمكتبة والتنزيلات | Sign in, browse and pick videos / تسجيل الدخول والتصفح والاختيار |
+| Home / الرئيسية | Remote / جهاز التحكم | IPTV setup / إعداد IPTV | YouTube / يوتيوب |
+|---|---|---|---|
+| <img src="docs/screenshots/phone-home.png" width="200"> | <img src="docs/screenshots/phone-remote.png" width="200"> | <img src="docs/screenshots/phone-iptv.png" width="200"> | <img src="docs/screenshots/phone-youtube.png" width="200"> |
+| Playback controls and shortcuts / أدوات التشغيل والاختصارات | Next/prev channel and volume / التنقل بين القنوات والصوت | Sources, library and downloads / المصادر والمكتبة والتنزيلات | Sign in, browse and pick videos / تسجيل الدخول والتصفح والاختيار |
 
 ## Features / المميزات
 
@@ -43,7 +43,8 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - IPTV with Xtream Codes or M3U sources: live channels, movies, series and episodes.
 - Category-first browsing for providers with very large catalogs, plus in-car search with an on-screen keyboard.
 - Favourites and downloads kept on the phone.
-- Channel and video zapping: the player bar and Android Auto skip buttons move to the previous / next item (⏮ ⏭).
+- Channel and video zapping: the player bar, Android Auto skip buttons and the phone remote move to the previous / next item (⏮ ⏭).
+- Remote mode on the phone: previous/next channel, play/pause, stop and 10-step volume control, showing the current channel and connection state.
 - Fit, split and fullscreen playback modes.
 - YouTube: browse, search and sign in on the phone, then play on the car with the official player. Recent videos appear on the car screen. No stream ripping or downloading.
 - Offline videos: pick a folder on the phone once and play its videos on the car.
@@ -55,7 +56,8 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - IPTV عبر Xtream Codes أو روابط M3U: قنوات مباشرة وأفلام ومسلسلات وحلقات.
 - تصفح حسب التصنيف للمزوّدين ذوي المكتبات الضخمة، مع بحث داخل السيارة ولوحة مفاتيح على الشاشة.
 - المفضلة والتنزيلات محفوظة على الهاتف.
-- التنقل بين القنوات والمقاطع: شريط المشغّل وأزرار التخطي في Android Auto تنتقل إلى العنصر السابق أو التالي (⏮ ⏭).
+- التنقل بين القنوات والمقاطع: شريط المشغّل وأزرار التخطي في Android Auto وجهاز التحكم في الهاتف تنتقل إلى العنصر السابق أو التالي (⏮ ⏭).
+- وضع جهاز التحكم على الهاتف: القناة السابقة والتالية، التشغيل والإيقاف المؤقت، الإيقاف، والتحكم بالصوت بعشر درجات، مع عرض القناة الحالية وحالة الاتصال.
 - أوضاع العرض: ملاءمة الشاشة، تقسيم الشاشة، وملء الشاشة.
 - يوتيوب: التصفح والبحث وتسجيل الدخول من الهاتف، ثم التشغيل على الشاشة بالمشغّل الرسمي، وتظهر آخر المقاطع على شاشة السيارة. بدون تنزيل أو استخراج بث.
 - فيديوهات الهاتف: اختر مجلدًا مرة واحدة وشغّل فيديوهاته على شاشة السيارة.

@@ -355,4 +355,11 @@
     <string name="youtube_channel_label">قناة</string>
     <string name="youtube_session_expired">انتهت جلسة جوجل. سجّل الدخول من جديد.</string>
     <string name="youtube_quota_exceeded">وصلنا لحد الاستخدام اليومي ليوتيوب. جرّب تاني بكرة.</string>
+    <string name="remote_open">جهاز التحكم</string>
+    <string name="remote_title">جهاز التحكم</string>
+    <string name="remote_hint">شغّل شيئًا على شاشة السيارة ثم استخدم هذه الأزرار.</string>
+    <string name="remote_volume">الصوت %1$d٪</string>
+    <string name="remote_volume_short">الصوت</string>
+    <string name="remote_volume_up">رفع الصوت</string>
+    <string name="remote_volume_down">خفض الصوت</string>
 </resources>
