@@ -157,6 +157,7 @@ public final class CarMediaBrowser {
     private TextView heroTime;
     private Button heroPlay;
     private ProgressBar heroProgress;
+    private WeatherSceneView heroScene;
     private CarClockView clockView;
     private TextView clockModeChip;
     private TextView clockFaceChip;
@@ -709,6 +710,7 @@ public final class CarMediaBrowser {
         background.setCornerRadius(dp(16));
         background.setStroke(dp(1), activity.getColor(R.color.deck_border));
         hero.setBackground(background);
+        hero.setClipToOutline(true);
         hero.setClickable(true);
         hero.setOnClickListener(v -> {
             if (nowHasMedia) {
@@ -717,6 +719,14 @@ public final class CarMediaBrowser {
                 showIptv();
             }
         });
+
+        heroScene = new WeatherSceneView(activity);
+        hero.addView(heroScene, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        View heroScrim = new View(activity);
+        heroScrim.setBackground(UiKit.gradient(new int[]{0x33040A14, 0x9E040A14}));
+        hero.addView(heroScrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout info = new LinearLayout(activity);
         info.setOrientation(LinearLayout.VERTICAL);
@@ -795,6 +805,12 @@ public final class CarMediaBrowser {
                 Gravity.END | Gravity.CENTER_VERTICAL);
         playParams.setMargins(0, 0, dp(14), 0);
         hero.addView(heroPlay, playParams);
+
+        View heroBorder = new View(activity);
+        heroBorder.setBackground(UiKit.shape(0x00000000, dp(16),
+                activity.getColor(R.color.deck_border), dp(1)));
+        hero.addView(heroBorder, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         renderHero();
         return hero;
@@ -2202,6 +2218,11 @@ public final class CarMediaBrowser {
                         newsWeatherDetails.setText(details);
                         renderHomeWeather(temperature, activity.getColor(R.color.deck_accent),
                                 countryName, details);
+                        if (heroScene != null) {
+                            heroScene.setScene(
+                                    WeatherCodes.backgroundRes(weather.code, weather.isDay),
+                                    weather.code, weather.isDay);
+                        }
                     }
                 });
             } catch (Exception error) {

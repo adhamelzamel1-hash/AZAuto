@@ -49,7 +49,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - Fit, split and fullscreen playback modes.
 - YouTube: browse, search and sign in on the phone, then play on the car with the official player. Recent videos appear on the car screen. No stream ripping or downloading.
 - Offline videos: pick a folder on the phone once and play its videos on the car.
-- News headlines and phone-location weather, with a card photo that changes with the conditions (sunny day, clear night, clouds, fog, rain, snow, thunderstorm).
+- News headlines and phone-location weather, with an animated card scene that follows the conditions on the phone and on the car Ready to watch card (sunny day with birds, clear night with twinkling stars, clouds, fog, rain, snow, thunderstorm).
 - English, Arabic and German interface, including right-to-left layout for Arabic.
 - In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
 
@@ -63,7 +63,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - أوضاع العرض: ملاءمة الشاشة، تقسيم الشاشة، وملء الشاشة.
 - يوتيوب: التصفح والبحث وتسجيل الدخول من الهاتف، ثم التشغيل على الشاشة بالمشغّل الرسمي، وتظهر آخر المقاطع على شاشة السيارة. بدون تنزيل أو استخراج بث.
 - فيديوهات الهاتف: اختر مجلدًا مرة واحدة وشغّل فيديوهاته على شاشة السيارة.
-- عناوين الأخبار والطقس حسب موقع الهاتف، مع صورة تتغير حسب حالة الطقس (نهار مشمس، ليل صافٍ، غيوم، ضباب، مطر، ثلوج، عاصفة رعدية).
+- عناوين الأخبار والطقس حسب موقع الهاتف، مع مشهد متحرك يتغير حسب حالة الطقس على الهاتف وعلى بطاقة "جاهز للتشغيل" في السيارة (نهار مشمس مع طيور، ليل صافٍ بنجوم متلألئة، غيوم، ضباب، مطر، ثلوج، عاصفة رعدية).
 - واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.
 - تحديثات من داخل التطبيق عبر إصدارات GitHub العامة، مع التحقق من البصمة والإصدار وشهادة التوقيع قبل التثبيت. استخدام Shizuku اختياري للتثبيت بلمسة واحدة، ويعمل مثبّت أندرويد العادي بدونه.
 

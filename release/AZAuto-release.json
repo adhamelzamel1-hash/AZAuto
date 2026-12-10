@@ -2,6 +2,6 @@
   "versionCode": 36,
   "versionName": "0.7.23",
   "apk": "AZAuto-0.7.23.apk",
-  "sha256": "82e8f5a66a5ae6939df6c41e49c6622bee5dddd48cd3fc8a8bf8e24582d86377",
-  "notes": "New phone remote (previous/next item, play/pause, stop, 10-step volume), automatic start on Android Auto connection (toggle on the phone home), and a weather card whose photo changes with the conditions: sunny day, clear night, clouds, fog, rain, snow and thunderstorm."
+  "sha256": "20722d7f1b0c90251407a3cc5086c10335cb9def7a20cd68424401232159faa4",
+  "notes": "New phone remote (previous/next item, play/pause, stop, 10-step volume), automatic start on Android Auto connection (toggle on the phone home), and a weather card whose photo changes with the conditions: sunny day, clear night, clouds, fog, rain, snow and thunderstorm. The weather scene is now animated on the car Ready to watch card and on the phone, with moving rain, snow, clouds, birds, fog and twinkling stars."
 }

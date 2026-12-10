@@ -3,7 +3,6 @@ package org.adham.drivdeck;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,7 +12,6 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -50,10 +48,9 @@ public final class NewsWeatherActivity extends LocaleActivity {
     private TextView weatherDetails;
     private TextView newsStatus;
     private LinearLayout newsContainer;
-    private final ImageView[] weatherPhotos = new ImageView[2];
+    private WeatherSceneView weatherScene;
     private View weatherScrim;
-    private int activeWeatherPhoto;
-    private int currentWeatherPhoto;
+    private boolean weatherSceneShown;
     private boolean countriesReady;
     private int loadGeneration;
 
@@ -156,15 +153,9 @@ public final class NewsWeatherActivity extends LocaleActivity {
         weatherCardParams.bottomMargin = dp(12);
         weatherCard.setLayoutParams(weatherCardParams);
 
-        for (int index = 0; index < weatherPhotos.length; index++) {
-            ImageView photo = new ImageView(this);
-            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            photo.setAlpha(0f);
-            photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            weatherCard.addView(photo, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            weatherPhotos[index] = photo;
-        }
+        weatherScene = new WeatherSceneView(this);
+        weatherCard.addView(weatherScene, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         weatherScrim = new View(this);
         weatherScrim.setBackground(UiKit.gradient(new int[]{0x73040A14, 0xB3040A14}));
@@ -454,8 +445,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                         weatherCondition.setTextColor(getColor(R.color.deck_text));
                         weatherDetails.setText(WeatherFormat.details(
                                 NewsWeatherActivity.this, weather));
-                        showWeatherPhoto(WeatherCodes.backgroundRes(
-                                weather.code, weather.isDay));
+                        showWeatherScene(weather);
                     }
                 });
             } catch (Exception error) {
@@ -470,26 +460,13 @@ public final class NewsWeatherActivity extends LocaleActivity {
         });
     }
 
-    private void showWeatherPhoto(int photoRes) {
-        if (photoRes == currentWeatherPhoto) {
-            return;
+    private void showWeatherScene(NewsWeatherRepository.Weather weather) {
+        weatherScene.setScene(WeatherCodes.backgroundRes(weather.code, weather.isDay),
+                weather.code, weather.isDay);
+        if (!weatherSceneShown) {
+            weatherSceneShown = true;
+            weatherScrim.animate().alpha(1f).setDuration(650).start();
         }
-        Bitmap bitmap = WeatherBackdrop.load(this, photoRes);
-        if (bitmap == null) {
-            return;
-        }
-        boolean firstPhoto = currentWeatherPhoto == 0;
-        int next = 1 - activeWeatherPhoto;
-        ImageView incoming = weatherPhotos[next];
-        incoming.setImageBitmap(bitmap);
-        incoming.setAlpha(0f);
-        incoming.animate().alpha(1f).setDuration(450).start();
-        weatherPhotos[activeWeatherPhoto].animate().alpha(0f).setDuration(450).start();
-        if (firstPhoto) {
-            weatherScrim.animate().alpha(1f).setDuration(450).start();
-        }
-        activeWeatherPhoto = next;
-        currentWeatherPhoto = photoRes;
     }
 
     private void renderNews(List<NewsWeatherRepository.NewsItem> loaded) {
