@@ -32,10 +32,10 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 
 ### Phone app / تطبيق الهاتف
 
-| Remote / الريموت | IPTV setup / إعداد IPTV | YouTube / يوتيوب |
-|---|---|---|
-| <img src="docs/screenshots/phone-home.png" width="210"> | <img src="docs/screenshots/phone-iptv.png" width="210"> | <img src="docs/screenshots/phone-youtube.png" width="210"> |
-| Playback controls and shortcuts / أدوات التشغيل والاختصارات | Sources, library and downloads / المصادر والمكتبة والتنزيلات | Sign in, browse and pick videos / تسجيل الدخول والتصفح والاختيار |
+| Home / الرئيسية | Remote / جهاز التحكم | IPTV setup / إعداد IPTV | YouTube / يوتيوب |
+|---|---|---|---|
+| <img src="docs/screenshots/phone-home.png" width="200"> | <img src="docs/screenshots/phone-remote.png" width="200"> | <img src="docs/screenshots/phone-iptv.png" width="200"> | <img src="docs/screenshots/phone-youtube.png" width="200"> |
+| Playback controls and shortcuts / أدوات التشغيل والاختصارات | Next/prev channel and volume / التنقل بين القنوات والصوت | Sources, library and downloads / المصادر والمكتبة والتنزيلات | Sign in, browse and pick videos / تسجيل الدخول والتصفح والاختيار |
 
 ## Features / المميزات
 
@@ -43,11 +43,13 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - IPTV with Xtream Codes or M3U sources: live channels, movies, series and episodes.
 - Category-first browsing for providers with very large catalogs, plus in-car search with an on-screen keyboard.
 - Favourites and downloads kept on the phone.
-- Channel and video zapping: the player bar and Android Auto skip buttons move to the previous / next item (⏮ ⏭).
+- Channel and video zapping: the player bar, Android Auto skip buttons and the phone remote move to the previous / next item (⏮ ⏭).
+- Remote mode on the phone: previous/next channel, play/pause, stop and 10-step volume control, showing the current channel and connection state.
+- Auto-start: AZAuto can open itself on the car screen as soon as Android Auto connects; toggle it on the phone home screen.
 - Fit, split and fullscreen playback modes.
 - YouTube: browse, search and sign in on the phone, then play on the car with the official player. Recent videos appear on the car screen. No stream ripping or downloading.
 - Offline videos: pick a folder on the phone once and play its videos on the car.
-- News headlines and phone-location weather.
+- News headlines and phone-location weather, with an animated card scene that follows the conditions on the phone and on the car Ready to watch card (sunny day with birds, clear night with twinkling stars, clouds, fog, rain, snow, thunderstorm).
 - English, Arabic and German interface, including right-to-left layout for Arabic.
 - In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
 
@@ -55,11 +57,13 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - IPTV عبر Xtream Codes أو روابط M3U: قنوات مباشرة وأفلام ومسلسلات وحلقات.
 - تصفح حسب التصنيف للمزوّدين ذوي المكتبات الضخمة، مع بحث داخل السيارة ولوحة مفاتيح على الشاشة.
 - المفضلة والتنزيلات محفوظة على الهاتف.
-- التنقل بين القنوات والمقاطع: شريط المشغّل وأزرار التخطي في Android Auto تنتقل إلى العنصر السابق أو التالي (⏮ ⏭).
+- التنقل بين القنوات والمقاطع: شريط المشغّل وأزرار التخطي في Android Auto وجهاز التحكم في الهاتف تنتقل إلى العنصر السابق أو التالي (⏮ ⏭).
+- وضع جهاز التحكم على الهاتف: القناة السابقة والتالية، التشغيل والإيقاف المؤقت، الإيقاف، والتحكم بالصوت بعشر درجات، مع عرض القناة الحالية وحالة الاتصال.
+- البدء التلقائي: يمكن لـ AZAuto فتح نفسه على شاشة السيارة بمجرد اتصال Android Auto؛ فعّله من الشاشة الرئيسية على الهاتف.
 - أوضاع العرض: ملاءمة الشاشة، تقسيم الشاشة، وملء الشاشة.
 - يوتيوب: التصفح والبحث وتسجيل الدخول من الهاتف، ثم التشغيل على الشاشة بالمشغّل الرسمي، وتظهر آخر المقاطع على شاشة السيارة. بدون تنزيل أو استخراج بث.
 - فيديوهات الهاتف: اختر مجلدًا مرة واحدة وشغّل فيديوهاته على شاشة السيارة.
-- عناوين الأخبار والطقس حسب موقع الهاتف.
+- عناوين الأخبار والطقس حسب موقع الهاتف، مع مشهد متحرك يتغير حسب حالة الطقس على الهاتف وعلى بطاقة "جاهز للتشغيل" في السيارة (نهار مشمس مع طيور، ليل صافٍ بنجوم متلألئة، غيوم، ضباب، مطر، ثلوج، عاصفة رعدية).
 - واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.
 - تحديثات من داخل التطبيق عبر إصدارات GitHub العامة، مع التحقق من البصمة والإصدار وشهادة التوقيع قبل التثبيت. استخدام Shizuku اختياري للتثبيت بلمسة واحدة، ويعمل مثبّت أندرويد العادي بدونه.
 
@@ -107,11 +111,7 @@ Java 17, Android Gradle Plugin 8.9.3, Gradle 8.14.3, compile SDK 36, minimum SDK
 
 The `third_party/maven` directory contains the legacy Android Auto SDK and small AndroidX compatibility builds required to keep the working `android.support.v4` car stack while using Media3. Release signing keys are not included in the repository.
 
-The `manager/` module is the legacy Az installer companion (`./gradlew :manager:assembleDebug`). Current versions update themselves from inside AZAuto's **Updates** screen.
-
 مجلد `third_party/maven` يحتوي على حزمة Android Auto القديمة وإصدارات توافق صغيرة من AndroidX للحفاظ على منظومة السيارات العاملة مع Media3. مفاتيح توقيع الإصدار غير مضمّنة في المستودع.
-
-وحدة `manager/` هي تطبيق Az installer المرافق القديم (`./gradlew :manager:assembleDebug`). الإصدارات الحالية تحدّث نفسها من شاشة **التحديثات** داخل AZAuto.
 
 ## Credits / الشكر
 
