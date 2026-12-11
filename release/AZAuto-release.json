@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "0.5.0",
-  "apk": "AZAuto-0.5.0.apk",
-  "sha256": "aa9a284c47138771620343de39a216cee686a38a04c77342cad41175b77681a4",
-  "notes": "First public GitHub release. Adds news and weather, MM-matched Android Auto projection, live car connection state, in-app updates, and creator credit."
+  "versionCode": 38,
+  "versionName": "0.7.25",
+  "apk": "AZAuto-0.7.25.apk",
+  "sha256": "dd930307cf46c38abccb7e7eea58c6832463f3fd14c484ccfff8faf528d31c57",
+  "notes": "The complete YouTube site now runs inside the car YouTube tab: signed-in feed, in-car search, video playback and fullscreen, with a switch back to recent videos. New AZAuto logo artwork on the phone launch screen, and a new bundled demo video with a soft soundtrack."
 }
