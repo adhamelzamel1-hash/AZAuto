@@ -160,7 +160,7 @@ public final class CarKeyboardView extends LinearLayout {
         row.addView(modeKey(mode == MODE_AR ? "EN" : "\u0639\u0631\u0628\u064A"), weight(1.5f));
         TextView space = functionKey("", 0);
         space.setText(getContext().getString(R.string.car_kb_space));
-        space.setTextSize(11);
+        UiKit.sp(space, 11);
         space.setTextColor(getContext().getColor(R.color.deck_muted));
         space.setOnClickListener(v -> typeChar(" "));
         row.addView(space, weight(4f));
@@ -180,7 +180,7 @@ public final class CarKeyboardView extends LinearLayout {
 
     private TextView modeKey(String label) {
         TextView key = functionKey(label, 0);
-        key.setTextSize(11);
+        UiKit.sp(key, 11);
         key.setOnClickListener(v -> {
             mode = "ABC".equals(label) || "EN".equals(label) ? MODE_EN : MODE_AR;
             if ("123".equals(label)) {
@@ -202,7 +202,7 @@ public final class CarKeyboardView extends LinearLayout {
         TextView key = new TextView(getContext());
         key.setText(label);
         key.setGravity(Gravity.CENTER);
-        key.setTextSize(14);
+        UiKit.sp(key, 14);
         key.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         key.setTextColor(getContext().getColor(R.color.deck_text));
         key.setBackground(UiKit.ripple(getContext().getColor(R.color.deck_surface_elevated),

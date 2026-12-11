@@ -16,6 +16,7 @@ import android.widget.Button;
 import android.widget.CheckedTextView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
@@ -647,7 +648,7 @@ public final class CarMediaBrowser {
             label.setVisibility(compact ? View.GONE : View.VISIBLE);
         }
         for (TextView icon : railIcons) {
-            icon.setTextSize(compact ? 19 : 16);
+            UiKit.sp(icon, compact ? 19 : 16);
         }
     }
 
@@ -761,7 +762,16 @@ public final class CarMediaBrowser {
                 activity.getColor(R.color.deck_accent), true);
         heroCategory.setSingleLine(true);
         heroCategory.setLetterSpacing(0.1f);
-        info.addView(heroCategory, new LinearLayout.LayoutParams(
+        LinearLayout categoryRow = UiKit.row(activity);
+        ImageView heroMark = new ImageView(activity);
+        heroMark.setImageResource(R.drawable.brand_mark);
+        LinearLayout.LayoutParams heroMarkParams =
+                new LinearLayout.LayoutParams(dp(13), dp(13));
+        heroMarkParams.setMarginEnd(dp(4));
+        categoryRow.addView(heroMark, heroMarkParams);
+        categoryRow.addView(heroCategory, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        info.addView(categoryRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         heroTitle = UiKit.text(activity, "", 18,
                 activity.getColor(R.color.deck_text), true);
@@ -789,7 +799,7 @@ public final class CarMediaBrowser {
         info.addView(heroProgress, progressParams);
 
         heroPlay = UiKit.button(activity, "\u25B6", UiKit.ButtonStyle.PRIMARY);
-        heroPlay.setTextSize(18);
+        UiKit.sp(heroPlay, 18);
         heroPlay.setPadding(0, 0, 0, 0);
         heroPlay.setBackground(UiKit.ripple(activity.getColor(R.color.deck_accent),
                 0xFF7DE9FF, dp(28), 0, 0));
@@ -1147,7 +1157,7 @@ public final class CarMediaBrowser {
         iptvSearchRow.setPadding(dp(10), 0, dp(4), 0);
         iptvSearch = new EditText(activity);
         iptvSearch.setSingleLine(true);
-        iptvSearch.setTextSize(14);
+        UiKit.sp(iptvSearch, 14);
         iptvSearch.setTextColor(activity.getColor(R.color.deck_text));
         iptvSearch.setHintTextColor(activity.getColor(R.color.deck_muted));
         iptvSearch.setHint(R.string.car_search_hint);
@@ -1292,7 +1302,7 @@ public final class CarMediaBrowser {
         bar.addView(newsWeatherStatus, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Button settings = UiKit.button(activity, "\u2699", UiKit.ButtonStyle.GHOST);
-        settings.setTextSize(20);
+        UiKit.sp(settings, 20);
         settings.setPadding(0, 0, 0, 0);
         settings.setContentDescription(activity.getString(R.string.car_news_weather_settings));
         settings.setOnClickListener(v -> callback.openPhoneSetup(NewsWeatherActivity.class));
@@ -2340,7 +2350,7 @@ public final class CarMediaBrowser {
     }
 
     private LinearLayout toolbarTitleBlock(TextView main, TextView subtitle) {
-        main.setTextSize(17);
+        UiKit.sp(main, 17);
         main.setSingleLine(true);
         main.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout block = new LinearLayout(activity);
@@ -2349,7 +2359,7 @@ public final class CarMediaBrowser {
         block.addView(main, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (subtitle != null) {
-            subtitle.setTextSize(11);
+            UiKit.sp(subtitle, 11);
             subtitle.setSingleLine(true);
             subtitle.setEllipsize(TextUtils.TruncateAt.END);
             block.addView(subtitle, new LinearLayout.LayoutParams(
@@ -2379,8 +2389,8 @@ public final class CarMediaBrowser {
     private View newsRow(NewsWeatherRepository.NewsItem item) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(10), dp(6), dp(10), dp(6));
-        row.setMinimumHeight(dp(54));
+        row.setPadding(dp(12), dp(8), dp(12), dp(8));
+        row.setMinimumHeight(dp(62));
         row.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
                 activity.getColor(R.color.deck_surface_elevated), dp(12),
                 activity.getColor(R.color.deck_border), dp(1)));
@@ -2391,11 +2401,11 @@ public final class CarMediaBrowser {
         String source = item.source == null || item.source.isEmpty()
                 ? getStringSafe(R.string.car_news_latest) : item.source;
         int tint = newsTint(item.source);
-        TextView badge = newsBadge(source.toUpperCase(Locale.getDefault()), tint, 9);
+        TextView badge = newsBadge(source.toUpperCase(Locale.getDefault()), tint, 10);
         meta.addView(badge, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView time = UiKit.text(activity,
-                NewsWeatherRepository.formatPubDate(item.publishedAt), 9,
+                NewsWeatherRepository.formatPubDate(item.publishedAt), 10,
                 activity.getColor(R.color.deck_muted), false);
         time.setSingleLine(true);
         time.setGravity(Gravity.END);
@@ -2403,7 +2413,7 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(meta, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView title = UiKit.text(activity, item.title, 12,
+        TextView title = UiKit.text(activity, item.title, 13,
                 activity.getColor(R.color.deck_text), true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -2415,7 +2425,7 @@ public final class CarMediaBrowser {
 
     private Button modeButton(String label, IptvMode mode) {
         Button button = UiKit.button(activity, label, UiKit.ButtonStyle.SECONDARY);
-        button.setTextSize(12);
+        UiKit.sp(button, 12);
         button.setMinHeight(dp(48));
         button.setPadding(dp(4), 0, dp(4), 0);
         button.setOnClickListener(v -> loadIptvMode(mode));
@@ -2424,7 +2434,7 @@ public final class CarMediaBrowser {
 
     private Button backButton(View.OnClickListener listener) {
         Button button = UiKit.button(activity, "\u2039", UiKit.ButtonStyle.GHOST);
-        button.setTextSize(24);
+        UiKit.sp(button, 24);
         button.setPadding(0, 0, 0, dp(2));
         button.setContentDescription(activity.getString(R.string.car_back));
         button.setOnClickListener(listener);

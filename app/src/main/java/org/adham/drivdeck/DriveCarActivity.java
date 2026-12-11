@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.TextureView;
@@ -140,6 +141,7 @@ public final class DriveCarActivity extends CarActivity {
         CarDiagnostics.log(this, "DriveCarActivity.onCreate begin");
         try {
             super.onCreate(savedInstanceState);
+            applyCarUiScale();
             buildUi();
 
             client = new PlaybackClient(this);
@@ -154,6 +156,16 @@ public final class DriveCarActivity extends CarActivity {
                     + android.util.Log.getStackTraceString(error));
             throw error;
         }
+    }
+
+    private void applyCarUiScale() {
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int shortSide = Math.min(metrics.widthPixels, metrics.heightPixels);
+        float scale = Math.min(3f, Math.max(1f, shortSide / 360f));
+        CarDiagnostics.log(this, "car display " + metrics.widthPixels + "x"
+                + metrics.heightPixels + " dpi " + metrics.densityDpi + " density "
+                + metrics.density + " uiScale " + scale);
+        UiKit.setUiScale(this, scale);
     }
 
     private void buildUi() {
@@ -622,7 +634,7 @@ public final class DriveCarActivity extends CarActivity {
         top.setPadding(dp(4), dp(4), dp(10), dp(12));
 
         Button back = UiKit.button(this, "\u2039", UiKit.ButtonStyle.GHOST);
-        back.setTextSize(26);
+        UiKit.sp(back, 26);
         back.setContentDescription(getString(R.string.car_back));
         back.setOnClickListener(v -> showHome());
         top.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
@@ -693,7 +705,7 @@ public final class DriveCarActivity extends CarActivity {
                 ? R.string.back_10 : R.string.car_previous_item));
         Button play = overlayButton("▶", UiKit.ButtonStyle.PRIMARY);
         play.setContentDescription(getString(R.string.play));
-        play.setTextSize(15);
+        UiKit.sp(play, 15);
         Button forward = overlayButton(youtube ? "+10" : "\u23ED",
                 UiKit.ButtonStyle.SECONDARY);
         forward.setContentDescription(getString(youtube
@@ -831,7 +843,7 @@ public final class DriveCarActivity extends CarActivity {
 
     private Button overlayButton(String label, UiKit.ButtonStyle style) {
         Button button = UiKit.button(this, label, style);
-        button.setTextSize(12);
+        UiKit.sp(button, 12);
         button.setPadding(dp(2), 0, dp(2), 0);
         button.setMinimumWidth(0);
         return button;

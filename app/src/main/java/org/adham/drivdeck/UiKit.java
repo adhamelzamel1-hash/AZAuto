@@ -25,7 +25,35 @@ import android.widget.Spinner;
 import android.widget.TextView;
 
 public final class UiKit {
+    private static final java.util.WeakHashMap<Context, Float> UI_SCALES =
+            new java.util.WeakHashMap<>();
+
     private UiKit() {
+    }
+
+    public static void setUiScale(Context context, float scale) {
+        if (scale > 1.001f) {
+            UI_SCALES.put(context, scale);
+        } else {
+            UI_SCALES.remove(context);
+        }
+    }
+
+    public static float uiScale(Context context) {
+        Float scale = UI_SCALES.get(context);
+        return scale == null ? 1f : scale;
+    }
+
+    public static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density
+                * uiScale(context));
+    }
+
+    public static void sp(TextView view, float size) {
+        Context context = view.getContext();
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                size * context.getResources().getDisplayMetrics().scaledDensity
+                        * uiScale(context));
     }
 
     public enum ButtonStyle {
@@ -33,10 +61,6 @@ public final class UiKit {
         SECONDARY,
         DANGER,
         GHOST
-    }
-
-    public static int dp(Context context, int value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     public static int color(Context context, int resource) {
@@ -102,7 +126,7 @@ public final class UiKit {
                                       int fill, int textColor) {
         Button view = new Button(context);
         view.setText(glyph);
-        view.setTextSize(textSize);
+        sp(view, textSize);
         view.setAllCaps(false);
         view.setGravity(Gravity.CENTER);
         view.setMinWidth(0);
@@ -191,7 +215,7 @@ public final class UiKit {
                                 boolean bold) {
         TextView view = new TextView(context);
         view.setText(value);
-        view.setTextSize(size);
+        sp(view, size);
         view.setTextColor(textColor);
         view.setGravity(Gravity.START);
         view.setLineSpacing(dp(context, 2), 1f);
@@ -204,7 +228,7 @@ public final class UiKit {
     public static Button button(Context context, String label, ButtonStyle style) {
         Button view = new Button(context);
         view.setText(label);
-        view.setTextSize(15);
+        sp(view, 15);
         view.setAllCaps(false);
         view.setGravity(Gravity.CENTER);
         view.setMinHeight(dp(context, 48));
@@ -251,7 +275,7 @@ public final class UiKit {
     public static EditText input(Context context, String hint, boolean password) {
         EditText view = new EditText(context);
         view.setHint(hint);
-        view.setTextSize(15);
+        sp(view, 15);
         view.setSingleLine(true);
         view.setTextColor(color(context, R.color.deck_text));
         view.setHintTextColor(color(context, R.color.deck_muted));
@@ -294,7 +318,7 @@ public final class UiKit {
     public static CheckBox checkBox(Context context, String label) {
         CheckBox view = new CheckBox(context);
         view.setText(label);
-        view.setTextSize(14);
+        sp(view, 14);
         view.setTextColor(color(context, R.color.deck_text));
         view.setMinHeight(dp(context, 48));
         view.setButtonTintList(ColorStateList.valueOf(color(context, R.color.deck_accent)));
@@ -324,12 +348,16 @@ public final class UiKit {
 
     public static void bindListItem(CheckedTextView view, String title, String subtitle) {
         Context context = view.getContext();
+        float metrics = context.getResources().getDisplayMetrics().scaledDensity
+                * uiScale(context);
+        int titlePx = Math.round(16 * metrics);
+        int subtitlePx = Math.round(13 * metrics);
         SpannableStringBuilder value = new SpannableStringBuilder();
         int start = value.length();
         value.append(title);
         value.setSpan(new StyleSpan(Typeface.BOLD), start, value.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        value.setSpan(new AbsoluteSizeSpan(16, true), start, value.length(),
+        value.setSpan(new AbsoluteSizeSpan(titlePx), start, value.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         value.setSpan(new ForegroundColorSpan(color(context, R.color.deck_text)), start,
                 value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -337,13 +365,13 @@ public final class UiKit {
             value.append('\n');
             start = value.length();
             value.append(subtitle);
-            value.setSpan(new AbsoluteSizeSpan(13, true), start, value.length(),
+            value.setSpan(new AbsoluteSizeSpan(subtitlePx), start, value.length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             value.setSpan(new ForegroundColorSpan(color(context, R.color.deck_muted)), start,
                     value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         view.setText(value);
-        view.setTextSize(15);
+        sp(view, 15);
         view.setTextColor(color(context, R.color.deck_text));
     }
 
