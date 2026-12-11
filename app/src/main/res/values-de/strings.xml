@@ -58,6 +58,12 @@
     <string name="car_youtube_add_phone">YouTube am Smartphone öffnen</string>
     <string name="car_youtube_empty">Noch keine YouTube-Videos. Öffne YouTube am Smartphone und wähle ein Video.</string>
     <string name="car_youtube_loaded">%1$d kürzlich abgespielte Videos</string>
+    <string name="car_yt_show_list">Verlauf</string>
+    <string name="car_yt_show_site">Website</string>
+    <string name="car_yt_reload">Neu laden</string>
+    <string name="car_yt_home">YouTube-Startseite</string>
+    <string name="car_yt_signin">Melde dich zuerst am Smartphone an – Passwörter bleiben auf dem Smartphone.</string>
+    <string name="car_yt_blocked">Diese Seite lässt sich im Auto nicht öffnen.</string>
     <string name="car_back">Zurück</string>
     <string name="car_loading">Wird geladen…</string>
     <string name="car_no_items">Keine Einträge gefunden</string>

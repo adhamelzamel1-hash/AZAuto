@@ -58,6 +58,12 @@
     <string name="car_youtube_add_phone">تصفّح YouTube من الهاتف</string>
     <string name="car_youtube_empty">لا توجد فيديوهات YouTube بعد. تصفّح YouTube من الهاتف واختر فيديو.</string>
     <string name="car_youtube_loaded">%1$d فيديوهات حديثة</string>
+    <string name="car_yt_show_list">الحديثة</string>
+    <string name="car_yt_show_site">الموقع</string>
+    <string name="car_yt_reload">إعادة التحميل</string>
+    <string name="car_yt_home">رئيسية YouTube</string>
+    <string name="car_yt_signin">سجّل الدخول من الهاتف أولًا؛ كلمات المرور تبقى على الهاتف.</string>
+    <string name="car_yt_blocked">هذه الصفحة لا تُفتح على شاشة السيارة.</string>
     <string name="car_back">رجوع</string>
     <string name="car_loading">جارٍ التحميل…</string>
     <string name="car_no_items">لا توجد عناصر</string>

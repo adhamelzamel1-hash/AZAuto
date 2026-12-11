@@ -58,6 +58,12 @@
     <string name="car_youtube_add_phone">Browse YouTube on phone</string>
     <string name="car_youtube_empty">No YouTube videos yet. Browse YouTube on the phone and choose a video.</string>
     <string name="car_youtube_loaded">%1$d recent videos</string>
+    <string name="car_yt_show_list">Recents</string>
+    <string name="car_yt_show_site">Website</string>
+    <string name="car_yt_reload">Reload</string>
+    <string name="car_yt_home">YouTube home</string>
+    <string name="car_yt_signin">Sign in from the phone first — passwords stay on the phone.</string>
+    <string name="car_yt_blocked">This page can not open on the car screen.</string>
     <string name="car_back">Back</string>
     <string name="car_loading">Loading…</string>
     <string name="car_no_items">No items found</string>

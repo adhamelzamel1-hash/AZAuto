@@ -1,6 +1,7 @@
 package org.adham.drivdeck;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
@@ -21,6 +22,13 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -200,6 +208,17 @@ public final class CarMediaBrowser {
     private TextView youtubeStatus;
     private ListView youtubeList;
     private ArrayAdapter<YouTubeHistory.Item> youtubeAdapter;
+    private FrameLayout youtubeSitePane;
+    private LinearLayout youtubeListPane;
+    private WebView youtubeSiteWeb;
+    private Button youtubeModeButton;
+    private Button youtubeHomeButton;
+    private Button youtubeReloadButton;
+    private View youtubeFullscreenView;
+    private FrameLayout youtubeFullscreenOverlay;
+    private WebChromeClient.CustomViewCallback youtubeFullscreenCallback;
+    private boolean youtubeSiteMode = true;
+    private EditText youtubeTextBuffer;
     private TextView newsWeatherStatus;
     private TextView newsWeatherDetails;
     private TextView newsStatus;
@@ -284,6 +303,7 @@ public final class CarMediaBrowser {
         content.addView(miniBar, miniParams);
 
         carKeyboard = new CarKeyboardView(activity);
+        carKeyboard.setListener(this::submitYouTubeText);
         FrameLayout.LayoutParams keyboardParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM);
@@ -476,12 +496,18 @@ public final class CarMediaBrowser {
     }
 
     public boolean handleBack() {
+        if (youtubeFullscreenView != null) {
+            hideYouTubeFullscreen();
+            return true;
+        }
         if (localView != null && localView.getVisibility() == View.VISIBLE) {
             showHome();
             return true;
         }
         if (youtubeView != null && youtubeView.getVisibility() == View.VISIBLE) {
-            showHome();
+            if (!youtubeSiteBack()) {
+                showHome();
+            }
             return true;
         }
         if (newsView != null && newsView.getVisibility() == View.VISIBLE) {
@@ -500,7 +526,8 @@ public final class CarMediaBrowser {
         if (!folderChanged && localView != null && localView.getVisibility() == View.VISIBLE) {
             loadLocalVideos();
         }
-        if (youtubeView != null && youtubeView.getVisibility() == View.VISIBLE) {
+        if (youtubeView != null && youtubeView.getVisibility() == View.VISIBLE
+                && !youtubeSiteMode) {
             loadYouTubeHistory();
         }
         if (newsView != null && newsView.getVisibility() == View.VISIBLE) {
@@ -538,6 +565,13 @@ public final class CarMediaBrowser {
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
+        hideYouTubeFullscreen();
+        if (youtubeSiteWeb != null) {
+            youtubeSiteWeb.stopLoading();
+            youtubeSiteWeb.loadUrl("about:blank");
+            youtubeSiteWeb.destroy();
+            youtubeSiteWeb = null;
+        }
     }
 
     private View createHomeView() {
@@ -1239,22 +1273,79 @@ public final class CarMediaBrowser {
         LinearLayout bar = toolbar();
         TextView title = UiKit.text(activity, activity.getString(R.string.youtube_title), 17,
                 activity.getColor(R.color.deck_text), true);
-        TextView note = UiKit.text(activity, activity.getString(R.string.car_youtube_note), 11,
+        youtubeStatus = UiKit.text(activity, "", 11,
                 activity.getColor(R.color.deck_muted), false);
-        bar.addView(toolbarTitleBlock(title, note),
+        youtubeStatus.setTextColor(activity.getColor(R.color.deck_accent));
+        bar.addView(toolbarTitleBlock(title, youtubeStatus),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        youtubeStatus = toolbarStatus();
-        bar.addView(youtubeStatus, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        youtubeModeButton = UiKit.button(activity,
+                activity.getString(R.string.car_yt_show_list), UiKit.ButtonStyle.SECONDARY);
+        UiKit.sp(youtubeModeButton, 12);
+        youtubeModeButton.setPadding(dp(10), 0, dp(10), 0);
+        youtubeModeButton.setOnClickListener(v -> setYouTubeSiteMode(!youtubeSiteMode));
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        modeParams.setMargins(dp(4), 0, 0, 0);
+        bar.addView(youtubeModeButton, modeParams);
+
+        youtubeHomeButton = toolbarKey("\u2302", R.string.car_yt_home, v -> {
+            if (youtubeSiteWeb != null) {
+                youtubeSiteWeb.loadUrl("https://m.youtube.com/");
+            }
+        });
+        bar.addView(youtubeHomeButton, toolbarKeyParams());
+        youtubeReloadButton = toolbarKey("\u21BB", R.string.car_yt_reload, v -> {
+            if (youtubeSiteWeb != null) {
+                youtubeSiteWeb.reload();
+            }
+        });
+        bar.addView(youtubeReloadButton, toolbarKeyParams());
         layout.addView(bar);
 
+        FrameLayout pane = new FrameLayout(activity);
+        youtubeSitePane = new FrameLayout(activity);
+        youtubeSiteWeb = new WebView(activity);
+        youtubeSiteWeb.setBackgroundColor(activity.getColor(R.color.deck_background));
+        setupYouTubeSite(youtubeSiteWeb);
+        youtubeSiteWeb.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                    && carKeyboard != null && carKeyboard.isActive()) {
+                carKeyboard.hide();
+            }
+            return false;
+        });
+        youtubeSitePane.addView(youtubeSiteWeb, frameParams());
+        youtubeTextBuffer = new EditText(activity);
+        youtubeTextBuffer.setShowSoftInputOnFocus(false);
+        youtubeTextBuffer.setBackground(null);
+        youtubeTextBuffer.setAlpha(0f);
+        youtubeTextBuffer.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                mirrorYouTubeText(s.toString());
+            }
+        });
+        youtubeSitePane.addView(youtubeTextBuffer, new FrameLayout.LayoutParams(1, 1));
+        pane.addView(youtubeSitePane, frameParams());
+
+        youtubeListPane = new LinearLayout(activity);
+        youtubeListPane.setOrientation(LinearLayout.VERTICAL);
         Button add = UiKit.button(activity, activity.getString(R.string.car_youtube_add_phone),
                 UiKit.ButtonStyle.SECONDARY);
         add.setOnClickListener(v -> callback.openPhoneSetup(YouTubeActivity.class));
         LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         addParams.bottomMargin = dp(6);
-        layout.addView(add, addParams);
+        youtubeListPane.addView(add, addParams);
 
         youtubeList = new ListView(activity);
         styleList(youtubeList);
@@ -1279,9 +1370,260 @@ public final class CarMediaBrowser {
                 callback.playYouTube(item.id, item.title);
             }
         });
-        layout.addView(youtubeList, new LinearLayout.LayoutParams(
+        youtubeListPane.addView(youtubeList, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        pane.addView(youtubeListPane, frameParams());
+        layout.addView(pane, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        applyYouTubeMode();
         return layout;
+    }
+
+    private Button toolbarKey(String glyph, int description, View.OnClickListener listener) {
+        Button view = UiKit.button(activity, glyph, UiKit.ButtonStyle.GHOST);
+        UiKit.sp(view, 18);
+        view.setPadding(0, 0, 0, 0);
+        view.setContentDescription(activity.getString(description));
+        view.setOnClickListener(listener);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams toolbarKeyParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(44), dp(44));
+        params.setMargins(dp(4), 0, 0, 0);
+        return params;
+    }
+
+    private void setupYouTubeSite(WebView web) {
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(web, true);
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void onFocus() {
+                handler.post(CarMediaBrowser.this::onYouTubeTextFocus);
+            }
+        }, "AzCarText");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return routeYouTubeLink(request.getUrl());
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (carKeyboard != null && carKeyboard.isActive()) {
+                    carKeyboard.hide();
+                }
+                youtubeStatus.setText(R.string.car_loading);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (youtubeStatus.getText().toString()
+                        .equals(activity.getString(R.string.car_loading))) {
+                    youtubeStatus.setText("");
+                }
+                view.evaluateJavascript(YOUTUBE_TEXT_HOOK, null);
+                CookieManager.getInstance().flush();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    youtubeStatus.setText(R.string.news_no_internet);
+                }
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                showYouTubeFullscreen(view, callback);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideYouTubeFullscreen();
+            }
+        });
+    }
+
+    private static final String YOUTUBE_TEXT_HOOK =
+            "(function(){if(window.__azTextHook)return;window.__azTextHook=1;"
+                    + "document.addEventListener('focusin',function(e){var t=e.target;"
+                    + "if(!t||!t.tagName)return;var tag=t.tagName.toUpperCase();"
+                    + "if(tag!=='INPUT'&&tag!=='TEXTAREA')return;"
+                    + "var type=(t.type||'').toLowerCase();"
+                    + "if(type==='checkbox'||type==='radio')return;"
+                    + "window.__azFocusEl=t;"
+                    + "try{AzCarText.onFocus();}catch(x){}},true);})();";
+
+    private void onYouTubeTextFocus() {
+        if (youtubeTextBuffer == null) {
+            return;
+        }
+        youtubeTextBuffer.setText("");
+        if (carKeyboard != null) {
+            carKeyboard.showFor(youtubeTextBuffer);
+            carKeyboard.bringToFront();
+        }
+    }
+
+    private void mirrorYouTubeText(String text) {
+        if (youtubeSiteWeb == null) {
+            return;
+        }
+        youtubeSiteWeb.evaluateJavascript(
+                "(function(v){var el=window.__azFocusEl;if(!el)return;"
+                        + "el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));})("
+                        + org.json.JSONObject.quote(text) + ");", null);
+    }
+
+    private void submitYouTubeText() {
+        if (youtubeSiteWeb == null) {
+            return;
+        }
+        youtubeSiteWeb.evaluateJavascript(
+                "(function(){var el=window.__azFocusEl;if(!el)return;"
+                        + "var v=el.value||'';"
+                        + "var name=((el.name||'')+' '+(el.id||'')+' '"
+                        + "+(el.getAttribute('data-testid')||'')).toLowerCase();"
+                        + "if(v&&/search/.test(name)){"
+                        + "location.href='/results?search_query='+encodeURIComponent(v);return;}"
+                        + "['keydown','keyup'].forEach(function(t){"
+                        + "el.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',"
+                        + "keyCode:13,which:13,bubbles:true}));});})();", null);
+    }
+
+    private boolean routeYouTubeLink(Uri uri) {
+        if (uri == null || !"https".equals(uri.getScheme())) {
+            return true;
+        }
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        if (host.equals("youtube.com") || host.endsWith(".youtube.com")) {
+            return false;
+        }
+        if (host.equals("youtu.be")) {
+            String id = uri.getLastPathSegment();
+            if (!TextUtils.isEmpty(id) && youtubeSiteWeb != null) {
+                youtubeSiteWeb.loadUrl("https://m.youtube.com/watch?v=" + Uri.encode(id));
+            }
+            return true;
+        }
+        youtubeStatus.setText(host.endsWith("google.com")
+                ? R.string.car_yt_signin : R.string.car_yt_blocked);
+        return true;
+    }
+
+    private void setYouTubeSiteMode(boolean site) {
+        youtubeSiteMode = site;
+        applyYouTubeMode();
+        if (site) {
+            ensureYouTubeSiteLoaded();
+        } else {
+            pauseYouTubeSite();
+            loadYouTubeHistory();
+        }
+    }
+
+    private void applyYouTubeMode() {
+        if (youtubeSitePane == null) {
+            return;
+        }
+        youtubeSitePane.setVisibility(youtubeSiteMode ? View.VISIBLE : View.GONE);
+        youtubeListPane.setVisibility(youtubeSiteMode ? View.GONE : View.VISIBLE);
+        youtubeModeButton.setText(youtubeSiteMode
+                ? R.string.car_yt_show_list : R.string.car_yt_show_site);
+        int keys = youtubeSiteMode ? View.VISIBLE : View.GONE;
+        youtubeHomeButton.setVisibility(keys);
+        youtubeReloadButton.setVisibility(keys);
+        youtubeStatus.setText("");
+    }
+
+    private void ensureYouTubeSiteLoaded() {
+        if (youtubeSiteWeb == null) {
+            return;
+        }
+        String url = youtubeSiteWeb.getUrl();
+        if (url == null || "about:blank".equals(url)) {
+            youtubeSiteWeb.loadUrl("https://m.youtube.com/");
+        }
+    }
+
+    private void pauseYouTubeSite() {
+        if (youtubeSiteWeb == null) {
+            return;
+        }
+        youtubeSiteWeb.evaluateJavascript(
+                "(function(){var v=document.querySelectorAll('video');"
+                        + "for(var i=0;i<v.length;i++){v[i].pause();}})();", null);
+    }
+
+    private void showYouTubeFullscreen(View view, WebChromeClient.CustomViewCallback callback) {
+        if (root == null || youtubeFullscreenView != null) {
+            callback.onCustomViewHidden();
+            return;
+        }
+        youtubeFullscreenCallback = callback;
+        youtubeFullscreenView = view;
+        youtubeFullscreenOverlay = new FrameLayout(activity);
+        youtubeFullscreenOverlay.setBackgroundColor(0xFF000000);
+        youtubeFullscreenOverlay.addView(view, frameParams());
+        Button exit = UiKit.circleButton(activity, "\u2715", 40, 17, 0x8C000000, 0xFFFFFFFF);
+        exit.setOnClickListener(v -> hideYouTubeFullscreen());
+        FrameLayout.LayoutParams exitParams = new FrameLayout.LayoutParams(
+                UiKit.dp(activity, 40), UiKit.dp(activity, 40),
+                Gravity.TOP | Gravity.START);
+        exitParams.setMargins(UiKit.dp(activity, 10), UiKit.dp(activity, 10), 0, 0);
+        youtubeFullscreenOverlay.addView(exit, exitParams);
+        root.addView(youtubeFullscreenOverlay, frameParams());
+        youtubeFullscreenOverlay.bringToFront();
+    }
+
+    private void hideYouTubeFullscreen() {
+        if (youtubeFullscreenOverlay == null) {
+            return;
+        }
+        root.removeView(youtubeFullscreenOverlay);
+        youtubeFullscreenOverlay.removeAllViews();
+        youtubeFullscreenOverlay = null;
+        youtubeFullscreenView = null;
+        if (youtubeFullscreenCallback != null) {
+            youtubeFullscreenCallback.onCustomViewHidden();
+            youtubeFullscreenCallback = null;
+        }
+    }
+
+    private boolean youtubeSiteBack() {
+        if (carKeyboard != null && carKeyboard.isActive()) {
+            carKeyboard.hide();
+            return true;
+        }
+        if (youtubeFullscreenView != null) {
+            hideYouTubeFullscreen();
+            return true;
+        }
+        if (youtubeSiteMode && youtubeSiteWeb != null && youtubeSiteWeb.canGoBack()) {
+            youtubeSiteWeb.goBack();
+            return true;
+        }
+        if (youtubeSiteMode && youtubeSiteWeb != null) {
+            String url = youtubeSiteWeb.getUrl();
+            String path = url == null ? null : Uri.parse(url).getPath();
+            if (!TextUtils.isEmpty(path) && !"/".equals(path)) {
+                youtubeSiteWeb.loadUrl("https://m.youtube.com/");
+                return true;
+            }
+        }
+        return false;
     }
 
     private View createNewsView() {
@@ -2083,7 +2425,11 @@ public final class CarMediaBrowser {
 
     private void showYouTube() {
         showView(youtubeView);
-        loadYouTubeHistory();
+        if (youtubeSiteMode) {
+            ensureYouTubeSiteLoaded();
+        } else {
+            loadYouTubeHistory();
+        }
     }
 
     private void loadYouTubeHistory() {
@@ -2300,6 +2646,12 @@ public final class CarMediaBrowser {
         if (view != newsView) {
             handler.removeCallbacks(refreshNewsWeather);
         }
+        if (view != youtubeView) {
+            hideYouTubeFullscreen();
+            if (youtubeSiteMode) {
+                pauseYouTubeSite();
+            }
+        }
         homeView.setVisibility(view == homeView ? View.VISIBLE : View.GONE);
         localView.setVisibility(view == localView ? View.VISIBLE : View.GONE);
         iptvView.setVisibility(view == iptvView ? View.VISIBLE : View.GONE);
@@ -2344,9 +2696,13 @@ public final class CarMediaBrowser {
     private void backIptvOrHome() {
         if (iptvView != null && iptvView.getVisibility() == View.VISIBLE) {
             backIptv();
-        } else {
-            showHome();
+            return;
         }
+        if (youtubeView != null && youtubeView.getVisibility() == View.VISIBLE
+                && youtubeSiteBack()) {
+            return;
+        }
+        showHome();
     }
 
     private LinearLayout toolbarTitleBlock(TextView main, TextView subtitle) {
