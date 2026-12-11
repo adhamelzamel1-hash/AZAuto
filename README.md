@@ -23,7 +23,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 | Dashboard / الرئيسية | Live TV categories / تصنيفات البث المباشر |
 |---|---|
 | <img src="docs/screenshots/car-dashboard.png" width="420"> | <img src="docs/screenshots/car-live-categories.png" width="420"> |
-| Now playing, clock and news ticker / التشغيل الحالي والساعة وشريط الأخبار | Category-first browsing for huge providers / تصفح بالتصنيفات للمزوّدين الكبار |
+| Ready to watch, clock and news ticker / جاهز للتشغيل والساعة وشريط الأخبار | Category-first browsing for huge providers / تصفح بالتصنيفات للمزوّدين الكبار |
 
 | Channel list / قائمة القنوات | Live playback / تشغيل مباشر |
 |---|---|
@@ -38,7 +38,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 | YouTube / يوتيوب | News & weather / الأخبار والطقس |
 |---|---|
 | <img src="docs/screenshots/car-youtube.png" width="420"> | <img src="docs/screenshots/car-news-weather.png" width="420"> |
-| Recent videos, picked and signed in on the phone / آخر المقاطع، ويُختار الحساب من الهاتف | Headlines, temperature and conditions / العناوين ودرجة الحرارة |
+| Full YouTube site with in-car search / موقع يوتيوب الكامل مع البحث من السيارة | Headlines, temperature and conditions / العناوين ودرجة الحرارة |
 
 ### Phone app / تطبيق الهاتف
 
