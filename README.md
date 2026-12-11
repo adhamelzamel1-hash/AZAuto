@@ -6,6 +6,16 @@ AZAuto is an Android Auto app that puts IPTV (live TV, movies, series), official
 
 AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة والأفلام والمسلسلات، ومقاطع يوتيوب الرسمية، وفيديوهات هاتفك، والأخبار والطقس على شاشة السيارة. الهاتف هو مصدر الوسائط ولوحة الإعداد، وشاشة السيارة هي الواجهة المخصصة للسائق.
 
+## What's new in 0.7.25 / الجديد في 0.7.25
+
+- The complete YouTube site now runs inside the car YouTube tab: signed-in feed, in-car search, video playback and fullscreen, with a toggle back to recent videos.
+- New AZAuto logo artwork on the phone launch screen.
+- New bundled demo video, "Created by Adham Elzamel", with a soft soundtrack.
+
+- موقع يوتيوب الكامل يعمل الآن داخل تبويب يوتيوب في السيارة: الصفحة الرئيسية بحسابك، والبحث من الشاشة، والتشغيل بملء الشاشة، مع زر للتبديل إلى آخر المقاطع.
+- شعار AZAuto الجديد في شاشة تشغيل التطبيق على الهاتف.
+- فيديو تجريبي جديد بعنوان "Created by Adham Elzamel" مع موسيقى خفيفة.
+
 ## Screenshots / لقطات الشاشة
 
 ### Car screen / شاشة السيارة
@@ -47,7 +57,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - Remote mode on the phone: previous/next channel, play/pause, stop and 10-step volume control, showing the current channel and connection state.
 - Auto-start: AZAuto can open itself on the car screen as soon as Android Auto connects; toggle it on the phone home screen.
 - Fit, split and fullscreen playback modes.
-- YouTube: browse, search and sign in on the phone, then play on the car with the official player. Recent videos appear on the car screen. No stream ripping or downloading.
+- YouTube: the full YouTube site on the car screen — signed-in feed, search with the on-screen keyboard and fullscreen playback — plus a one-tap switch back to recent videos. No stream ripping or downloading.
 - Offline videos: pick a folder on the phone once and play its videos on the car.
 - News headlines and phone-location weather, with an animated card scene that follows the conditions on the phone and on the car Ready to watch card (sunny day with birds, clear night with twinkling stars, clouds, fog, rain, snow, thunderstorm).
 - English, Arabic and German interface, including right-to-left layout for Arabic.
@@ -61,7 +71,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - وضع جهاز التحكم على الهاتف: القناة السابقة والتالية، التشغيل والإيقاف المؤقت، الإيقاف، والتحكم بالصوت بعشر درجات، مع عرض القناة الحالية وحالة الاتصال.
 - البدء التلقائي: يمكن لـ AZAuto فتح نفسه على شاشة السيارة بمجرد اتصال Android Auto؛ فعّله من الشاشة الرئيسية على الهاتف.
 - أوضاع العرض: ملاءمة الشاشة، تقسيم الشاشة، وملء الشاشة.
-- يوتيوب: التصفح والبحث وتسجيل الدخول من الهاتف، ثم التشغيل على الشاشة بالمشغّل الرسمي، وتظهر آخر المقاطع على شاشة السيارة. بدون تنزيل أو استخراج بث.
+- يوتيوب: الموقع الكامل لـ YouTube على شاشة السيارة — الصفحة الرئيسية بحسابك، والبحث بلوحة مفاتيح السيارة، والتشغيل بملء الشاشة — مع زر للعودة إلى آخر المقاطع. بدون تنزيل أو استخراج بث.
 - فيديوهات الهاتف: اختر مجلدًا مرة واحدة وشغّل فيديوهاته على شاشة السيارة.
 - عناوين الأخبار والطقس حسب موقع الهاتف، مع مشهد متحرك يتغير حسب حالة الطقس على الهاتف وعلى بطاقة "جاهز للتشغيل" في السيارة (نهار مشمس مع طيور، ليل صافٍ بنجوم متلألئة، غيوم، ضباب، مطر، ثلوج، عاصفة رعدية).
 - واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_background">#1E2F44</color>
-    <color name="launch_background">#05070C</color>
+    <color name="launch_background">#0E121B</color>
     <color name="deck_background">#05070C</color>
     <color name="deck_surface">#121826</color>
     <color name="deck_surface_elevated">#192234</color>

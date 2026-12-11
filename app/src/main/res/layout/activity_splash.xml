@@ -2,12 +2,15 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/deck_background">
+    android:background="@color/launch_background">
 
     <ImageView
-        android:layout_width="@dimen/launch_logo_size"
-        android:layout_height="@dimen/launch_logo_size"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:adjustViewBounds="true"
         android:contentDescription="@string/app_name"
         android:scaleType="fitCenter"
         android:src="@drawable/az_auto_logo" />
