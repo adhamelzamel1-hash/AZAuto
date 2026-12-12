@@ -39,6 +39,8 @@ import com.google.android.apps.auto.sdk.CarActivity;
 public final class DriveCarActivity extends CarActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int localeGeneration;
+    private int themeGeneration;
+    private boolean darkMode;
     private PlaybackClient client;
     private View home;
     private View playerScreen;
@@ -71,6 +73,8 @@ public final class DriveCarActivity extends CarActivity {
     private FrameLayout playerVideoPane;
     private FrameLayout playerSplitPane;
     private View playerChrome;
+    private Button playerQuickBack;
+    private Button playerQuickExpand;
     private Button playerFitButton;
     private Button playerFullButton;
     private boolean playerChromeVisible = true;
@@ -82,6 +86,8 @@ public final class DriveCarActivity extends CarActivity {
     private FrameLayout youtubeVideoPane;
     private FrameLayout youtubeSplitPane;
     private View youtubeChrome;
+    private Button youtubeQuickBack;
+    private Button youtubeQuickExpand;
     private Button youtubeFullButton;
     private boolean youtubeChromeVisible = true;
     private boolean youtubeFullscreen;
@@ -113,8 +119,13 @@ public final class DriveCarActivity extends CarActivity {
     private final Runnable refresh = new Runnable() {
         @Override
         public void run() {
-            if (localeGeneration != LocaleHelper.getGeneration()) {
+            boolean dark = Theme.isDark(DriveCarActivity.this);
+            if (localeGeneration != LocaleHelper.getGeneration()
+                    || themeGeneration != Theme.getGeneration()
+                    || dark != darkMode) {
                 localeGeneration = LocaleHelper.getGeneration();
+                themeGeneration = Theme.getGeneration();
+                darkMode = dark;
                 rebuildForLocale();
             }
             syncYouTube();
@@ -133,6 +144,8 @@ public final class DriveCarActivity extends CarActivity {
     @Override
     protected void attachBaseContext(Context newBase) {
         localeGeneration = LocaleHelper.getGeneration();
+        themeGeneration = Theme.getGeneration();
+        darkMode = Theme.isDark(newBase);
         super.attachBaseContext(LocaleHelper.wrap(newBase));
     }
 
@@ -171,7 +184,7 @@ public final class DriveCarActivity extends CarActivity {
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
         appRoot = root;
-        root.setBackgroundColor(getColor(R.color.deck_background));
+        root.setBackgroundColor(Theme.color(this, R.color.deck_background));
         browser = new CarMediaBrowser(this, new CarMediaBrowser.Callback() {
             @Override
             public void play(DeckItem item) {
@@ -295,6 +308,7 @@ public final class DriveCarActivity extends CarActivity {
         configuration.setLocale(locale);
         configuration.setLayoutDirection(locale);
         getResources().updateConfiguration(configuration, getResources().getDisplayMetrics());
+        darkMode = Theme.isDark(this);
         buildUi();
         attachVideo();
         renderPlayer();
@@ -305,8 +319,10 @@ public final class DriveCarActivity extends CarActivity {
     public void onStart() {
         super.onStart();
         CarDiagnostics.log(this, "DriveCarActivity.onStart");
-        if (localeGeneration != LocaleHelper.getGeneration()) {
+        if (localeGeneration != LocaleHelper.getGeneration()
+                || themeGeneration != Theme.getGeneration()) {
             localeGeneration = LocaleHelper.getGeneration();
+            themeGeneration = Theme.getGeneration();
             rebuildForLocale();
         }
         CarSessionState.carVisible = true;
@@ -558,6 +574,12 @@ public final class DriveCarActivity extends CarActivity {
         playerChrome = buildPlayerChrome(false);
         playerVideoPane.addView(playerChrome, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        playerQuickBack = quickChip("\u2039", getString(R.string.car_back),
+                this::showHome);
+        playerVideoPane.addView(playerQuickBack, quickTopParams());
+        playerQuickExpand = quickChip("\u2699", getString(R.string.car_show_controls),
+                () -> setPlayerFullscreen(false));
+        playerVideoPane.addView(playerQuickExpand, quickBottomParams());
         return screen;
     }
 
@@ -619,7 +641,35 @@ public final class DriveCarActivity extends CarActivity {
         youtubeChrome = buildPlayerChrome(true);
         youtubeVideoPane.addView(youtubeChrome, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        youtubeQuickBack = quickChip("\u2039", getString(R.string.car_back),
+                this::showHome);
+        youtubeVideoPane.addView(youtubeQuickBack, quickTopParams());
+        youtubeQuickExpand = quickChip("\u2699", getString(R.string.car_show_controls),
+                () -> setYoutubeFullscreen(false));
+        youtubeVideoPane.addView(youtubeQuickExpand, quickBottomParams());
         return screen;
+    }
+
+    private Button quickChip(String glyph, String description, Runnable action) {
+        Button chip = UiKit.circleButton(this, glyph, 40, 18, 0x8C000000, 0xFFFFFFFF);
+        chip.setContentDescription(description);
+        chip.setOnClickListener(v -> action.run());
+        chip.setVisibility(View.GONE);
+        return chip;
+    }
+
+    private FrameLayout.LayoutParams quickTopParams() {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(40), dp(40),
+                Gravity.TOP | Gravity.START);
+        params.setMargins(dp(10), dp(10), 0, 0);
+        return params;
+    }
+
+    private FrameLayout.LayoutParams quickBottomParams() {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(40), dp(40),
+                Gravity.BOTTOM | Gravity.END);
+        params.setMargins(0, 0, dp(12), dp(12));
+        return params;
     }
 
     private View buildPlayerChrome(boolean youtube) {
@@ -842,7 +892,7 @@ public final class DriveCarActivity extends CarActivity {
     }
 
     private Button overlayButton(String label, UiKit.ButtonStyle style) {
-        Button button = UiKit.button(this, label, style);
+        Button button = UiKit.darkButton(this, label, style);
         UiKit.sp(button, 12);
         button.setPadding(dp(2), 0, dp(2), 0);
         button.setMinimumWidth(0);
@@ -950,6 +1000,12 @@ public final class DriveCarActivity extends CarActivity {
         }
         playerChromeVisible = visible;
         playerChrome.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (playerQuickBack != null) {
+            playerQuickBack.setVisibility(visible ? View.GONE : View.VISIBLE);
+        }
+        if (playerQuickExpand != null) {
+            playerQuickExpand.setVisibility(visible ? View.GONE : View.VISIBLE);
+        }
         handler.removeCallbacks(hidePlayerChrome);
         if (visible && (playerFullscreen || isMediaPlaying())) {
             handler.postDelayed(hidePlayerChrome, 4500);
@@ -962,9 +1018,15 @@ public final class DriveCarActivity extends CarActivity {
         }
         youtubeChromeVisible = visible;
         youtubeChrome.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (youtubeQuickBack != null) {
+            youtubeQuickBack.setVisibility(visible ? View.GONE : View.VISIBLE);
+        }
+        if (youtubeQuickExpand != null) {
+            youtubeQuickExpand.setVisibility(visible ? View.GONE : View.VISIBLE);
+        }
         handler.removeCallbacks(hideYoutubeChrome);
         if (visible && youtubeFullscreen) {
-            // The WebView consumes taps, so only fullscreen auto-hides; back restores chrome.
+            // The WebView consumes taps, so only fullscreen auto-hides; the quick chips restore it.
             handler.postDelayed(hideYoutubeChrome, 4500);
         }
     }
@@ -1298,15 +1360,15 @@ public final class DriveCarActivity extends CarActivity {
         youtubeTitle.setText(CarSessionState.youtubeTitle);
         if (CarSessionState.YOUTUBE_NO_INTERNET.equals(CarSessionState.youtubeError)) {
             youtubeStateText.setText(R.string.youtube_no_internet);
-            youtubeStateText.setTextColor(getColor(R.color.deck_danger));
+            youtubeStateText.setTextColor(Theme.color(this, R.color.deck_danger));
             youtubeProgress.setText("");
             updateYouTubeSeek(0, 0);
             youtubePlayPause.setText(R.string.youtube_retry);
             return;
         }
-        youtubeStateText.setTextColor(getColor(R.color.deck_accent));
+        youtubeStateText.setTextColor(Theme.color(this, R.color.deck_accent));
         if (!CarSessionState.youtubeError.isEmpty()) {
-            youtubeStateText.setTextColor(getColor(R.color.deck_danger));
+            youtubeStateText.setTextColor(Theme.color(this, R.color.deck_danger));
             youtubeStateText.setText(getString(R.string.youtube_error,
                     CarSessionState.youtubeError));
             youtubeProgress.setText("");

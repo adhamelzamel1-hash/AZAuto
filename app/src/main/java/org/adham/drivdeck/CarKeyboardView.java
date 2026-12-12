@@ -36,8 +36,8 @@ public final class CarKeyboardView extends LinearLayout {
     public CarKeyboardView(Context context) {
         super(context);
         setOrientation(VERTICAL);
-        setBackground(UiKit.shape(context.getColor(R.color.deck_surface), dp(12),
-                context.getColor(R.color.deck_border), dp(1)));
+        setBackground(UiKit.shape(Theme.color(context, R.color.deck_surface), dp(12),
+                Theme.color(context, R.color.deck_border), dp(1)));
         setPadding(dp(6), dp(6), dp(6), dp(6));
         rowBox = new LinearLayout(context);
         rowBox.setOrientation(VERTICAL);
@@ -161,13 +161,13 @@ public final class CarKeyboardView extends LinearLayout {
         TextView space = functionKey("", 0);
         space.setText(getContext().getString(R.string.car_kb_space));
         UiKit.sp(space, 11);
-        space.setTextColor(getContext().getColor(R.color.deck_muted));
+        space.setTextColor(Theme.color(getContext(), R.color.deck_muted));
         space.setOnClickListener(v -> typeChar(" "));
         row.addView(space, weight(4f));
         TextView done = functionKey("\u2713", 0);
-        done.setBackground(UiKit.ripple(getContext().getColor(R.color.deck_accent),
+        done.setBackground(UiKit.ripple(Theme.color(getContext(), R.color.deck_accent),
                 UiKit.withAlpha(0xFFFFFF, 60), dp(8), 0, 0));
-        done.setTextColor(0xFF06121C);
+        done.setTextColor(Theme.isDark(getContext()) ? 0xFF06121C : 0xFFFFFFFF);
         done.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         done.setOnClickListener(v -> {
             hide();
@@ -204,10 +204,10 @@ public final class CarKeyboardView extends LinearLayout {
         key.setGravity(Gravity.CENTER);
         UiKit.sp(key, 14);
         key.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        key.setTextColor(getContext().getColor(R.color.deck_text));
-        key.setBackground(UiKit.ripple(getContext().getColor(R.color.deck_surface_elevated),
+        key.setTextColor(Theme.color(getContext(), R.color.deck_text));
+        key.setBackground(UiKit.ripple(Theme.color(getContext(), R.color.deck_surface_elevated),
                 UiKit.withAlpha(0xFFFFFF, 40), dp(8),
-                UiKit.withAlpha(getContext().getColor(R.color.deck_border), 120), dp(1)));
+                UiKit.withAlpha(Theme.color(getContext(), R.color.deck_border), 120), dp(1)));
         key.setClickable(true);
         return key;
     }

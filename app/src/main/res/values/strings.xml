@@ -80,6 +80,7 @@
     <string name="car_episode_label">Season %1$d · Episode %2$d</string>
     <string name="car_player_opened">Player opened on the car screen</string>
     <string name="car_fullscreen">Fullscreen</string>
+    <string name="car_show_controls">Show controls</string>
     <string name="car_windowed">Window</string>
     <string name="car_exit_fullscreen">Exit fullscreen</string>
     <string name="car_split">Split</string>
@@ -331,6 +332,12 @@
     <string name="language_open">Language</string>
     <string name="language_title">App language</string>
     <string name="language_note">Choose the language used by the phone and car screens.</string>
+    <string name="theme_open">Theme</string>
+    <string name="theme_title">Appearance</string>
+    <string name="theme_note">Day is bright for sunlight. Automatic follows the day and night mode of the car and of this phone, and switches to Night from 19:00 to 06:00.</string>
+    <string name="theme_mode_auto">Automatic (car, phone and time)</string>
+    <string name="theme_mode_day">Day — bright for sunlight</string>
+    <string name="theme_mode_night">Night — dark</string>
     <string name="youtube_account">Account</string>
     <string name="youtube_account_title">Google account</string>
     <string name="youtube_account_close">Close</string>

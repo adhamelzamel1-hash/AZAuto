@@ -60,7 +60,7 @@ public final class LocalMediaActivity extends LocaleActivity {
         headerCard.addView(note, UiKit.fullWidth(this));
         headerCard.addView(UiKit.section(this, getString(R.string.local_folder)));
         folderLabel = UiKit.text(this, LocalMediaLibrary.getFolderLabel(this), 17,
-                getColor(R.color.deck_accent), true);
+                Theme.color(this, R.color.deck_accent), true);
         folderLabel.setPadding(0, dp(4), 0, dp(12));
         headerCard.addView(folderLabel, UiKit.fullWidth(this));
         LinearLayout folderButtons = UiKit.row(this);
@@ -80,7 +80,7 @@ public final class LocalMediaActivity extends LocaleActivity {
                 UiKit.ButtonStyle.SECONDARY);
         refresh.setOnClickListener(v -> loadVideos());
         headerCard.addView(refresh, UiKit.fullWidth(this));
-        status = UiKit.text(this, "", 13, getColor(R.color.deck_accent), true);
+        status = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_accent), true);
         status.setPadding(0, dp(12), 0, 0);
         headerCard.addView(status, UiKit.fullWidth(this));
         content.addView(headerCard);
@@ -90,7 +90,7 @@ public final class LocalMediaActivity extends LocaleActivity {
         list.setClipToPadding(false);
         list.setPadding(dp(16), dp(4), dp(16), dp(24));
         list.setDivider(new android.graphics.drawable.ColorDrawable(
-                getColor(R.color.deck_border)));
+                Theme.color(this, R.color.deck_border)));
         list.setDividerHeight(dp(8));
         adapter = new ArrayAdapter<LocalVideo>(this, 0, videos) {
             @Override

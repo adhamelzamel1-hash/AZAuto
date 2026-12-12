@@ -1,5 +1,8 @@
 package org.adham.drivdeck;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
@@ -12,6 +15,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckedTextView;
@@ -31,9 +35,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -150,14 +152,9 @@ public final class CarMediaBrowser {
 
     private TextView homeWeatherPill;
     private TextView homeTicker;
-    private TextView homeClock;
-    private LinearLayout homeCardsRow;
-    private TextView homeWeatherCity;
-    private TextView homeWeatherTemp;
-    private TextView homeWeatherDetail;
-    private final TextView[] homeNewsBadge = new TextView[2];
-    private final TextView[] homeNewsTime = new TextView[2];
-    private final TextView[] homeNewsTitle = new TextView[2];
+    private FrameLayout homeTickerClip;
+    private ObjectAnimator newsTickerAnimator;
+    private int newsTickerIndex;
 
     private TextView heroBadge;
     private TextView heroCategory;
@@ -166,7 +163,7 @@ public final class CarMediaBrowser {
     private TextView heroTime;
     private Button heroPlay;
     private ProgressBar heroProgress;
-    private WeatherSceneView heroScene;
+    private WeatherSceneView homeScene;
     private CarClockView clockView;
     private TextView clockModeChip;
     private TextView clockFaceChip;
@@ -181,18 +178,6 @@ public final class CarMediaBrowser {
     private boolean nowHasNext;
     private boolean nowHasPrevious;
     private long homeFeedLoadedAt;
-
-    private final Runnable clockTick = new Runnable() {
-        @Override
-        public void run() {
-            if (homeClock != null && homeView != null
-                    && homeView.getVisibility() == View.VISIBLE) {
-                homeClock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault())
-                        .format(new Date()));
-            }
-            handler.postDelayed(this, 30_000L);
-        }
-    };
 
     private TextView localStatus;
     private TextView localFolderLabel;
@@ -271,11 +256,12 @@ public final class CarMediaBrowser {
         root = new FrameLayout(activity);
         LinearLayout shell = new LinearLayout(activity);
         shell.setOrientation(LinearLayout.HORIZONTAL);
-        shell.setBackgroundColor(activity.getColor(R.color.deck_background));
+        shell.setBackgroundColor(Theme.color(activity, R.color.deck_background));
 
         rail = buildRail();
-        rail.setBackground(UiKit.shape(0xFF0B0F1A, 0,
-                activity.getColor(R.color.deck_border), dp(1)));
+        rail.setBackground(UiKit.shape(Theme.isDark(activity)
+                        ? 0xFF0B0F1A : 0xFFE9EFF7, 0,
+                Theme.color(activity, R.color.deck_border), dp(1)));
         shell.addView(rail, new LinearLayout.LayoutParams(dp(62),
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -314,16 +300,9 @@ public final class CarMediaBrowser {
                                          oldRight, oldBottom) -> {
             boolean compact = right - left < dp(520);
             applyRailCompact(compact);
-            if (homeCardsRow != null) {
-                homeCardsRow.setVisibility(compact ? View.GONE : View.VISIBLE);
-            }
-            if (homeClock != null) {
-                homeClock.setVisibility(compact ? View.GONE : View.VISIBLE);
-            }
         });
         setRailActive(TAB_HOME);
         showHome();
-        handler.post(clockTick);
         return root;
     }
 
@@ -370,16 +349,16 @@ public final class CarMediaBrowser {
 
     private LinearLayout buildMiniBar() {
         LinearLayout bar = UiKit.row(activity);
-        bar.setBackground(UiKit.shape(activity.getColor(R.color.deck_surface), dp(14),
-                activity.getColor(R.color.deck_border), dp(1)));
+        bar.setBackground(UiKit.shape(Theme.color(activity, R.color.deck_surface), dp(14),
+                Theme.color(activity, R.color.deck_border), dp(1)));
         bar.setPadding(dp(14), 0, dp(6), 0);
         LinearLayout info = new LinearLayout(activity);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setGravity(Gravity.CENTER_VERTICAL);
-        miniTitle = UiKit.text(activity, "", 13, activity.getColor(R.color.deck_text), true);
+        miniTitle = UiKit.text(activity, "", 13, Theme.color(activity, R.color.deck_text), true);
         miniTitle.setSingleLine(true);
         miniTitle.setEllipsize(TextUtils.TruncateAt.END);
-        miniSubtitle = UiKit.text(activity, "", 10, activity.getColor(R.color.deck_muted), false);
+        miniSubtitle = UiKit.text(activity, "", 10, Theme.color(activity, R.color.deck_muted), false);
         miniSubtitle.setSingleLine(true);
         miniSubtitle.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(miniTitle, new LinearLayout.LayoutParams(
@@ -402,7 +381,7 @@ public final class CarMediaBrowser {
 
     private TextView miniBarKey(String glyph, View.OnClickListener onClick) {
         TextView key = UiKit.text(activity, glyph, 15,
-                activity.getColor(R.color.deck_text), true);
+                Theme.color(activity, R.color.deck_text), true);
         key.setGravity(Gravity.CENTER);
         key.setBackground(UiKit.ripple(0x00000000, UiKit.withAlpha(0xFFFFFF, 30), dp(10), 0, 0));
         key.setClickable(true);
@@ -471,7 +450,7 @@ public final class CarMediaBrowser {
             return;
         }
         if (!nowHasMedia) {
-            heroBadge.setText(getStringSafe(R.string.car_home_title));
+            heroBadge.setVisibility(View.GONE);
             heroCategory.setText(getStringSafe(R.string.car_home_title).toUpperCase(
                     Locale.getDefault()));
             heroTitle.setText(R.string.car_ready_title);
@@ -480,6 +459,7 @@ public final class CarMediaBrowser {
             heroProgress.setProgress(0);
             heroPlay.setText("\u25B6");
         } else {
+            heroBadge.setVisibility(View.VISIBLE);
             heroBadge.setText(nowState);
             heroCategory.setText(getStringSafe(R.string.car_now_playing).toUpperCase(
                     Locale.getDefault()));
@@ -575,13 +555,23 @@ public final class CarMediaBrowser {
     }
 
     private View createHomeView() {
+        FrameLayout backdrop = new FrameLayout(activity);
+        homeScene = new WeatherSceneView(activity);
+        backdrop.addView(homeScene, frameParams());
+        View scrim = new View(activity);
+        scrim.setBackground(UiKit.gradient(Theme.isDark(activity)
+                ? new int[]{0x66040A14, 0x99040A14}
+                : new int[]{0x66F3F6FA, 0x8CF3F6FA}));
+        backdrop.addView(scrim, frameParams());
+        boolean dayScene = !Theme.isDark(activity);
+        homeScene.setScene(WeatherCodes.backgroundRes(0, dayScene), 0, dayScene);
+
         LinearLayout home = new LinearLayout(activity);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setBackgroundColor(activity.getColor(R.color.deck_background));
         home.setPadding(dp(6), dp(6), dp(6), dp(6));
 
         home.addView(buildTopStrip(), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(32)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
         LinearLayout mainRow = new LinearLayout(activity);
         mainRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -596,12 +586,8 @@ public final class CarMediaBrowser {
         home.addView(mainRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        homeCardsRow = buildHomeCards();
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(90));
-        cardParams.setMargins(0, dp(3), 0, 0);
-        home.addView(homeCardsRow, cardParams);
-        return home;
+        backdrop.addView(home, frameParams());
+        return backdrop;
     }
 
     private LinearLayout buildRail() {
@@ -630,10 +616,10 @@ public final class CarMediaBrowser {
         item.setClickable(true);
         item.setFocusable(true);
         TextView iconView = UiKit.text(activity, icon, 16,
-                activity.getColor(R.color.deck_muted), true);
+                Theme.color(activity, R.color.deck_muted), true);
         iconView.setGravity(Gravity.CENTER);
         TextView labelView = UiKit.text(activity, label, 9,
-                activity.getColor(R.color.deck_muted), true);
+                Theme.color(activity, R.color.deck_muted), true);
         labelView.setGravity(Gravity.CENTER);
         labelView.setMaxLines(2);
         labelView.setEllipsize(TextUtils.TruncateAt.END);
@@ -656,14 +642,15 @@ public final class CarMediaBrowser {
 
     private void setRailActive(int tab) {
         railActive = tab;
-        int accent = activity.getColor(R.color.deck_accent);
-        int accentDark = activity.getColor(R.color.deck_accent_dark);
-        int muted = activity.getColor(R.color.deck_muted);
+        int accent = Theme.color(activity, R.color.deck_accent);
+        int accentDark = Theme.color(activity, R.color.deck_accent_dark);
+        int muted = Theme.color(activity, R.color.deck_muted);
         for (int index = 0; index < railItems.size(); index++) {
             boolean active = index == tab;
             railItems.get(index).setBackground(UiKit.ripple(
                     active ? accent : 0x00000000,
-                    active ? 0xFF7DE9FF : activity.getColor(R.color.deck_surface_elevated),
+                    active ? (Theme.isDark(activity) ? 0xFF7DE9FF : 0xFF9CD3EE)
+                            : Theme.color(activity, R.color.deck_surface_elevated),
                     dp(12), active ? accent : 0x00000000, dp(1)));
             railIcons.get(index).setTextColor(active ? accentDark : muted);
             railLabels.get(index).setTextColor(active ? accentDark : muted);
@@ -689,59 +676,130 @@ public final class CarMediaBrowser {
     private View buildTopStrip() {
         LinearLayout strip = UiKit.row(activity);
 
-        homeWeatherPill = UiKit.text(activity, "\u2014", 11,
-                activity.getColor(R.color.deck_accent), true);
+        homeWeatherPill = UiKit.text(activity, "\u2014", 13,
+                Theme.color(activity, R.color.deck_accent), true);
         homeWeatherPill.setSingleLine(true);
         homeWeatherPill.setEllipsize(TextUtils.TruncateAt.END);
-        homeWeatherPill.setPadding(dp(8), 0, dp(8), 0);
+        homeWeatherPill.setPadding(dp(10), 0, dp(10), 0);
         homeWeatherPill.setGravity(Gravity.CENTER);
-        homeWeatherPill.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
-                activity.getColor(R.color.deck_surface_elevated), dp(10),
-                activity.getColor(R.color.deck_border), dp(1)));
+        homeWeatherPill.setBackground(UiKit.ripple(glassSurface(),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
+                Theme.color(activity, R.color.deck_border), dp(1)));
         homeWeatherPill.setOnClickListener(v -> showNews());
         strip.addView(homeWeatherPill, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout ticker = UiKit.row(activity);
-        ticker.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
-                activity.getColor(R.color.deck_surface_elevated), dp(10),
-                activity.getColor(R.color.deck_border), dp(1)));
-        ticker.setPadding(dp(6), 0, dp(8), 0);
+        ticker.setBackground(UiKit.ripple(glassSurface(),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
+                Theme.color(activity, R.color.deck_border), dp(1)));
+        ticker.setPadding(dp(8), 0, dp(8), 0);
         ticker.setClickable(true);
         ticker.setOnClickListener(v -> showNews());
-        TextView badge = newsBadge("NEWS", activity.getColor(R.color.deck_amber), 9);
+        TextView badge = newsBadge("NEWS", Theme.color(activity, R.color.deck_amber), 10);
         ticker.addView(badge, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        homeTicker = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_text), false);
+        homeTickerClip = new FrameLayout(activity);
+        homeTickerClip.setClipChildren(true);
+        homeTicker = UiKit.text(activity, "", 13,
+                Theme.color(activity, R.color.deck_text), false);
         homeTicker.setSingleLine(true);
-        homeTicker.setEllipsize(TextUtils.TruncateAt.END);
-        homeTicker.setPadding(dp(6), 0, 0, 0);
-        ticker.addView(homeTicker, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        homeTicker.setHorizontallyScrolling(true);
+        homeTicker.setPadding(dp(8), 0, 0, 0);
+        homeTickerClip.addView(homeTicker, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL));
+        homeTicker.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                startNewsTicker();
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                stopNewsTicker();
+            }
+        });
+        LinearLayout.LayoutParams clipParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        clipParams.setMargins(dp(6), dp(3), 0, dp(3));
+        ticker.addView(homeTickerClip, clipParams);
         LinearLayout.LayoutParams tickerParams = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         tickerParams.setMargins(dp(4), 0, dp(4), 0);
         strip.addView(ticker, tickerParams);
-
-        homeClock = UiKit.text(activity, "", 12,
-                activity.getColor(R.color.deck_text), true);
-        homeClock.setSingleLine(true);
-        homeClock.setGravity(Gravity.CENTER);
-        homeClock.setTypeface(android.graphics.Typeface.MONOSPACE,
-                android.graphics.Typeface.BOLD);
-        homeClock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
-        homeClock.setPadding(dp(8), 0, dp(8), 0);
-        strip.addView(homeClock, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return strip;
+    }
+
+    private String tickerHeadline() {
+        if (newsItems.isEmpty()) {
+            return getStringSafe(R.string.news_loading);
+        }
+        int index = Math.floorMod(newsTickerIndex, newsItems.size());
+        String title = newsItems.get(index).title;
+        if (title == null || title.isEmpty()) {
+            title = getStringSafe(R.string.news_loading);
+        }
+        return title + " \u2022 ";
+    }
+
+    private void startNewsTicker() {
+        stopNewsTicker();
+        if (homeTicker == null || homeTickerClip == null || homeView == null
+                || homeView.getVisibility() != View.VISIBLE
+                || !homeTicker.isAttachedToWindow()) {
+            return;
+        }
+        int clipWidth = homeTickerClip.getWidth();
+        if (clipWidth <= 0) {
+            homeTicker.post(this::startNewsTicker);
+            return;
+        }
+        homeTicker.setText(tickerHeadline());
+        float textWidth = homeTicker.getPaint().measureText(homeTicker.getText().toString())
+                + homeTicker.getPaddingLeft() + dp(6);
+        FrameLayout.LayoutParams textParams =
+                (FrameLayout.LayoutParams) homeTicker.getLayoutParams();
+        textParams.width = (int) Math.ceil(textWidth);
+        homeTicker.setLayoutParams(textParams);
+        boolean arabic = "ar".equals(Locale.getDefault().getLanguage());
+        float startX = arabic ? -textWidth : clipWidth;
+        float endX = arabic ? clipWidth : -textWidth;
+        long duration = Math.max(3000L,
+                (long) (Math.abs(startX - endX) / Math.max(1f, (float) dp(50)) * 1000f));
+        homeTicker.setTranslationX(startX);
+        ObjectAnimator animator = ObjectAnimator.ofFloat(
+                homeTicker, View.TRANSLATION_X, startX, endX);
+        newsTickerAnimator = animator;
+        animator.setDuration(duration);
+        animator.setInterpolator(new LinearInterpolator());
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (newsTickerAnimator != animation) {
+                    return;
+                }
+                newsTickerIndex++;
+                startNewsTicker();
+            }
+        });
+        animator.start();
+    }
+
+    private void stopNewsTicker() {
+        if (newsTickerAnimator == null) {
+            return;
+        }
+        ObjectAnimator running = newsTickerAnimator;
+        newsTickerAnimator = null;
+        running.cancel();
     }
 
     private View buildHero() {
         FrameLayout hero = new FrameLayout(activity);
         GradientDrawable background = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF0B1324, 0xFF10243E, 0xFF090D16});
+                new int[]{0x14040A14, 0x2E040A14});
         background.setCornerRadius(dp(16));
         background.setStroke(dp(1), activity.getColor(R.color.deck_border));
         hero.setBackground(background);
@@ -755,9 +813,6 @@ public final class CarMediaBrowser {
             }
         });
 
-        heroScene = new WeatherSceneView(activity);
-        hero.addView(heroScene, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View heroScrim = new View(activity);
         heroScrim.setBackground(UiKit.gradient(new int[]{0x33040A14, 0x9E040A14}));
         hero.addView(heroScrim, new FrameLayout.LayoutParams(
@@ -836,7 +891,7 @@ public final class CarMediaBrowser {
         UiKit.sp(heroPlay, 18);
         heroPlay.setPadding(0, 0, 0, 0);
         heroPlay.setBackground(UiKit.ripple(activity.getColor(R.color.deck_accent),
-                0xFF7DE9FF, dp(28), 0, 0));
+                Theme.isDark(activity) ? 0xFF7DE9FF : 0xFF075985, dp(28), 0, 0));
         heroPlay.setTextColor(activity.getColor(R.color.deck_accent_dark));
         heroPlay.setOnClickListener(v -> {
             if (nowHasMedia) {
@@ -901,16 +956,16 @@ public final class CarMediaBrowser {
 
     private TextView clockChip() {
         TextView chip = UiKit.text(activity, "", 10,
-                activity.getColor(R.color.deck_accent), true);
+                Theme.color(activity, R.color.deck_accent), true);
         chip.setGravity(Gravity.CENTER);
         chip.setSingleLine(true);
         chip.setEllipsize(TextUtils.TruncateAt.END);
         chip.setPadding(dp(3), 0, dp(3), 0);
         chip.setClickable(true);
         chip.setFocusable(true);
-        chip.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
-                activity.getColor(R.color.deck_surface_elevated), dp(10),
-                activity.getColor(R.color.deck_border), dp(1)));
+        chip.setBackground(UiKit.ripple(glassSurface(),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
+                Theme.color(activity, R.color.deck_border), dp(1)));
         return chip;
     }
 
@@ -923,80 +978,9 @@ public final class CarMediaBrowser {
         clockThemeChip.setText(clockView.themeName());
     }
 
-    private LinearLayout buildHomeCards() {
-        LinearLayout row = UiKit.row(activity);
-
-        LinearLayout weatherCard = homeCard();
-        weatherCard.setOnClickListener(v -> showNews());
-        homeWeatherCity = UiKit.text(activity, "", 10,
-                activity.getColor(R.color.deck_accent), true);
-        homeWeatherCity.setSingleLine(true);
-        homeWeatherCity.setEllipsize(TextUtils.TruncateAt.END);
-        weatherCard.addView(homeWeatherCity, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        homeWeatherTemp = UiKit.text(activity, "\u2014", 24,
-                activity.getColor(R.color.deck_text), true);
-        homeWeatherTemp.setSingleLine(true);
-        weatherCard.addView(homeWeatherTemp, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        homeWeatherDetail = UiKit.text(activity, "", 9,
-                activity.getColor(R.color.deck_muted), false);
-        homeWeatherDetail.setSingleLine(true);
-        homeWeatherDetail.setEllipsize(TextUtils.TruncateAt.END);
-        weatherCard.addView(homeWeatherDetail, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams weatherParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 0.9f);
-        weatherParams.setMargins(0, 0, dp(4), 0);
-        row.addView(weatherCard, weatherParams);
-
-        for (int index = 0; index < 2; index++) {
-            final int slot = index;
-            LinearLayout card = homeCard();
-            card.setOnClickListener(v -> {
-                if (slot < newsItems.size()) {
-                    callback.openArticle(newsItems.get(slot).link);
-                } else {
-                    showNews();
-                }
-            });
-            LinearLayout meta = UiKit.row(activity);
-            homeNewsBadge[index] = newsBadge("", activity.getColor(R.color.deck_amber), 9);
-            meta.addView(homeNewsBadge[index], new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            homeNewsTime[index] = UiKit.text(activity, "", 9,
-                    activity.getColor(R.color.deck_muted), false);
-            homeNewsTime[index].setSingleLine(true);
-            homeNewsTime[index].setGravity(Gravity.END);
-            meta.addView(homeNewsTime[index], new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            card.addView(meta, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            homeNewsTitle[index] = UiKit.text(activity, "", 11,
-                    activity.getColor(R.color.deck_text), true);
-            homeNewsTitle[index].setMaxLines(2);
-            homeNewsTitle[index].setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            titleParams.topMargin = dp(2);
-            card.addView(homeNewsTitle[index], titleParams);
-            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 1.05f);
-            cardParams.setMargins(index == 0 ? 0 : dp(4), 0, index == 0 ? dp(4) : 0, 0);
-            row.addView(card, cardParams);
-        }
-        return row;
-    }
-
-    private LinearLayout homeCard() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(9), dp(5), dp(9), dp(5));
-        card.setClickable(true);
-        card.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
-                activity.getColor(R.color.deck_surface_elevated), dp(12),
-                activity.getColor(R.color.deck_border), dp(1)));
-        return card;
+    private int glassSurface() {
+        return withAlpha(Theme.color(activity, R.color.deck_surface),
+                Theme.isDark(activity) ? 0xD6 : 0xE8);
     }
 
     private TextView newsBadge(String label, int tint, int size) {
@@ -1014,10 +998,10 @@ public final class CarMediaBrowser {
 
     private int newsTint(String source) {
         int[] palette = {
-                activity.getColor(R.color.deck_accent),
-                activity.getColor(R.color.deck_amber),
-                activity.getColor(R.color.deck_success),
-                activity.getColor(R.color.deck_danger)
+                Theme.color(activity, R.color.deck_accent),
+                Theme.color(activity, R.color.deck_amber),
+                Theme.color(activity, R.color.deck_success),
+                Theme.color(activity, R.color.deck_danger)
         };
         int hash = source == null ? 0 : (source.hashCode() & 0x7FFFFFFF);
         return palette[hash % palette.length];
@@ -1027,58 +1011,33 @@ public final class CarMediaBrowser {
         if (homeTicker == null) {
             return;
         }
-        homeTicker.setText(newsItems.isEmpty()
-                ? getStringSafe(R.string.news_loading) : newsItems.get(0).title);
-        for (int slot = 0; slot < 2; slot++) {
-            if (homeNewsTitle[slot] == null) {
-                continue;
-            }
-            if (slot < newsItems.size()) {
-                NewsWeatherRepository.NewsItem item = newsItems.get(slot);
-                String source = item.source == null || item.source.isEmpty()
-                        ? getStringSafe(R.string.car_news_latest) : item.source;
-                int tint = newsTint(item.source);
-                homeNewsBadge[slot].setText(source.toUpperCase(Locale.getDefault()));
-                homeNewsBadge[slot].setTextColor(tint);
-                homeNewsBadge[slot].setBackground(UiKit.shape(withAlpha(tint, 40),
-                        dp(5), 0, 0));
-                homeNewsTime[slot].setText(
-                        NewsWeatherRepository.formatPubDate(item.publishedAt));
-                homeNewsTitle[slot].setText(item.title);
-            } else {
-                homeNewsBadge[slot].setText(
-                        getStringSafe(R.string.car_news_latest).toUpperCase(Locale.getDefault()));
-                homeNewsTitle[slot].setText(R.string.news_empty);
-                homeNewsTime[slot].setText("");
-            }
+        newsTickerIndex = 0;
+        if (homeView != null && homeView.getVisibility() == View.VISIBLE) {
+            startNewsTicker();
+        } else if (newsItems.isEmpty()) {
+            homeTicker.setText(R.string.news_loading);
         }
     }
 
     private void renderHomeWeather(String head, int headColor, String city, String detail) {
-        if (homeWeatherPill != null) {
-            homeWeatherPill.setText(head);
-            homeWeatherPill.setTextColor(headColor);
+        if (homeWeatherPill == null) {
+            return;
         }
-        if (homeWeatherCity != null) {
-            homeWeatherCity.setText(city);
-        }
-        if (homeWeatherTemp != null) {
-            homeWeatherTemp.setText(head);
-            homeWeatherTemp.setTextColor(headColor);
-        }
-        if (homeWeatherDetail != null) {
-            homeWeatherDetail.setText(detail);
-        }
+        String text = city == null || city.isEmpty() ? head : city + " \u00B7 " + head;
+        homeWeatherPill.setText(text);
+        homeWeatherPill.setTextColor(headColor);
+        homeWeatherPill.setContentDescription(
+                detail == null || detail.isEmpty() ? text : text + " \u00B7 " + detail);
     }
 
     private View createLocalView() {
         LinearLayout layout = baseScreen();
         LinearLayout bar = toolbar();
         TextView title = UiKit.text(activity, activity.getString(R.string.local_title), 17,
-                activity.getColor(R.color.deck_text), true);
+                Theme.color(activity, R.color.deck_text), true);
         localFolderLabel = UiKit.text(activity,
                 LocalMediaLibrary.getFolderLabel(activity), 11,
-                activity.getColor(R.color.deck_accent), true);
+                Theme.color(activity, R.color.deck_accent), true);
         bar.addView(toolbarTitleBlock(title, localFolderLabel),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         localStatus = toolbarStatus();
@@ -1147,9 +1106,9 @@ public final class CarMediaBrowser {
         LinearLayout layout = baseScreen();
         LinearLayout bar = toolbar();
         iptvTitle = UiKit.text(activity, activity.getString(R.string.iptv_title), 17,
-                activity.getColor(R.color.deck_text), true);
+                Theme.color(activity, R.color.deck_text), true);
         iptvSubtitle = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_muted), false);
+                Theme.color(activity, R.color.deck_muted), false);
         bar.addView(toolbarTitleBlock(iptvTitle, iptvSubtitle),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         iptvStatus = toolbarStatus();
@@ -1186,14 +1145,14 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         iptvSearchRow = UiKit.row(activity);
-        iptvSearchRow.setBackground(UiKit.shape(activity.getColor(R.color.deck_surface),
-                dp(12), activity.getColor(R.color.deck_border), dp(1)));
+        iptvSearchRow.setBackground(UiKit.shape(Theme.color(activity, R.color.deck_surface),
+                dp(12), Theme.color(activity, R.color.deck_border), dp(1)));
         iptvSearchRow.setPadding(dp(10), 0, dp(4), 0);
         iptvSearch = new EditText(activity);
         iptvSearch.setSingleLine(true);
         UiKit.sp(iptvSearch, 14);
-        iptvSearch.setTextColor(activity.getColor(R.color.deck_text));
-        iptvSearch.setHintTextColor(activity.getColor(R.color.deck_muted));
+        iptvSearch.setTextColor(Theme.color(activity, R.color.deck_text));
+        iptvSearch.setHintTextColor(Theme.color(activity, R.color.deck_muted));
         iptvSearch.setHint(R.string.car_search_hint);
         iptvSearch.setBackgroundColor(0x00000000);
         iptvSearch.setPadding(0, 0, 0, 0);
@@ -1230,7 +1189,7 @@ public final class CarMediaBrowser {
         iptvSearchRow.addView(iptvSearch, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         iptvSearchClear = UiKit.text(activity, "\u2715", 15,
-                activity.getColor(R.color.deck_muted), true);
+                Theme.color(activity, R.color.deck_muted), true);
         iptvSearchClear.setGravity(Gravity.CENTER);
         iptvSearchClear.setVisibility(View.INVISIBLE);
         iptvSearchClear.setOnClickListener(v -> iptvSearch.setText(""));
@@ -1272,10 +1231,10 @@ public final class CarMediaBrowser {
         LinearLayout layout = baseScreen();
         LinearLayout bar = toolbar();
         TextView title = UiKit.text(activity, activity.getString(R.string.youtube_title), 17,
-                activity.getColor(R.color.deck_text), true);
+                Theme.color(activity, R.color.deck_text), true);
         youtubeStatus = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_muted), false);
-        youtubeStatus.setTextColor(activity.getColor(R.color.deck_accent));
+                Theme.color(activity, R.color.deck_muted), false);
+        youtubeStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
         bar.addView(toolbarTitleBlock(title, youtubeStatus),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -1306,7 +1265,7 @@ public final class CarMediaBrowser {
         FrameLayout pane = new FrameLayout(activity);
         youtubeSitePane = new FrameLayout(activity);
         youtubeSiteWeb = new WebView(activity);
-        youtubeSiteWeb.setBackgroundColor(activity.getColor(R.color.deck_background));
+        youtubeSiteWeb.setBackgroundColor(Theme.color(activity, R.color.deck_background));
         setupYouTubeSite(youtubeSiteWeb);
         youtubeSiteWeb.setOnTouchListener((v, event) -> {
             if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
@@ -1630,13 +1589,13 @@ public final class CarMediaBrowser {
         LinearLayout layout = baseScreen();
         LinearLayout bar = toolbar();
         TextView title = UiKit.text(activity, activity.getString(R.string.news_weather_title), 17,
-                activity.getColor(R.color.deck_text), true);
+                Theme.color(activity, R.color.deck_text), true);
         newsWeatherDetails = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_muted), false);
+                Theme.color(activity, R.color.deck_muted), false);
         bar.addView(toolbarTitleBlock(title, newsWeatherDetails),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         newsWeatherStatus = UiKit.text(activity, "—", 18,
-                activity.getColor(R.color.deck_accent), true);
+                Theme.color(activity, R.color.deck_accent), true);
         newsWeatherStatus.setSingleLine(true);
         newsWeatherStatus.setEllipsize(TextUtils.TruncateAt.END);
         newsWeatherStatus.setGravity(Gravity.END);
@@ -1654,7 +1613,7 @@ public final class CarMediaBrowser {
         layout.addView(bar);
 
         newsStatus = UiKit.text(activity, activity.getString(R.string.news_loading), 11,
-                activity.getColor(R.color.deck_accent), true);
+                Theme.color(activity, R.color.deck_accent), true);
         newsStatus.setSingleLine(true);
         newsStatus.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
@@ -2473,13 +2432,13 @@ public final class CarMediaBrowser {
         final String countryName = NewsWeatherStore.getCountryName(activity, countryIso);
         final String language = NewsWeatherStore.getNewsLanguage(activity);
         newsStatus.setText(R.string.news_loading);
-        newsStatus.setTextColor(activity.getColor(R.color.deck_accent));
+        newsStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
         executor.execute(() -> {
             if (!newsRepository.hasInternet(activity)) {
                 handler.post(() -> {
                     if (generation == newsWeatherLoadGeneration) {
                         newsStatus.setText(R.string.news_no_internet);
-                        newsStatus.setTextColor(activity.getColor(R.color.deck_danger));
+                        newsStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
                     }
                 });
                 return;
@@ -2497,7 +2456,7 @@ public final class CarMediaBrowser {
                     if (generation == newsWeatherLoadGeneration) {
                         newsStatus.setText(activity.getString(R.string.news_load_failed,
                                 safeError(error)));
-                        newsStatus.setTextColor(activity.getColor(R.color.deck_danger));
+                        newsStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
                     }
                 });
             }
@@ -2509,15 +2468,15 @@ public final class CarMediaBrowser {
                 NewsWeatherStore.getCountryIso(activity));
         if (!PhoneLocation.hasPermission(activity)) {
             newsWeatherStatus.setText(R.string.weather_location_permission);
-            newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
+            newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
             newsWeatherDetails.setText("");
-            renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+            renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
                     countryName, activity.getString(R.string.weather_location_permission));
             return;
         }
         newsWeatherStatus.setText(R.string.weather_location_getting);
-        newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_accent));
-        renderHomeWeather("\u2026", activity.getColor(R.color.deck_accent),
+        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
+        renderHomeWeather("\u2026", Theme.color(activity, R.color.deck_accent),
                 countryName, activity.getString(R.string.weather_location_getting));
         PhoneLocation.getCurrent(activity, executor, handler, new PhoneLocation.Callback() {
             @Override
@@ -2533,9 +2492,9 @@ public final class CarMediaBrowser {
             public void onError(int messageResource) {
                 if (generation == newsWeatherLoadGeneration) {
                     newsWeatherStatus.setText(messageResource);
-                    newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
+                    newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
                     newsWeatherDetails.setText("");
-                    renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                    renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
                             countryName, activity.getString(messageResource));
                 }
             }
@@ -2546,15 +2505,15 @@ public final class CarMediaBrowser {
         String countryName = NewsWeatherStore.getCountryName(activity,
                 NewsWeatherStore.getCountryIso(activity));
         newsWeatherStatus.setText(R.string.weather_loading);
-        newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_accent));
+        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
         newsWeatherDetails.setText("");
         executor.execute(() -> {
             if (!newsRepository.hasInternet(activity)) {
                 handler.post(() -> {
                     if (generation == newsWeatherLoadGeneration) {
                         newsWeatherStatus.setText(R.string.weather_no_internet);
-                        newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
-                        renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
+                        renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
                                 countryName, activity.getString(R.string.weather_no_internet));
                     }
                 });
@@ -2563,6 +2522,8 @@ public final class CarMediaBrowser {
             try {
                 NewsWeatherRepository.Weather weather =
                         newsRepository.loadWeather(latitude, longitude);
+                String place = PhoneLocation.placeName(activity, latitude, longitude);
+                String locationLabel = place == null ? countryName : place;
                 handler.post(() -> {
                     if (generation == newsWeatherLoadGeneration) {
                         String temperature = WeatherFormat.temperature(activity,
@@ -2570,12 +2531,12 @@ public final class CarMediaBrowser {
                         String details = WeatherFormat.details(activity, weather);
                         newsWeatherStatus.setText(temperature + " · "
                                 + WeatherFormat.condition(activity, weather));
-                        newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_accent));
+                        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
                         newsWeatherDetails.setText(details);
-                        renderHomeWeather(temperature, activity.getColor(R.color.deck_accent),
-                                countryName, details);
-                        if (heroScene != null) {
-                            heroScene.setScene(
+                        renderHomeWeather(temperature, Theme.color(activity, R.color.deck_accent),
+                                locationLabel, details);
+                        if (homeScene != null) {
+                            homeScene.setScene(
                                     WeatherCodes.backgroundRes(weather.code, weather.isDay),
                                     weather.code, weather.isDay);
                         }
@@ -2586,8 +2547,8 @@ public final class CarMediaBrowser {
                     if (generation == newsWeatherLoadGeneration) {
                         newsWeatherStatus.setText(activity.getString(R.string.weather_load_failed,
                                 safeError(error)));
-                        newsWeatherStatus.setTextColor(activity.getColor(R.color.deck_danger));
-                        renderHomeWeather("\u2014", activity.getColor(R.color.deck_danger),
+                        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
+                        renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
                                 countryName, activity.getString(R.string.weather_load_failed,
                                         safeError(error)));
                     }
@@ -2602,10 +2563,10 @@ public final class CarMediaBrowser {
         newsAdapter.notifyDataSetChanged();
         if (loaded.isEmpty()) {
             newsStatus.setText(R.string.news_empty);
-            newsStatus.setTextColor(activity.getColor(R.color.deck_muted));
+            newsStatus.setTextColor(Theme.color(activity, R.color.deck_muted));
         } else {
             newsStatus.setText(activity.getString(R.string.news_loaded, loaded.size()));
-            newsStatus.setTextColor(activity.getColor(R.color.deck_accent));
+            newsStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
         }
         renderHomeNews();
     }
@@ -2657,6 +2618,11 @@ public final class CarMediaBrowser {
         iptvView.setVisibility(view == iptvView ? View.VISIBLE : View.GONE);
         youtubeView.setVisibility(view == youtubeView ? View.VISIBLE : View.GONE);
         newsView.setVisibility(view == newsView ? View.VISIBLE : View.GONE);
+        if (view == homeView) {
+            startNewsTicker();
+        } else {
+            stopNewsTicker();
+        }
         view.bringToFront();
         if (miniBar != null) {
             miniBar.bringToFront();
@@ -2674,7 +2640,7 @@ public final class CarMediaBrowser {
     private LinearLayout baseScreen() {
         LinearLayout layout = new LinearLayout(activity);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(activity.getColor(R.color.deck_background));
+        layout.setBackgroundColor(Theme.color(activity, R.color.deck_background));
         int padding = dp(10);
         layout.setPadding(padding, padding, padding, padding);
         return layout;
@@ -2682,8 +2648,8 @@ public final class CarMediaBrowser {
 
     private LinearLayout toolbar() {
         LinearLayout bar = UiKit.row(activity);
-        bar.setBackground(UiKit.shape(activity.getColor(R.color.deck_surface), dp(12),
-                activity.getColor(R.color.deck_border), dp(1)));
+        bar.setBackground(UiKit.shape(Theme.color(activity, R.color.deck_surface), dp(12),
+                Theme.color(activity, R.color.deck_border), dp(1)));
         bar.setPadding(dp(4), dp(4), dp(8), dp(4));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
@@ -2726,7 +2692,7 @@ public final class CarMediaBrowser {
 
     private TextView toolbarStatus() {
         TextView view = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_accent), true);
+                Theme.color(activity, R.color.deck_accent), true);
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);
         view.setGravity(Gravity.END);
@@ -2747,9 +2713,9 @@ public final class CarMediaBrowser {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(12), dp(8), dp(12), dp(8));
         row.setMinimumHeight(dp(62));
-        row.setBackground(UiKit.ripple(activity.getColor(R.color.deck_surface),
-                activity.getColor(R.color.deck_surface_elevated), dp(12),
-                activity.getColor(R.color.deck_border), dp(1)));
+        row.setBackground(UiKit.ripple(Theme.color(activity, R.color.deck_surface),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(12),
+                Theme.color(activity, R.color.deck_border), dp(1)));
         if (item == null) {
             return row;
         }
@@ -2762,7 +2728,7 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView time = UiKit.text(activity,
                 NewsWeatherRepository.formatPubDate(item.publishedAt), 10,
-                activity.getColor(R.color.deck_muted), false);
+                Theme.color(activity, R.color.deck_muted), false);
         time.setSingleLine(true);
         time.setGravity(Gravity.END);
         meta.addView(time, new LinearLayout.LayoutParams(0,
@@ -2770,7 +2736,7 @@ public final class CarMediaBrowser {
         row.addView(meta, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView title = UiKit.text(activity, item.title, 13,
-                activity.getColor(R.color.deck_text), true);
+                Theme.color(activity, R.color.deck_text), true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setPadding(0, dp(2), 0, 0);
@@ -2798,11 +2764,11 @@ public final class CarMediaBrowser {
     }
 
     private void styleList(ListView list) {
-        list.setBackgroundColor(activity.getColor(R.color.deck_background));
+        list.setBackgroundColor(Theme.color(activity, R.color.deck_background));
         list.setClipToPadding(false);
         list.setPadding(0, 0, 0, dp(72));
         list.setDivider(new android.graphics.drawable.ColorDrawable(
-                activity.getColor(R.color.deck_border)));
+                Theme.color(activity, R.color.deck_border)));
         list.setDividerHeight(dp(4));
     }
 

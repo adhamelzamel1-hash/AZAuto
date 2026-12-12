@@ -3,11 +3,15 @@ package org.adham.drivdeck;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.location.Address;
 import android.location.Criteria;
+import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationManager;
 import android.os.Handler;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -131,5 +135,35 @@ public final class PhoneLocation {
 
     private static void deliver(Handler main, Callback callback, Location location) {
         main.post(() -> callback.onLocation(location.getLatitude(), location.getLongitude()));
+    }
+
+    public static String placeName(Context context, double latitude, double longitude) {
+        try {
+            if (!Geocoder.isPresent()) {
+                return null;
+            }
+            Geocoder geocoder = new Geocoder(context, Locale.getDefault());
+            List<Address> addresses = geocoder.getFromLocation(latitude, longitude, 1);
+            if (addresses == null || addresses.isEmpty()) {
+                return null;
+            }
+            Address address = addresses.get(0);
+            if (!isEmpty(address.getLocality())) {
+                return address.getLocality();
+            }
+            if (!isEmpty(address.getSubAdminArea())) {
+                return address.getSubAdminArea();
+            }
+            if (!isEmpty(address.getAdminArea())) {
+                return address.getAdminArea();
+            }
+            return isEmpty(address.getCountryName()) ? null : address.getCountryName();
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private static boolean isEmpty(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

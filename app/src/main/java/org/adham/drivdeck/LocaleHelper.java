@@ -43,7 +43,7 @@ public final class LocaleHelper {
             return;
         }
         context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY, language).apply();
+                .edit().putString(KEY, language).commit();
         Locale.setDefault(new Locale(language));
         generation++;
     }

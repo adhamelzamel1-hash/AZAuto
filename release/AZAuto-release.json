@@ -1,7 +1,7 @@
 {
-  "versionCode": 38,
-  "versionName": "0.7.25",
-  "apk": "AZAuto-0.7.25.apk",
-  "sha256": "dd930307cf46c38abccb7e7eea58c6832463f3fd14c484ccfff8faf528d31c57",
-  "notes": "The complete YouTube site now runs inside the car YouTube tab: signed-in feed, in-car search, video playback and fullscreen, with a switch back to recent videos. New AZAuto logo artwork on the phone launch screen, and a new bundled demo video with a soft soundtrack."
+  "versionCode": 39,
+  "versionName": "0.7.26",
+  "apk": "AZAuto-0.7.26.apk",
+  "sha256": "2b245cfe6623211e313ee3fcf1ba35df0a185c5c1a7dd1335d410655d6fd939f",
+  "notes": "Simpler car home with one large scrolling news ticker, a weather pill that shows the real city from the phone's location, and ticker direction that follows the interface language. New Clear clock colour shows the animated weather scene behind the clock, and a new Appearance setting adds Day, Night and Automatic modes (night 19:00-06:00). The fullscreen player gains quick back and controls chips."
 }

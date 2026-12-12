@@ -80,6 +80,7 @@
     <string name="car_episode_label">الموسم %1$d · الحلقة %2$d</string>
     <string name="car_player_opened">تم فتح المشغّل على شاشة السيارة</string>
     <string name="car_fullscreen">ملء الشاشة</string>
+    <string name="car_show_controls">إظهار أدوات التحكم</string>
     <string name="car_windowed">نافذة</string>
     <string name="car_exit_fullscreen">إنهاء ملء الشاشة</string>
     <string name="car_split">مقسومة</string>
@@ -331,6 +332,12 @@
     <string name="language_open">اللغة</string>
     <string name="language_title">لغة التطبيق</string>
     <string name="language_note">اختر اللغة المستخدمة في شاشتي الهاتف والسيارة.</string>
+    <string name="theme_open">المظهر</string>
+    <string name="theme_title">المظهر</string>
+    <string name="theme_note">النهاري ساطع لضوء الشمس. التلقائي يتبع وضع الليل والنهار في السيارة والوضع الداكن في هذا الهاتف، ويتحول إلى الليلي من 19:00 حتى 06:00.</string>
+    <string name="theme_mode_auto">تلقائي (السيارة والهاتف والوقت)</string>
+    <string name="theme_mode_day">نهاري — ساطع لأشعة الشمس</string>
+    <string name="theme_mode_night">ليلي — داكن</string>
     <string name="youtube_account">الحساب</string>
     <string name="youtube_account_title">حساب Google</string>
     <string name="youtube_account_close">إغلاق</string>

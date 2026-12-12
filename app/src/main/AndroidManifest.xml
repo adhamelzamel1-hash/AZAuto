@@ -87,6 +87,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".ThemeActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".RemoteActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

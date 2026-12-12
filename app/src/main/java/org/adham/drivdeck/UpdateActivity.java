@@ -142,19 +142,19 @@ public final class UpdateActivity extends LocaleActivity {
     private void updateShizukuUi() {
         if (!ShizukuManager.isShizukuAvailable()) {
             shizukuStatus.setText(R.string.shizuku_status_unavailable);
-            shizukuStatus.setTextColor(getColor(R.color.deck_muted));
+            shizukuStatus.setTextColor(Theme.color(this, R.color.deck_muted));
             shizukuAuthButton.setText(R.string.shizuku_btn_open);
             shizukuAuthButton.setOnClickListener(v -> openShizuku());
             shizukuAuthButton.setVisibility(View.VISIBLE);
         } else if (!ShizukuManager.hasPermission()) {
             shizukuStatus.setText(R.string.shizuku_status_permission);
-            shizukuStatus.setTextColor(getColor(R.color.deck_accent));
+            shizukuStatus.setTextColor(Theme.color(this, R.color.deck_accent));
             shizukuAuthButton.setText(R.string.shizuku_btn_request);
             shizukuAuthButton.setOnClickListener(v -> requestShizukuPermission());
             shizukuAuthButton.setVisibility(View.VISIBLE);
         } else {
             shizukuStatus.setText(R.string.shizuku_status_running);
-            shizukuStatus.setTextColor(getColor(R.color.deck_accent));
+            shizukuStatus.setTextColor(Theme.color(this, R.color.deck_accent));
             shizukuAuthButton.setVisibility(View.GONE);
         }
     }
@@ -164,24 +164,24 @@ public final class UpdateActivity extends LocaleActivity {
         String authority = getPackageName() + ".downloads";
         if (!source.installed) {
             carInstallStatus.setText(R.string.car_install_unknown);
-            carInstallStatus.setTextColor(getColor(R.color.deck_danger));
+            carInstallStatus.setTextColor(Theme.color(this, R.color.deck_danger));
             carInstallButton.setVisibility(View.GONE);
             return;
         }
         if (source.matchesExpected(getPackageManager(), authority)) {
             carInstallStatus.setText(R.string.car_install_ready);
-            carInstallStatus.setTextColor(getColor(R.color.deck_accent));
+            carInstallStatus.setTextColor(Theme.color(this, R.color.deck_accent));
             carInstallButton.setVisibility(View.GONE);
             return;
         }
         if (source.viaPlayStore()) {
             carInstallStatus.setText(getString(R.string.car_install_partial,
                     showPackage(source.initiating)));
-            carInstallStatus.setTextColor(getColor(R.color.deck_accent));
+            carInstallStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         } else {
             carInstallStatus.setText(getString(R.string.car_install_missing,
                     showPackage(source.installing)));
-            carInstallStatus.setTextColor(getColor(R.color.deck_danger));
+            carInstallStatus.setTextColor(Theme.color(this, R.color.deck_danger));
         }
         carInstallButton.setVisibility(View.VISIBLE);
         carInstallButton.setEnabled(!carInstallBusy);
@@ -208,17 +208,17 @@ public final class UpdateActivity extends LocaleActivity {
         switch (pending.status) {
             case WAITING:
                 carInstallTracker.setText(R.string.car_install_waiting);
-                carInstallTracker.setTextColor(getColor(R.color.deck_muted));
+                carInstallTracker.setTextColor(Theme.color(this, R.color.deck_muted));
                 break;
             case FINISHED:
                 InstallSource source = InstallSource.read(this);
                 carInstallTracker.setText(getString(R.string.car_install_finished,
                         showPackage(source.installing)));
-                carInstallTracker.setTextColor(getColor(R.color.deck_accent));
+                carInstallTracker.setTextColor(Theme.color(this, R.color.deck_accent));
                 break;
             case EXPIRED:
                 carInstallTracker.setText(R.string.car_install_expired);
-                carInstallTracker.setTextColor(getColor(R.color.deck_danger));
+                carInstallTracker.setTextColor(Theme.color(this, R.color.deck_danger));
                 break;
             default:
                 carInstallTracker.setVisibility(View.GONE);
@@ -244,7 +244,7 @@ public final class UpdateActivity extends LocaleActivity {
         carInstallButton.setEnabled(false);
         carInstallTracker.setVisibility(View.VISIBLE);
         carInstallTracker.setText(R.string.car_install_preparing);
-        carInstallTracker.setTextColor(getColor(R.color.deck_muted));
+        carInstallTracker.setTextColor(Theme.color(this, R.color.deck_muted));
         IO.execute(() -> {
             File repair;
             try {
@@ -255,7 +255,7 @@ public final class UpdateActivity extends LocaleActivity {
                 runOnUiThread(() -> {
                     carInstallBusy = false;
                     carInstallTracker.setText(getString(R.string.car_install_failed, message));
-                    carInstallTracker.setTextColor(getColor(R.color.deck_danger));
+                    carInstallTracker.setTextColor(Theme.color(this, R.color.deck_danger));
                     refreshCarInstallState();
                 });
                 return;
@@ -271,12 +271,12 @@ public final class UpdateActivity extends LocaleActivity {
                                 carInstallBusy = false;
                                 if (opened) {
                                     carInstallTracker.setText(R.string.car_install_waiting);
-                                    carInstallTracker.setTextColor(getColor(R.color.deck_accent));
+                                    carInstallTracker.setTextColor(Theme.color(UpdateActivity.this, R.color.deck_accent));
                                 } else {
                                     carInstallTracker.setText(
                                             getString(R.string.car_install_failed, message));
                                     carInstallTracker.setTextColor(
-                                            getColor(R.color.deck_danger));
+                                            Theme.color(UpdateActivity.this, R.color.deck_danger));
                                 }
                                 refreshCarInstallState();
                             });
@@ -304,7 +304,7 @@ public final class UpdateActivity extends LocaleActivity {
                     Uri.parse("https://shizuku.rikka.app/download/")));
         } catch (RuntimeException unavailable) {
             shizukuStatus.setText(R.string.shizuku_open_failed);
-            shizukuStatus.setTextColor(getColor(R.color.deck_danger));
+            shizukuStatus.setTextColor(Theme.color(this, R.color.deck_danger));
         }
     }
 
@@ -326,7 +326,7 @@ public final class UpdateActivity extends LocaleActivity {
         progress.setVisibility(View.VISIBLE);
         progress.setProgress(0);
         status.setText(R.string.updates_checking);
-        status.setTextColor(getColor(R.color.deck_muted));
+        status.setTextColor(Theme.color(this, R.color.deck_muted));
         GitHubUpdater.check(this, (latest, error) -> {
             if (isDestroyed()) {
                 return;
@@ -339,7 +339,7 @@ public final class UpdateActivity extends LocaleActivity {
                 releaseNotes.setVisibility(View.GONE);
                 installButton.setVisibility(View.GONE);
                 status.setText(getString(R.string.updates_check_failed, error));
-                status.setTextColor(getColor(R.color.deck_danger));
+                status.setTextColor(Theme.color(this, R.color.deck_danger));
                 if (!GitHubUpdater.hasInternet(this) || GitHubUpdater.isNetworkError(error)) {
                     status.setText(R.string.updates_no_internet);
                 }
@@ -351,11 +351,11 @@ public final class UpdateActivity extends LocaleActivity {
                 releaseNotes.setVisibility(View.GONE);
                 installButton.setVisibility(View.GONE);
                 status.setText(R.string.updates_latest);
-                status.setTextColor(getColor(R.color.deck_accent));
+                status.setTextColor(Theme.color(this, R.color.deck_accent));
                 return;
             }
             status.setText(getString(R.string.updates_available, release.versionName));
-            status.setTextColor(getColor(R.color.deck_accent));
+            status.setTextColor(Theme.color(this, R.color.deck_accent));
             if (release.notes != null && !release.notes.trim().isEmpty()) {
                 releaseNotes.setText(release.notes);
                 releaseNotes.setVisibility(View.VISIBLE);
@@ -398,7 +398,7 @@ public final class UpdateActivity extends LocaleActivity {
                 installButton.setEnabled(true);
                 if (error != null) {
                     status.setText(getString(R.string.updates_download_failed, error));
-                    status.setTextColor(getColor(R.color.deck_danger));
+                    status.setTextColor(Theme.color(UpdateActivity.this, R.color.deck_danger));
                     if (!GitHubUpdater.hasInternet(UpdateActivity.this)
                             || GitHubUpdater.isNetworkError(error)) {
                         status.setText(R.string.updates_no_internet);
@@ -419,7 +419,7 @@ public final class UpdateActivity extends LocaleActivity {
         // The Shizuku route opens Android's real installer with Play Store attribution.
         if (ShizukuManager.hasPermission()) {
             status.setText(R.string.shizuku_install_start);
-            status.setTextColor(getColor(R.color.deck_accent));
+            status.setTextColor(Theme.color(this, R.color.deck_accent));
             File apk = pendingInstall;
             ShizukuManager.openInstaller(this, apk, false, new ShizukuManager.OpenCallback() {
                 @Override
@@ -431,11 +431,11 @@ public final class UpdateActivity extends LocaleActivity {
                         if (opened) {
                             pendingInstall = null;
                             status.setText(R.string.shizuku_install_success);
-                            status.setTextColor(getColor(R.color.deck_accent));
+                            status.setTextColor(Theme.color(UpdateActivity.this, R.color.deck_accent));
                             pollInstallTracker();
                         } else {
                             status.setText(getString(R.string.shizuku_install_failed, message));
-                            status.setTextColor(getColor(R.color.deck_danger));
+                            status.setTextColor(Theme.color(UpdateActivity.this, R.color.deck_danger));
                             fallbackStandardInstall();
                         }
                     });

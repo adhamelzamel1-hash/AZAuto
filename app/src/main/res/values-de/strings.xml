@@ -80,6 +80,7 @@
     <string name="car_episode_label">Staffel %1$d · Folge %2$d</string>
     <string name="car_player_opened">Player im Fahrzeug geöffnet</string>
     <string name="car_fullscreen">Vollbild</string>
+    <string name="car_show_controls">Steuerung einblenden</string>
     <string name="car_windowed">Fenster</string>
     <string name="car_exit_fullscreen">Vollbild beenden</string>
     <string name="car_split">Geteilt</string>
@@ -331,6 +332,12 @@
     <string name="language_open">Sprache</string>
     <string name="language_title">App-Sprache</string>
     <string name="language_note">Wähle die Sprache für die Smartphone- und Fahrzeugbildschirme.</string>
+    <string name="theme_open">Darstellung</string>
+    <string name="theme_title">Darstellung</string>
+    <string name="theme_note">Tag ist hell für Sonnenlicht. Automatisch folgt dem Tag-/Nachtmodus des Autos und dem Dunkelmodus des Smartphones und wechselt von 19:00 bis 06:00 zu Nacht.</string>
+    <string name="theme_mode_auto">Automatisch (Auto, Smartphone und Uhrzeit)</string>
+    <string name="theme_mode_day">Tag — hell für Sonnenlicht</string>
+    <string name="theme_mode_night">Nacht — dunkel</string>
     <string name="youtube_account">Konto</string>
     <string name="youtube_account_title">Google-Konto</string>
     <string name="youtube_account_close">Schließen</string>

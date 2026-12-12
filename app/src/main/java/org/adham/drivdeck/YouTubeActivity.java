@@ -205,10 +205,10 @@ public final class YouTubeActivity extends LocaleActivity {
         headerText.setOrientation(LinearLayout.VERTICAL);
         headerText.addView(UiKit.eyebrow(this, "AZAUTO"));
         headerText.addView(UiKit.text(this, getString(R.string.youtube_title), 20,
-                getColor(R.color.deck_text), true));
+                Theme.color(this, R.color.deck_text), true));
         headerRow.addView(headerText, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        connectionStatus = UiKit.text(this, "", 11, getColor(R.color.deck_accent), true);
+        connectionStatus = UiKit.text(this, "", 11, Theme.color(this, R.color.deck_accent), true);
         connectionStatus.setGravity(Gravity.CENTER);
         connectionStatus.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 6),
                 UiKit.dp(this, 10), UiKit.dp(this, 6));
@@ -261,7 +261,7 @@ public final class YouTubeActivity extends LocaleActivity {
 
         webFrame = new FrameLayout(this);
         webFrame.setBackground(UiKit.shape(Color.BLACK, UiKit.dp(this, 18),
-                getColor(R.color.deck_border), UiKit.dp(this, 1)));
+                Theme.color(this, R.color.deck_border), UiKit.dp(this, 1)));
         webFrame.setClipToOutline(true);
         root.addView(webFrame, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -292,14 +292,14 @@ public final class YouTubeActivity extends LocaleActivity {
         accountHeader.addView(accountTitle, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button closeAccount = UiKit.circleButton(this, "✕", 36, 15,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         closeAccount.setContentDescription(getString(R.string.youtube_account_close));
         closeAccount.setOnClickListener(v -> closeAccountView());
         accountHeader.addView(closeAccount, new LinearLayout.LayoutParams(
                 UiKit.dp(this, 36), UiKit.dp(this, 36)));
         accountCard.addView(accountHeader, UiKit.fullWidth(this));
 
-        accountStatus = UiKit.text(this, "", 12, getColor(R.color.deck_accent), true);
+        accountStatus = UiKit.text(this, "", 12, Theme.color(this, R.color.deck_accent), true);
         accountStatus.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 6));
         accountCard.addView(accountStatus, UiKit.fullWidth(this));
 
@@ -374,12 +374,12 @@ public final class YouTubeActivity extends LocaleActivity {
         controlsLabel.setTextSize(11);
         playbackText.addView(controlsLabel);
         playbackTitle = UiKit.text(this, getString(R.string.youtube_choose_video), 14,
-                getColor(R.color.deck_text), true);
+                Theme.color(this, R.color.deck_text), true);
         playbackTitle.setMaxLines(1);
         playbackTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         playbackText.addView(playbackTitle);
         status = UiKit.text(this, getString(R.string.youtube_controller_only), 11,
-                getColor(R.color.deck_muted), true);
+                Theme.color(this, R.color.deck_muted), true);
         status.setMaxLines(1);
         status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         playbackText.addView(status);
@@ -387,15 +387,15 @@ public final class YouTubeActivity extends LocaleActivity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         playbackPlayPause = UiKit.circleButton(this, "▶", 44, 17,
-                getColor(R.color.deck_accent), getColor(R.color.deck_accent_dark));
+                Theme.color(this, R.color.deck_accent), Theme.color(this, R.color.deck_accent_dark));
         playbackPlayPause.setContentDescription(getString(R.string.play));
         playbackPlayPause.setOnClickListener(v -> toggleYouTube());
         playbackStop = UiKit.circleButton(this, "■", 44, 15,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_danger));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_danger));
         playbackStop.setContentDescription(getString(R.string.stop));
         playbackStop.setOnClickListener(v -> stopYouTube());
         playbackExpand = UiKit.circleButton(this, "▾", 40, 16,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         playbackExpand.setContentDescription(getString(R.string.playback_controls));
         playbackExpand.setOnClickListener(v -> setPlaybackExpanded(!playbackExpanded));
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(UiKit.dp(this, 44),
@@ -545,7 +545,7 @@ public final class YouTubeActivity extends LocaleActivity {
                                         WebResourceError error) {
                 if (request.isForMainFrame()) {
                     status.setText(R.string.youtube_no_internet);
-                    status.setTextColor(getColor(R.color.deck_danger));
+                    status.setTextColor(Theme.color(YouTubeActivity.this, R.color.deck_danger));
                 }
             }
         });
@@ -645,7 +645,7 @@ public final class YouTubeActivity extends LocaleActivity {
     private void playVideo(String videoId, String listId, String title) {
         if (!CarConnectionState.isConnected(this)) {
             status.setText(R.string.car_not_connected_message);
-            status.setTextColor(getColor(R.color.deck_danger));
+            status.setTextColor(Theme.color(this, R.color.deck_danger));
             return;
         }
         String safeTitle = title == null ? "" : title.trim();
@@ -656,7 +656,7 @@ public final class YouTubeActivity extends LocaleActivity {
         new YouTubeHistory(this).record(videoId, safeTitle);
         CarSessionState.lastCarMessage = getString(R.string.youtube_car_opened);
         status.setText(getString(R.string.youtube_selected, safeTitle));
-        status.setTextColor(getColor(R.color.deck_accent));
+        status.setTextColor(Theme.color(this, R.color.deck_accent));
         Toast.makeText(this, R.string.youtube_started, Toast.LENGTH_SHORT).show();
         renderPlayback();
     }
@@ -666,7 +666,7 @@ public final class YouTubeActivity extends LocaleActivity {
         String videoId = parseVideoId(value);
         if (videoId == null) {
             status.setText(R.string.youtube_invalid_link);
-            status.setTextColor(getColor(R.color.deck_danger));
+            status.setTextColor(Theme.color(this, R.color.deck_danger));
             return;
         }
         playVideo(videoId, parseListId(value), getString(R.string.youtube_title));
@@ -736,16 +736,16 @@ public final class YouTubeActivity extends LocaleActivity {
                         ? View.VISIBLE : View.GONE);
         if (!hasClient) {
             accountStatus.setText(R.string.youtube_account_setup);
-            accountStatus.setTextColor(getColor(R.color.deck_muted));
+            accountStatus.setTextColor(Theme.color(this, R.color.deck_muted));
         } else if (signedIn) {
             String channel = youtubeAuth.channelTitle();
             accountStatus.setText(channel.isEmpty()
                     ? getString(R.string.youtube_signed_in_as, "Google")
                     : getString(R.string.youtube_signed_in_as, channel));
-            accountStatus.setTextColor(getColor(R.color.deck_accent));
+            accountStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         } else {
             accountStatus.setText(R.string.youtube_account_signed_out);
-            accountStatus.setTextColor(getColor(R.color.deck_muted));
+            accountStatus.setTextColor(Theme.color(this, R.color.deck_muted));
         }
     }
 
@@ -767,7 +767,7 @@ public final class YouTubeActivity extends LocaleActivity {
             return;
         }
         accountStatus.setText(R.string.youtube_login_started);
-        accountStatus.setTextColor(getColor(R.color.deck_accent));
+        accountStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         youtubeAuth.signIn(this, (success, message) -> handler.post(() -> {
             if (destroyed) {
                 return;
@@ -782,7 +782,7 @@ public final class YouTubeActivity extends LocaleActivity {
                 loadSubscriptions(false);
             } else {
                 accountStatus.setText(message);
-                accountStatus.setTextColor(getColor(R.color.deck_danger));
+                accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
             }
         }));
     }
@@ -809,7 +809,7 @@ public final class YouTubeActivity extends LocaleActivity {
         clearAccountLists();
         refreshAccountState();
         accountStatus.setText(R.string.youtube_session_expired);
-        accountStatus.setTextColor(getColor(R.color.deck_danger));
+        accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
     }
 
     private void loadSubscriptions(boolean more) {
@@ -821,7 +821,7 @@ public final class YouTubeActivity extends LocaleActivity {
         channelBack.setVisibility(View.GONE);
         loadMoreSubscriptions.setVisibility(View.GONE);
         accountStatus.setText(R.string.youtube_subscriptions_loading);
-        accountStatus.setTextColor(getColor(R.color.deck_accent));
+        accountStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         accountExecutor.execute(() -> {
             try {
                 String token = youtubeAuth.accessToken();
@@ -852,7 +852,7 @@ public final class YouTubeActivity extends LocaleActivity {
                     loadingSubscriptions = false;
                     if (!destroyed) {
                         accountStatus.setText(R.string.youtube_quota_exceeded);
-                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                        accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
             } catch (Exception error) {
@@ -861,7 +861,7 @@ public final class YouTubeActivity extends LocaleActivity {
                     if (!destroyed) {
                         accountStatus.setText(getString(R.string.youtube_login_failed,
                                 String.valueOf(error.getMessage())));
-                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                        accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
             }
@@ -878,7 +878,7 @@ public final class YouTubeActivity extends LocaleActivity {
                 : getString(R.string.youtube_subscriptions_loaded, subscriptions.size()));
         if (subscriptions.isEmpty()) {
             accountStatus.setText(R.string.youtube_subscriptions_empty);
-            accountStatus.setTextColor(getColor(R.color.deck_muted));
+            accountStatus.setTextColor(Theme.color(this, R.color.deck_muted));
         } else {
             accountStatus.setText("");
         }
@@ -906,7 +906,7 @@ public final class YouTubeActivity extends LocaleActivity {
         loadMoreSubscriptions.setVisibility(View.GONE);
         accountList.removeAllViews();
         accountStatus.setText(getString(R.string.youtube_channel_loading, subscription.title));
-        accountStatus.setTextColor(getColor(R.color.deck_accent));
+        accountStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         accountExecutor.execute(() -> {
             try {
                 String token = youtubeAuth.accessToken();
@@ -919,7 +919,7 @@ public final class YouTubeActivity extends LocaleActivity {
                     accountList.removeAllViews();
                     if (page.items.isEmpty()) {
                         accountStatus.setText(R.string.youtube_channel_empty);
-                        accountStatus.setTextColor(getColor(R.color.deck_muted));
+                        accountStatus.setTextColor(Theme.color(this, R.color.deck_muted));
                         return;
                     }
                     accountStatus.setText("");
@@ -944,7 +944,7 @@ public final class YouTubeActivity extends LocaleActivity {
                 handler.post(() -> {
                     if (!destroyed) {
                         accountStatus.setText(R.string.youtube_quota_exceeded);
-                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                        accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
             } catch (Exception error) {
@@ -952,7 +952,7 @@ public final class YouTubeActivity extends LocaleActivity {
                     if (!destroyed) {
                         accountStatus.setText(getString(R.string.youtube_login_failed,
                                 String.valueOf(error.getMessage())));
-                        accountStatus.setTextColor(getColor(R.color.deck_danger));
+                        accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
             }
@@ -995,7 +995,7 @@ public final class YouTubeActivity extends LocaleActivity {
         if (!active) {
             playbackTitle.setText(R.string.youtube_choose_video);
             status.setText(R.string.youtube_controller_only);
-            status.setTextColor(getColor(R.color.deck_muted));
+            status.setTextColor(Theme.color(this, R.color.deck_muted));
             playbackProgress.setVisibility(View.GONE);
             updatePlaybackSeek(0, 0);
             playbackPlayPause.setText("▶");
@@ -1005,14 +1005,14 @@ public final class YouTubeActivity extends LocaleActivity {
             return;
         }
         playbackTitle.setText(CarSessionState.youtubeTitle);
-        status.setTextColor(getColor(R.color.deck_accent));
+        status.setTextColor(Theme.color(this, R.color.deck_accent));
         if (CarSessionState.YOUTUBE_NO_INTERNET.equals(CarSessionState.youtubeError)) {
             status.setText(R.string.youtube_no_internet);
-            status.setTextColor(getColor(R.color.deck_danger));
+            status.setTextColor(Theme.color(this, R.color.deck_danger));
         } else if (!CarSessionState.youtubeError.isEmpty()) {
             status.setText(getString(R.string.youtube_error,
                     CarSessionState.youtubeError));
-            status.setTextColor(getColor(R.color.deck_danger));
+            status.setTextColor(Theme.color(this, R.color.deck_danger));
         } else if (CarSessionState.youtubeState == 3) {
             status.setText(R.string.youtube_buffering);
         } else if (CarSessionState.youtubeState == 0) {
@@ -1103,7 +1103,7 @@ public final class YouTubeActivity extends LocaleActivity {
         CarSessionState.youtubeRequestGeneration++;
         CarSessionState.showPlayer = false;
         status.setText(R.string.youtube_controller_only);
-        status.setTextColor(getColor(R.color.deck_accent));
+        status.setTextColor(Theme.color(this, R.color.deck_accent));
         renderPlayback();
     }
 

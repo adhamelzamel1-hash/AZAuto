@@ -222,7 +222,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
         if (!PhoneLocation.hasPermission(this)) {
             allowLocationButton.setVisibility(View.VISIBLE);
             locationStatus.setText(R.string.weather_location_permission);
-            locationStatus.setTextColor(getColor(R.color.deck_danger));
+            locationStatus.setTextColor(Theme.color(this, R.color.deck_danger));
         } else {
             allowLocationButton.setVisibility(View.GONE);
         }
@@ -264,11 +264,11 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 TextView view = convertView instanceof TextView
                         ? (TextView) convertView
                         : UiKit.text(NewsWeatherActivity.this, "", 15,
-                        getColor(R.color.deck_text), false);
+                        Theme.color(NewsWeatherActivity.this, R.color.deck_text), false);
                 view.setText(labels.get(position));
                 view.setPadding(dp(14), dp(12), dp(14), dp(12));
                 if (dropDown) {
-                    view.setBackground(UiKit.shape(getColor(R.color.deck_surface_elevated),
+                    view.setBackground(UiKit.shape(Theme.color(NewsWeatherActivity.this, R.color.deck_surface_elevated),
                             dp(8), 0, 0));
                 }
                 return view;
@@ -312,7 +312,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
         } else {
             allowLocationButton.setVisibility(View.VISIBLE);
             locationStatus.setText(R.string.weather_location_permission);
-            locationStatus.setTextColor(getColor(R.color.deck_danger));
+            locationStatus.setTextColor(Theme.color(this, R.color.deck_danger));
         }
     }
 
@@ -355,7 +355,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 handler.post(() -> {
                     if (generation == loadGeneration) {
                         newsStatus.setText(R.string.news_no_internet);
-                        newsStatus.setTextColor(getColor(R.color.deck_danger));
+                        newsStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
                 return;
@@ -373,7 +373,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                     if (generation == loadGeneration) {
                         newsStatus.setText(getString(R.string.news_load_failed,
                                 safeError(error)));
-                        newsStatus.setTextColor(getColor(R.color.deck_danger));
+                        newsStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
             }
@@ -384,7 +384,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
         if (!PhoneLocation.hasPermission(this)) {
             allowLocationButton.setVisibility(View.VISIBLE);
             locationStatus.setText(R.string.weather_location_permission);
-            locationStatus.setTextColor(getColor(R.color.deck_danger));
+            locationStatus.setTextColor(Theme.color(this, R.color.deck_danger));
             weatherTemperature.setText("—");
             weatherCondition.setText("");
             weatherDetails.setText("");
@@ -392,7 +392,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
         }
         allowLocationButton.setVisibility(View.GONE);
         locationStatus.setText(R.string.weather_location_getting);
-        locationStatus.setTextColor(getColor(R.color.deck_accent));
+        locationStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         PhoneLocation.getCurrent(this, executor, handler, new PhoneLocation.Callback() {
             @Override
             public void onLocation(double latitude, double longitude) {
@@ -401,7 +401,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 }
                 NewsWeatherStore.saveLocation(NewsWeatherActivity.this, latitude, longitude);
                 locationStatus.setText(R.string.weather_location_ready);
-                locationStatus.setTextColor(getColor(R.color.deck_accent));
+                locationStatus.setTextColor(Theme.color(NewsWeatherActivity.this, R.color.deck_accent));
                 fetchWeather(generation, latitude, longitude);
             }
 
@@ -411,7 +411,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                     return;
                 }
                 locationStatus.setText(messageResource);
-                locationStatus.setTextColor(getColor(R.color.deck_danger));
+                locationStatus.setTextColor(Theme.color(NewsWeatherActivity.this, R.color.deck_danger));
                 weatherCondition.setText(messageResource);
                 weatherCondition.setTextColor(getColor(R.color.deck_danger));
             }
@@ -475,25 +475,25 @@ public final class NewsWeatherActivity extends LocaleActivity {
         newsContainer.removeAllViews();
         if (loaded.isEmpty()) {
             newsStatus.setText(R.string.news_empty);
-            newsStatus.setTextColor(getColor(R.color.deck_muted));
+            newsStatus.setTextColor(Theme.color(this, R.color.deck_muted));
             return;
         }
         newsStatus.setText(getString(R.string.news_loaded, loaded.size()));
-        newsStatus.setTextColor(getColor(R.color.deck_accent));
+        newsStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         for (NewsWeatherRepository.NewsItem item : loaded) {
             LinearLayout row = UiKit.row(this);
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding(dp(14), dp(12), dp(14), dp(14));
-            row.setBackground(UiKit.ripple(getColor(R.color.deck_surface), 0xFF22304A,
-                    dp(14), getColor(R.color.deck_border), dp(1)));
+            row.setBackground(UiKit.ripple(Theme.color(this, R.color.deck_surface), 0xFF22304A,
+                    dp(14), Theme.color(this, R.color.deck_border), dp(1)));
             LinearLayout meta = UiKit.row(this);
             if (!item.source.isEmpty()) {
-                meta.addView(UiKit.badge(this, item.source, getColor(R.color.deck_accent)));
+                meta.addView(UiKit.badge(this, item.source, Theme.color(this, R.color.deck_accent)));
             }
             String date = NewsWeatherRepository.formatPubDate(item.publishedAt);
             if (!date.isEmpty()) {
                 TextView dateView = UiKit.text(this, date, 11,
-                        getColor(R.color.deck_muted), false);
+                        Theme.color(this, R.color.deck_muted), false);
                 dateView.setGravity(android.view.Gravity.END);
                 LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -504,7 +504,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 row.addView(meta, UiKit.fullWidth(this));
             }
             TextView titleView = UiKit.text(this, item.title, 15,
-                    getColor(R.color.deck_text), true);
+                    Theme.color(this, R.color.deck_text), true);
             titleView.setMaxLines(3);
             titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
             titleView.setPadding(0, dp(8), 0, 0);

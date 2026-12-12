@@ -183,7 +183,7 @@ public final class IptvActivity extends LocaleActivity {
 
         LinearLayout libraryCard = UiKit.card(this);
         libraryCard.addView(UiKit.section(this, getString(R.string.iptv_library)));
-        status = UiKit.text(this, "", 13, getColor(R.color.deck_accent), true);
+        status = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_accent), true);
         status.setPadding(0, dp(8), 0, dp(8));
         libraryCard.addView(status, UiKit.fullWidth(this));
 
@@ -296,7 +296,7 @@ public final class IptvActivity extends LocaleActivity {
         LinearLayout actionBar = new LinearLayout(this);
         actionBar.setOrientation(LinearLayout.HORIZONTAL);
         actionBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        actionBar.setBackgroundColor(getColor(R.color.deck_surface));
+        actionBar.setBackgroundColor(Theme.color(this, R.color.deck_surface));
         actionBar.setPadding(dp(12), dp(10), dp(12), dp(10));
         actionBar.setElevation(dp(8));
         playSelectedButton = UiKit.button(this, getString(R.string.iptv_play_selected),
@@ -514,7 +514,7 @@ public final class IptvActivity extends LocaleActivity {
             return;
         }
         IptvSource source = sources.get(index);
-        new AlertDialog.Builder(this)
+        UiKit.dialog(this)
                 .setTitle(R.string.iptv_delete_source)
                 .setMessage(getString(R.string.iptv_delete_confirm, source.name))
                 .setNegativeButton(android.R.string.cancel, null)
@@ -953,7 +953,7 @@ public final class IptvActivity extends LocaleActivity {
             return;
         }
         IptvRepository.DownloadItem download = selectedDownload;
-        new AlertDialog.Builder(this)
+        UiKit.dialog(this)
                 .setTitle(R.string.iptv_delete_download)
                 .setMessage(getString(R.string.iptv_delete_download_confirm, download.title))
                 .setNegativeButton(android.R.string.cancel, null)

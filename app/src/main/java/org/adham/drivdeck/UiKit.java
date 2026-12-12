@@ -64,7 +64,7 @@ public final class UiKit {
     }
 
     public static int color(Context context, int resource) {
-        return context.getColor(resource);
+        return Theme.color(context, resource);
     }
 
     public static GradientDrawable shape(int fill, int radius, int stroke, int strokeWidth) {
@@ -93,7 +93,10 @@ public final class UiKit {
     }
 
     public static GradientDrawable appBackground(Context context) {
-        return gradient(new int[]{0xFF0B1324, 0xFF05070C});
+        if (Theme.isDark(context)) {
+            return gradient(new int[]{0xFF0B1324, 0xFF05070C});
+        }
+        return gradient(new int[]{0xFFF8FAFD, 0xFFEAF1F8});
     }
 
     public static GradientDrawable heroBackground(Context context, int radiusDp) {
@@ -135,7 +138,8 @@ public final class UiKit {
         view.setStateListAnimator(null);
         view.setBackgroundTintList(null);
         int size = dp(context, sizeDp);
-        view.setBackground(ripple(fill, withAlpha(0xFFFFFF, 40), size / 2, 0, 0));
+        view.setBackground(ripple(fill, withAlpha(
+                Theme.isDark(context) ? 0xFFFFFF : 0x0B1220, 40), size / 2, 0, 0));
         view.setTextColor(textColor);
         view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         view.setLayoutParams(new LinearLayout.LayoutParams(size, size));
@@ -147,7 +151,8 @@ public final class UiKit {
         tile.setOrientation(LinearLayout.HORIZONTAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 12));
-        tile.setBackground(ripple(color(context, R.color.deck_surface), 0xFF22304A,
+        tile.setBackground(ripple(color(context, R.color.deck_surface),
+                Theme.isDark(context) ? 0xFF22304A : 0xFFD9E4F0,
                 dp(context, 16), color(context, R.color.deck_border), dp(context, 1)));
         TextView icon = text(context, glyph, 19, tint, true);
         icon.setGravity(Gravity.CENTER);
@@ -160,6 +165,31 @@ public final class UiKit {
         title.setMaxLines(2);
         tile.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        return tile;
+    }
+
+    public static LinearLayout tileColumn(Context context, String glyph, String label, int tint) {
+        LinearLayout tile = new LinearLayout(context);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(context, 8), dp(context, 12), dp(context, 8), dp(context, 12));
+        tile.setBackground(ripple(color(context, R.color.deck_surface),
+                Theme.isDark(context) ? 0xFF22304A : 0xFFD9E4F0,
+                dp(context, 16), color(context, R.color.deck_border), dp(context, 1)));
+        TextView icon = text(context, glyph, 18, tint, true);
+        icon.setGravity(Gravity.CENTER);
+        int box = dp(context, 36);
+        icon.setBackground(shape(withAlpha(tint, 34), dp(context, 12), 0, 0));
+        tile.addView(icon, new LinearLayout.LayoutParams(box, box));
+        TextView title = text(context, label, 12, color(context, R.color.deck_text), true);
+        title.setGravity(Gravity.CENTER);
+        title.setMaxLines(2);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = dp(context, 8);
+        tile.addView(title, titleParams);
         tile.setClickable(true);
         tile.setFocusable(true);
         return tile;
@@ -206,8 +236,9 @@ public final class UiKit {
     public static TextView status(Context context, String value) {
         TextView view = text(context, value, 13, color(context, R.color.deck_accent), true);
         view.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
-        view.setBackground(shape(color(context, R.color.deck_accent_dark), dp(context, 12),
-                color(context, R.color.deck_border), dp(context, 1)));
+        view.setBackground(shape(Theme.isDark(context)
+                        ? color(context, R.color.deck_accent_dark) : 0xFFE0F2FE,
+                dp(context, 12), color(context, R.color.deck_border), dp(context, 1)));
         return view;
     }
 
@@ -239,16 +270,17 @@ public final class UiKit {
         int pressed;
         int stroke;
         int textColor;
+        boolean dark = Theme.isDark(context);
         switch (style) {
             case PRIMARY:
                 fill = color(context, R.color.deck_accent);
-                pressed = 0xFF7DD3FC;
+                pressed = dark ? 0xFF7DD3FC : 0xFF075985;
                 stroke = fill;
                 textColor = color(context, R.color.deck_accent_dark);
                 break;
             case DANGER:
                 fill = color(context, R.color.deck_surface_elevated);
-                pressed = 0xFF3A2228;
+                pressed = dark ? 0xFF3A2228 : 0xFFFBE3E3;
                 stroke = color(context, R.color.deck_danger);
                 textColor = color(context, R.color.deck_danger);
                 break;
@@ -261,7 +293,7 @@ public final class UiKit {
             case SECONDARY:
             default:
                 fill = color(context, R.color.deck_surface_elevated);
-                pressed = 0xFF2B3947;
+                pressed = dark ? 0xFF2B3947 : 0xFFD6E1EE;
                 stroke = color(context, R.color.deck_border);
                 textColor = color(context, R.color.deck_text);
                 break;
@@ -270,6 +302,59 @@ public final class UiKit {
         view.setTextColor(textColor);
         view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
+    }
+
+    public static Button darkButton(Context context, String label, ButtonStyle style) {
+        Button view = new Button(context);
+        view.setText(label);
+        sp(view, 15);
+        view.setAllCaps(false);
+        view.setGravity(Gravity.CENTER);
+        view.setMinHeight(dp(context, 48));
+        view.setPadding(dp(context, 14), 0, dp(context, 14), 0);
+        view.setStateListAnimator(null);
+        view.setBackgroundTintList(null);
+        int fill;
+        int pressed;
+        int stroke;
+        int textColor;
+        switch (style) {
+            case PRIMARY:
+                fill = 0xFF00D2FF;
+                pressed = 0xFF7DD3FC;
+                stroke = fill;
+                textColor = 0xFF090D16;
+                break;
+            case DANGER:
+                fill = 0xFF192234;
+                pressed = 0xFF3A2228;
+                stroke = 0xFFEF4444;
+                textColor = 0xFFEF4444;
+                break;
+            case GHOST:
+                fill = 0x00000000;
+                pressed = 0xFF192234;
+                stroke = 0x00000000;
+                textColor = 0xFF94A3B8;
+                break;
+            case SECONDARY:
+            default:
+                fill = 0xFF192234;
+                pressed = 0xFF2B3947;
+                stroke = 0xFF22304A;
+                textColor = 0xFFF8FAFC;
+                break;
+        }
+        view.setBackground(ripple(fill, pressed, dp(context, 14), stroke, dp(context, 1)));
+        view.setTextColor(textColor);
+        view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    public static android.app.AlertDialog.Builder dialog(Context context) {
+        return new android.app.AlertDialog.Builder(context, Theme.isDark(context)
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert);
     }
 
     public static EditText input(Context context, String hint, boolean password) {
@@ -333,8 +418,9 @@ public final class UiKit {
         view.setCheckMarkDrawable(null);
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[]{android.R.attr.state_checked},
-                shape(color(context, R.color.deck_accent_dark), dp(context, 12),
-                        color(context, R.color.deck_accent), dp(context, 1)));
+                shape(Theme.isDark(context)
+                                ? color(context, R.color.deck_accent_dark) : 0xFFE0F2FE,
+                        dp(context, 12), color(context, R.color.deck_accent), dp(context, 1)));
         background.addState(new int[]{android.R.attr.state_pressed},
                 shape(color(context, R.color.deck_surface_elevated), dp(context, 12),
                         color(context, R.color.deck_border), dp(context, 1)));

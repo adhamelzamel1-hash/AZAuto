@@ -62,11 +62,12 @@ public final class LanguageActivity extends LocaleActivity {
         button.setTag(language);
         button.setText(label);
         button.setTextSize(18);
+        button.setTextColor(Theme.color(this, R.color.deck_text));
         button.setMinHeight(UiKit.dp(this, 56));
         button.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 12),
                 UiKit.dp(this, 8), UiKit.dp(this, 12));
         button.setButtonTintList(android.content.res.ColorStateList.valueOf(
-                getColor(R.color.deck_accent)));
+                Theme.color(this, R.color.deck_accent)));
         group.addView(button, new RadioGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }

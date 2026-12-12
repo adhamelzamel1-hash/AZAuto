@@ -55,7 +55,7 @@ public final class RemoteActivity extends LocaleActivity {
 
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackground(UiKit.gradient(new int[]{0xFF0B1324, 0xFF05070C}));
+        screen.setBackground(UiKit.appBackground(this));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -70,7 +70,7 @@ public final class RemoteActivity extends LocaleActivity {
 
         LinearLayout topRow = UiKit.row(this);
         Button back = UiKit.circleButton(this, "\u2039", 42, 22,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         back.setContentDescription(getString(R.string.car_back));
         back.setOnClickListener(v -> finish());
         LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(42), dp(42));
@@ -79,11 +79,11 @@ public final class RemoteActivity extends LocaleActivity {
 
         LinearLayout wordmark = new LinearLayout(this);
         wordmark.setOrientation(LinearLayout.VERTICAL);
-        TextView brand = UiKit.text(this, "AZAUTO", 13, getColor(R.color.deck_accent), true);
+        TextView brand = UiKit.text(this, "AZAUTO", 13, Theme.color(this, R.color.deck_accent), true);
         brand.setLetterSpacing(0.22f);
         wordmark.addView(brand);
         TextView heading = UiKit.text(this, getString(R.string.remote_title), 26,
-                getColor(R.color.deck_text), true);
+                Theme.color(this, R.color.deck_text), true);
         heading.setIncludeFontPadding(false);
         wordmark.addView(heading);
         topRow.addView(wordmark, new LinearLayout.LayoutParams(0,
@@ -91,9 +91,9 @@ public final class RemoteActivity extends LocaleActivity {
 
         carPill = UiKit.row(this);
         carPill.setPadding(dp(10), dp(6), dp(12), dp(6));
-        carDot = UiKit.text(this, "●", 9, getColor(R.color.deck_success), true);
+        carDot = UiKit.text(this, "●", 9, Theme.color(this, R.color.deck_success), true);
         carPill.addView(carDot);
-        carConnection = UiKit.text(this, "", 11, getColor(R.color.deck_success), true);
+        carConnection = UiKit.text(this, "", 11, Theme.color(this, R.color.deck_success), true);
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         dotParams.setMarginEnd(dp(6));
@@ -113,11 +113,11 @@ public final class RemoteActivity extends LocaleActivity {
         content.addView(card);
 
         card.addView(UiKit.badge(this, getString(R.string.car_now_playing),
-                getColor(R.color.deck_accent)), new LinearLayout.LayoutParams(
+                Theme.color(this, R.color.deck_accent)), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         mediaTitle = UiKit.text(this, getString(R.string.nothing_playing), 22,
-                getColor(R.color.deck_text), true);
+                Theme.color(this, R.color.deck_text), true);
         mediaTitle.setMaxLines(2);
         mediaTitle.setGravity(Gravity.CENTER);
         mediaTitle.setIncludeFontPadding(false);
@@ -126,7 +126,7 @@ public final class RemoteActivity extends LocaleActivity {
         card.addView(mediaTitle, UiKit.fullWidth(this));
 
         playbackState = UiKit.text(this, getString(R.string.player_idle), 14,
-                getColor(R.color.deck_accent), true);
+                Theme.color(this, R.color.deck_accent), true);
         playbackState.setGravity(Gravity.CENTER);
         playbackState.setIncludeFontPadding(false);
         card.addView(playbackState, UiKit.fullWidth(this));
@@ -139,15 +139,15 @@ public final class RemoteActivity extends LocaleActivity {
         LinearLayout transport = UiKit.row(this);
         transport.setGravity(Gravity.CENTER);
         previous = UiKit.circleButton(this, "\u23EE", 64, 24,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         previous.setContentDescription(getString(R.string.car_previous_item));
         previous.setOnClickListener(v -> skipToPrevious());
         playPause = UiKit.circleButton(this, "\u25B6", 84, 30,
-                getColor(R.color.deck_accent), getColor(R.color.deck_accent_dark));
+                Theme.color(this, R.color.deck_accent), Theme.color(this, R.color.deck_accent_dark));
         playPause.setContentDescription(getString(R.string.play));
         playPause.setOnClickListener(v -> togglePlayback());
         next = UiKit.circleButton(this, "\u23ED", 64, 24,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         next.setContentDescription(getString(R.string.car_next_item));
         next.setOnClickListener(v -> skipToNext());
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(dp(64), dp(64));
@@ -308,8 +308,8 @@ public final class RemoteActivity extends LocaleActivity {
                 : CarSessionState.carVisible ? R.string.phone_pill_visible
                 : R.string.phone_pill_connected;
         carConnection.setText(carState);
-        int pillTint = carConnected ? getColor(R.color.deck_success)
-                : getColor(R.color.deck_danger);
+        int pillTint = carConnected ? Theme.color(this, R.color.deck_success)
+                : Theme.color(this, R.color.deck_danger);
         carConnection.setTextColor(pillTint);
         carDot.setTextColor(pillTint);
         carPill.setBackground(UiKit.shape(UiKit.withAlpha(pillTint, 28), dp(20),

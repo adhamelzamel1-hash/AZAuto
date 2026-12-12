@@ -71,7 +71,7 @@ public final class MainActivity extends LocaleActivity {
 
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackground(UiKit.gradient(new int[]{0xFF0B1324, 0xFF05070C}));
+        screen.setBackground(UiKit.appBackground(this));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -94,9 +94,9 @@ public final class MainActivity extends LocaleActivity {
         markParams.setMarginEnd(dp(10));
         brandRow.addView(brandMark, markParams);
         SpannableStringBuilder word = new SpannableStringBuilder("AZAuto");
-        word.setSpan(new ForegroundColorSpan(getColor(R.color.deck_accent)), 0, 2,
+        word.setSpan(new ForegroundColorSpan(Theme.color(this, R.color.deck_accent)), 0, 2,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        TextView brand = UiKit.text(this, "", 19, getColor(R.color.deck_text), true);
+        TextView brand = UiKit.text(this, "", 19, Theme.color(this, R.color.deck_text), true);
         brand.setText(word);
         brand.setLetterSpacing(0.04f);
         brandRow.addView(brand);
@@ -109,9 +109,9 @@ public final class MainActivity extends LocaleActivity {
 
         carPill = UiKit.row(this);
         carPill.setPadding(dp(10), dp(6), dp(12), dp(6));
-        carDot = UiKit.text(this, "●", 9, getColor(R.color.deck_success), true);
+        carDot = UiKit.text(this, "●", 9, Theme.color(this, R.color.deck_success), true);
         carPill.addView(carDot);
-        carConnection = UiKit.text(this, "", 11, getColor(R.color.deck_success), true);
+        carConnection = UiKit.text(this, "", 11, Theme.color(this, R.color.deck_success), true);
         android.widget.LinearLayout.LayoutParams dotParams =
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -131,9 +131,11 @@ public final class MainActivity extends LocaleActivity {
         android.graphics.drawable.GradientDrawable heroBg =
                 new android.graphics.drawable.GradientDrawable(
                         android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                        new int[]{0xFF0B1324, 0xFF10243E, 0xFF090D16});
+                        Theme.isDark(this)
+                                ? new int[]{0xFF0B1324, 0xFF10243E, 0xFF090D16}
+                                : new int[]{0xFFEAF4FD, 0xFFF9FCFF, 0xFFEFF5FB});
         heroBg.setCornerRadius(dp(20));
-        heroBg.setStroke(dp(1), getColor(R.color.deck_border));
+        heroBg.setStroke(dp(1), Theme.color(this, R.color.deck_border));
         hero.setBackground(heroBg);
         hero.setPadding(dp(18), dp(16), dp(18), dp(16));
         LinearLayout.LayoutParams heroParams = UiKit.fullWidth(this);
@@ -141,11 +143,11 @@ public final class MainActivity extends LocaleActivity {
         content.addView(hero, heroParams);
 
         hero.addView(UiKit.badge(this, getString(R.string.car_now_playing),
-                getColor(R.color.deck_accent)), new LinearLayout.LayoutParams(
+                Theme.color(this, R.color.deck_accent)), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         mediaTitle = UiKit.text(this, getString(R.string.nothing_playing), 24,
-                getColor(R.color.deck_text), true);
+                Theme.color(this, R.color.deck_text), true);
         mediaTitle.setMaxLines(2);
         mediaTitle.setIncludeFontPadding(false);
         mediaTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -158,7 +160,7 @@ public final class MainActivity extends LocaleActivity {
         mediaSubtitle.setVisibility(android.view.View.GONE);
         hero.addView(mediaSubtitle, UiKit.fullWidth(this));
         playbackState = UiKit.text(this, getString(R.string.player_idle), 13,
-                getColor(R.color.deck_accent), true);
+                Theme.color(this, R.color.deck_accent), true);
         playbackState.setMaxLines(3);
         playbackState.setIncludeFontPadding(false);
         playbackState.setPadding(0, dp(6), 0, dp(2));
@@ -196,19 +198,19 @@ public final class MainActivity extends LocaleActivity {
         LinearLayout controls = UiKit.row(this);
         controls.setGravity(android.view.Gravity.CENTER);
         Button back = UiKit.circleButton(this, "↺", 46, 18,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         back.setContentDescription(getString(R.string.back_10));
         back.setOnClickListener(v -> seekBy(-10_000));
         playPause = UiKit.circleButton(this, "▶", 60, 22,
-                getColor(R.color.deck_accent), getColor(R.color.deck_accent_dark));
+                Theme.color(this, R.color.deck_accent), Theme.color(this, R.color.deck_accent_dark));
         playPause.setContentDescription(getString(R.string.play));
         playPause.setOnClickListener(v -> togglePlayback());
         Button forward = UiKit.circleButton(this, "↻", 46, 18,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_text));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
         forward.setContentDescription(getString(R.string.forward_10));
         forward.setOnClickListener(v -> seekBy(10_000));
         Button stop = UiKit.circleButton(this, "■", 46, 13,
-                getColor(R.color.deck_surface_elevated), getColor(R.color.deck_danger));
+                Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_danger));
         stop.setContentDescription(getString(R.string.stop));
         stop.setOnClickListener(v -> stopPlayback());
         LinearLayout.LayoutParams c1 = new LinearLayout.LayoutParams(dp(46), dp(46));
@@ -255,11 +257,11 @@ public final class MainActivity extends LocaleActivity {
 
         LinearLayout sourcesOne = UiKit.row(this);
         LinearLayout iptv = UiKit.tile(this, "▭", getString(R.string.iptv_open),
-                getColor(R.color.deck_accent));
+                Theme.color(this, R.color.deck_accent));
         iptv.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, IptvActivity.class)));
         LinearLayout youtube = UiKit.tile(this, "▶", getString(R.string.youtube_open),
-                getColor(R.color.deck_danger));
+                Theme.color(this, R.color.deck_danger));
         youtube.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, YouTubeActivity.class)));
         sourcesOne.addView(iptv, UiKit.weighted(this));
@@ -268,11 +270,11 @@ public final class MainActivity extends LocaleActivity {
 
         LinearLayout sourcesTwo = UiKit.row(this);
         LinearLayout local = UiKit.tile(this, "↓", getString(R.string.local_open),
-                getColor(R.color.deck_success));
+                Theme.color(this, R.color.deck_success));
         local.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, LocalMediaActivity.class)));
         LinearLayout news = UiKit.tile(this, "≡", getString(R.string.news_weather_open),
-                getColor(R.color.deck_amber));
+                Theme.color(this, R.color.deck_amber));
         news.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, NewsWeatherActivity.class)));
         sourcesTwo.addView(local, UiKit.weighted(this));
@@ -289,15 +291,20 @@ public final class MainActivity extends LocaleActivity {
 
         content.addView(UiKit.section(this, getString(R.string.app_name)));
         LinearLayout appRow = UiKit.row(this);
-        LinearLayout language = UiKit.tile(this, "Aa", getString(R.string.language_open),
-                getColor(R.color.deck_accent));
+        LinearLayout language = UiKit.tileColumn(this, "Aa", getString(R.string.language_open),
+                Theme.color(this, R.color.deck_accent));
         language.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, LanguageActivity.class)));
-        LinearLayout updates = UiKit.tile(this, "↻", getString(R.string.updates_open),
-                getColor(R.color.deck_amber));
+        LinearLayout theme = UiKit.tileColumn(this, "◐", getString(R.string.theme_open),
+                Theme.color(this, R.color.deck_accent));
+        theme.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, ThemeActivity.class)));
+        LinearLayout updates = UiKit.tileColumn(this, "↻", getString(R.string.updates_open),
+                Theme.color(this, R.color.deck_amber));
         updates.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, UpdateActivity.class)));
         appRow.addView(language, UiKit.weighted(this));
+        appRow.addView(theme, UiKit.weighted(this));
         appRow.addView(updates, UiKit.weighted(this));
         content.addView(appRow, UiKit.fullWidth(this));
 
@@ -475,13 +482,13 @@ public final class MainActivity extends LocaleActivity {
                 : CarSessionState.carVisible ? R.string.phone_pill_visible
                 : R.string.phone_pill_connected;
         carConnection.setText(carState);
-        int pillTint = carConnected ? getColor(R.color.deck_success)
-                : getColor(R.color.deck_danger);
+        int pillTint = carConnected ? Theme.color(this, R.color.deck_success)
+                : Theme.color(this, R.color.deck_danger);
         carConnection.setTextColor(pillTint);
         carDot.setTextColor(pillTint);
         carPill.setBackground(UiKit.shape(UiKit.withAlpha(pillTint, 28), dp(20),
                 UiKit.withAlpha(pillTint, 85), dp(1)));
-        playbackState.setTextColor(getColor(R.color.deck_accent));
+        playbackState.setTextColor(Theme.color(this, R.color.deck_accent));
 
         if (CarSessionState.youtubeActive) {
             mediaTitle.setText(CarSessionState.youtubeTitle);
@@ -489,11 +496,11 @@ public final class MainActivity extends LocaleActivity {
             mediaSubtitle.setVisibility(android.view.View.VISIBLE);
             if (CarSessionState.YOUTUBE_NO_INTERNET.equals(CarSessionState.youtubeError)) {
                 playbackState.setText(R.string.youtube_no_internet);
-                playbackState.setTextColor(getColor(R.color.deck_danger));
+                playbackState.setTextColor(Theme.color(this, R.color.deck_danger));
             } else if (!CarSessionState.youtubeError.isEmpty()) {
                 playbackState.setText(getString(R.string.youtube_error,
                         CarSessionState.youtubeError));
-                playbackState.setTextColor(getColor(R.color.deck_danger));
+                playbackState.setTextColor(Theme.color(this, R.color.deck_danger));
             } else if (CarSessionState.youtubeState == 3) {
                 playbackState.setText(R.string.youtube_buffering);
             } else if (CarSessionState.youtubeState == 0) {

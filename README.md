@@ -6,34 +6,45 @@ AZAuto is an Android Auto app that puts IPTV (live TV, movies, series), official
 
 AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة والأفلام والمسلسلات، ومقاطع يوتيوب الرسمية، وفيديوهات هاتفك، والأخبار والطقس على شاشة السيارة. الهاتف هو مصدر الوسائط ولوحة الإعداد، وشاشة السيارة هي الواجهة المخصصة للسائق.
 
-## What's new in 0.7.25 / الجديد في 0.7.25
+## What's new in 0.7.26 / الجديد في 0.7.26
 
-- The complete YouTube site now runs inside the car YouTube tab: signed-in feed, in-car search, video playback and fullscreen, with a toggle back to recent videos.
-- New AZAuto logo artwork on the phone launch screen.
-- New bundled demo video, "Created by Adham Elzamel", with a soft soundtrack.
+- Simpler car home: one larger scrolling news ticker replaces the duplicate news and weather cards, and the weather pill now shows your real city from the phone's location.
+- The ticker follows the interface language: Arabic scrolls from left to right, every other language from right to left.
+- New "Clear" clock colour — fully transparent, so the animated weather scene shows behind the clock.
+- Fullscreen player chips: ‹ returns to the app while the video keeps playing, ⚙ brings the controls back.
+- New Appearance setting on the phone — Day, Night, or Automatic (follows the car and phone mode, with night from 19:00 to 06:00).
+- The home now-playing card shows a single AZAUTO label instead of two.
 
-- موقع يوتيوب الكامل يعمل الآن داخل تبويب يوتيوب في السيارة: الصفحة الرئيسية بحسابك، والبحث من الشاشة، والتشغيل بملء الشاشة، مع زر للتبديل إلى آخر المقاطع.
-- شعار AZAuto الجديد في شاشة تشغيل التطبيق على الهاتف.
-- فيديو تجريبي جديد بعنوان "Created by Adham Elzamel" مع موسيقى خفيفة.
+- شاشة رئيسية أبسط في السيارة: شريط أخبار متحرك أكبر بدل بطاقات الأخبار والطقس المكررة، وكبسولة الطقس تعرض مدينتك الحقيقية من موقع الهاتف.
+- شريط الأخبار يتبع لغة الواجهة: العربية من اليسار إلى اليمين، وبقية اللغات من اليمين إلى اليسار.
+- لون ساعة جديد "Clear" شفاف تمامًا لعرض المشهد المتحرك للطقس خلف الساعة.
+- أزرار سريعة في وضع ملء الشاشة: ‹ يعود إلى التطبيق والفيديو مستمر، و⚙ يعيد أدوات التحكم.
+- إعداد جديد للمظهر على الهاتف — نهاري أو ليلي أو تلقائي (حسب وضع السيارة والهاتف، ويكون ليليًا من 19:00 حتى 06:00).
+- بطاقة التشغيل في الرئيسية تعرض علامة AZAUTO مرة واحدة بدل مرتين.
 
 ## Screenshots / لقطات الشاشة
 
 ### Car screen / شاشة السيارة
 
-| Dashboard / الرئيسية | Live TV categories / تصنيفات البث المباشر |
+| Dashboard / الرئيسية | Now playing on home / التشغيل في الرئيسية |
 |---|---|
-| <img src="docs/screenshots/car-dashboard.png" width="420"> | <img src="docs/screenshots/car-live-categories.png" width="420"> |
-| Ready to watch, clock and news ticker / جاهز للتشغيل والساعة وشريط الأخبار | Category-first browsing for huge providers / تصفح بالتصنيفات للمزوّدين الكبار |
+| <img src="docs/screenshots/car-dashboard.png" width="420"> | <img src="docs/screenshots/car-now-playing.png" width="420"> |
+| Weather pill, scrolling news ticker and a clear clock over the animated scene / كبسولة الطقس وشريط الأخبار والساعة الشفافة فوق المشهد المتحرك | The hero card follows the current playback / بطاقة التشغيل تتابع ما يعمل الآن |
 
-| Channel list / قائمة القنوات | Live playback / تشغيل مباشر |
+| Live TV categories / تصنيفات البث المباشر | Channel list / قائمة القنوات |
 |---|---|
-| <img src="docs/screenshots/car-live-channels.png" width="420"> | <img src="docs/screenshots/car-live-playing.png" width="420"> |
-| Tap a channel to tune it / اضغط على القناة للتشغيل | Full-screen live channel / قناة مباشرة بملء الشاشة |
+| <img src="docs/screenshots/car-live-categories.png" width="420"> | <img src="docs/screenshots/car-live-channels.png" width="420"> |
+| Category-first browsing for huge providers / تصفح بالتصنيفات للمزوّدين الكبار | Tap a channel to tune it / اضغط على القناة للتشغيل |
 
-| Player chrome / أدوات المشغّل | Movie playback / تشغيل فيلم |
+| Live playback / تشغيل مباشر | Movie playback / تشغيل فيلم |
 |---|---|
-| <img src="docs/screenshots/car-player-chrome.png" width="420"> | <img src="docs/screenshots/car-movie-player.png" width="420"> |
-| Previous / next channel (⏮ ⏭), fit, split, fullscreen / القناة السابقة والتالية وملء الشاشة | Movies and series play with the same controls / الأفلام والمسلسلات بنفس الأدوات |
+| <img src="docs/screenshots/car-live-playing.png" width="420"> | <img src="docs/screenshots/car-movie-player.png" width="420"> |
+| Full-screen live channel / قناة مباشرة بملء الشاشة | Movies and series play with the same controls / الأفلام والمسلسلات بنفس الأدوات |
+
+| Player chrome / أدوات المشغّل | Fullscreen chips / أزرار ملء الشاشة |
+|---|---|
+| <img src="docs/screenshots/car-player-chrome.png" width="420"> | <img src="docs/screenshots/car-fullscreen-chips.png" width="420"> |
+| Previous / next channel (⏮ ⏭), fit, split, fullscreen / القناة السابقة والتالية وملء الشاشة | ‹ back to the app, ⚙ show the controls / ‹ عودة إلى التطبيق، ⚙ إظهار الأدوات |
 
 | YouTube / يوتيوب | News & weather / الأخبار والطقس |
 |---|---|
@@ -49,7 +60,9 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 
 ## Features / المميزات
 
-- Car-first interface: left rail (Home, Live TV, Movies & Series, YouTube, Offline videos, News & weather), a dashboard with now playing, clock and a news ticker, and a full-screen player.
+- Car-first interface: left rail (Home, Live TV, Movies & Series, YouTube, Offline videos, News & weather), a dashboard with an animated weather scene, a scrolling news ticker that follows the interface language, a clock and now playing, and a full-screen player with quick back and controls chips.
+- Clock colour options, including a fully transparent Clear theme that shows the animated scene behind the clock.
+- Appearance setting: Day, Night, or Automatic (follows the car and phone mode, with night from 19:00 to 06:00).
 - IPTV with Xtream Codes or M3U sources: live channels, movies, series and episodes.
 - Category-first browsing for providers with very large catalogs, plus in-car search with an on-screen keyboard.
 - Favourites and downloads kept on the phone.
@@ -63,7 +76,9 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - English, Arabic and German interface, including right-to-left layout for Arabic.
 - In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
 
-- واجهة مصممة للسيارة أولًا: شريط جانبي (الرئيسية، البث المباشر، الأفلام والمسلسلات، يوتيوب، فيديوهات الهاتف، الأخبار والطقس)، ولوحة رئيسية تعرض التشغيل الحالي والساعة وشريط أخبار، ومشغّل بملء الشاشة.
+- واجهة مصممة للسيارة أولًا: شريط جانبي (الرئيسية، البث المباشر، الأفلام والمسلسلات، يوتيوب، فيديوهات الهاتف، الأخبار والطقس)، ولوحة رئيسية بمشهد طقس متحرك وشريط أخبار يتبع لغة الواجهة وساعة والتشغيل الحالي، ومشغّل بملء الشاشة بأزرار سريعة للعودة والأدوات.
+- ألوان متعددة للساعة، منها لون "Clear" الشفاف تمامًا الذي يعرض المشهد المتحرك خلف الساعة.
+- إعداد المظهر: نهاري أو ليلي أو تلقائي (حسب وضع السيارة والهاتف، ويكون ليليًا من 19:00 حتى 06:00).
 - IPTV عبر Xtream Codes أو روابط M3U: قنوات مباشرة وأفلام ومسلسلات وحلقات.
 - تصفح حسب التصنيف للمزوّدين ذوي المكتبات الضخمة، مع بحث داخل السيارة ولوحة مفاتيح على الشاشة.
 - المفضلة والتنزيلات محفوظة على الهاتف.

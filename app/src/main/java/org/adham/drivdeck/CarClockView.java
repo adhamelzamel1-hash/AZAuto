@@ -22,28 +22,52 @@ public final class CarClockView extends View {
     }
 
     private static final String[] THEME_NAMES = {
-            "Midnight", "Ember", "Forest", "Ocean", "Mono", "Rose", "Gold", "Violet"
+            "Midnight", "Ember", "Forest", "Ocean", "Mono", "Rose", "Gold", "Violet", "Clear"
     };
+    private static final int THEME_CLEAR = 8;
     private static final int[] THEME_BG_TOP = {
             0xFF0B1220, 0xFF201305, 0xFF0B1B10, 0xFF081625,
-            0xFF161616, 0xFF1F0A14, 0xFF1C1606, 0xFF150C24
+            0xFF161616, 0xFF1F0A14, 0xFF1C1606, 0xFF150C24,
+            0x00000000
     };
     private static final int[] THEME_BG_BOTTOM = {
             0xFF060A13, 0xFF0C0703, 0xFF050D07, 0xFF040B14,
-            0xFF0A0A0A, 0xFF0D0408, 0xFF0D0A03, 0xFF090512
+            0xFF0A0A0A, 0xFF0D0408, 0xFF0D0A03, 0xFF090512,
+            0x00000000
     };
     private static final int[] THEME_ACCENT = {
             0xFF3DDCFF, 0xFFFFB454, 0xFF5DFF9E, 0xFF4D9BFF,
-            0xFFE5E7EB, 0xFFFF6E8F, 0xFFF5C542, 0xFFB388FF
+            0xFFE5E7EB, 0xFFFF6E8F, 0xFFF5C542, 0xFFB388FF,
+            0xFF7DE9FF
     };
     private static final int[] THEME_TEXT = {
             0xFFE8F2FF, 0xFFFFF2E0, 0xFFE6FFF0, 0xFFE6F0FF,
-            0xFFF5F5F5, 0xFFFFE8EE, 0xFFFFF7DF, 0xFFF1E9FF
+            0xFFF5F5F5, 0xFFFFE8EE, 0xFFFFF7DF, 0xFFF1E9FF,
+            0xFFFFFFFF
     };
     private static final int[] THEME_MUTED = {
             0xFF7A8CA6, 0xFF9A7A55, 0xFF6E937A, 0xFF5F7BA6,
-            0xFF8A8A8A, 0xFF9E6577, 0xFF9C8355, 0xFF8770A8
+            0xFF8A8A8A, 0xFF9E6577, 0xFF9C8355, 0xFF8770A8,
+            0xFFC3CFDD
     };
+
+    private static final int[] DAY_BG_TOP = {
+            0xFFF7FAFF, 0xFFFFF8EF, 0xFFF4FBF5, 0xFFF5F9FF,
+            0xFFFCFCFC, 0xFFFFF7F9, 0xFFFFFCF2, 0xFFF9F6FF,
+            0x00000000
+    };
+    private static final int[] DAY_BG_BOTTOM = {
+            0xFFE3EDF9, 0xFFFBE8D3, 0xFFDDF0E1, 0xFFDEEAFA,
+            0xFFE8E8E8, 0xFFFADDE4, 0xFFF6ECC9, 0xFFECE4FB,
+            0x00000000
+    };
+    private static final int[] DAY_ACCENT = {
+            0xFF0369A1, 0xFFB45309, 0xFF047857, 0xFF1D4ED8,
+            0xFF111827, 0xFFBE123C, 0xFFA16207, 0xFF6D28D9,
+            0xFF0369A1
+    };
+    private static final int DAY_TEXT = 0xFF0B1220;
+    private static final int DAY_MUTED = 0xFF47576E;
 
     private static final String[] ANALOG_FACES = {
             "Classic", "Minimal", "Roman", "Pilot", "Rings", "Neon"
@@ -184,15 +208,31 @@ public final class CarClockView extends View {
     }
 
     private int accent() {
-        return THEME_ACCENT[theme];
+        return Theme.isDark(getContext()) ? THEME_ACCENT[theme] : DAY_ACCENT[theme];
     }
 
     private int textColor() {
-        return THEME_TEXT[theme];
+        return Theme.isDark(getContext()) ? THEME_TEXT[theme] : DAY_TEXT;
     }
 
     private int muted() {
-        return THEME_MUTED[theme];
+        return Theme.isDark(getContext()) ? THEME_MUTED[theme] : DAY_MUTED;
+    }
+
+    private int bgTop() {
+        if (theme == THEME_CLEAR) {
+            return 0x00000000;
+        }
+        return Theme.isDark(getContext())
+                ? withAlpha(THEME_BG_TOP[theme], 0xE8) : withAlpha(DAY_BG_TOP[theme], 0xF0);
+    }
+
+    private int bgBottom() {
+        if (theme == THEME_CLEAR) {
+            return 0x00000000;
+        }
+        return Theme.isDark(getContext())
+                ? withAlpha(THEME_BG_BOTTOM[theme], 0xE8) : withAlpha(DAY_BG_BOTTOM[theme], 0xF0);
     }
 
     @Override
@@ -208,7 +248,7 @@ public final class CarClockView extends View {
         paint.reset();
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(new LinearGradient(0, 0, 0, h,
-                THEME_BG_TOP[theme], THEME_BG_BOTTOM[theme], Shader.TileMode.CLAMP));
+                bgTop(), bgBottom(), Shader.TileMode.CLAMP));
         canvas.drawRoundRect(bounds, radius, radius, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
@@ -277,12 +317,12 @@ public final class CarClockView extends View {
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setColor(pilot ? 0xFFF5F5F5 : textColor());
+        paint.setColor(textColor());
         paint.setStrokeWidth(dp(6.5f));
         canvas.drawLine(cx, cy, cx + (float) Math.sin(Math.toRadians(hourAngle)) * radius * 0.48f,
                 cy - (float) Math.cos(Math.toRadians(hourAngle)) * radius * 0.48f, paint);
         paint.setStrokeWidth(dp(4.2f));
-        paint.setColor(neon ? accent() : (pilot ? 0xFFF5F5F5 : textColor()));
+        paint.setColor(neon ? accent() : textColor());
         canvas.drawLine(cx, cy, cx + (float) Math.sin(Math.toRadians(minuteAngle)) * radius * 0.70f,
                 cy - (float) Math.cos(Math.toRadians(minuteAngle)) * radius * 0.70f, paint);
         paint.setStrokeWidth(dp(1.8f));
