@@ -544,6 +544,7 @@ public final class CarMediaBrowser {
 
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        stopNewsTicker();
         executor.shutdownNow();
         hideYouTubeFullscreen();
         if (youtubeSiteWeb != null) {

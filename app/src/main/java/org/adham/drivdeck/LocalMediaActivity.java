@@ -133,6 +133,7 @@ public final class LocalMediaActivity extends LocaleActivity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (client != null) {
             client.release();
         }

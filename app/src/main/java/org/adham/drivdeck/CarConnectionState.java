@@ -92,17 +92,24 @@ public final class CarConnectionState {
         InetAddress gateway = findGateway(properties);
         if (gateway == null) {
             probing.remove(networkHandle);
-            probeResults.put(networkHandle, new ProbeResult(false, System.currentTimeMillis()));
+            recordProbe(networkHandle, false);
             return;
         }
         executor.execute(() -> {
             try {
                 boolean reachable = probeGateway(network, gateway);
-                probeResults.put(networkHandle, new ProbeResult(reachable, System.currentTimeMillis()));
+                recordProbe(networkHandle, reachable);
             } finally {
                 probing.remove(networkHandle);
             }
         });
+    }
+
+    private static void recordProbe(long networkHandle, boolean reachable) {
+        long now = System.currentTimeMillis();
+        probeResults.entrySet().removeIf(
+                entry -> now - entry.getValue().checkedAt > PROBE_CACHE_MS);
+        probeResults.put(networkHandle, new ProbeResult(reachable, now));
     }
 
     private static InetAddress findGateway(LinkProperties properties) {

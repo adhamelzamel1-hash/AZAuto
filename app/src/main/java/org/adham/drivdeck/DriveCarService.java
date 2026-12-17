@@ -12,6 +12,17 @@ public final class DriveCarService extends CarActivityService {
     private static final long AUTO_START_DELAY_MS = 1_200;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable autoStart = () -> {
+        if (!AutoStart.isEnabled(this) || CarSessionState.carVisible) {
+            return;
+        }
+        new CarProjectionLauncher(this, DriveCarActivity.class).start((success, status) -> {
+            CarDiagnostics.log(this, "auto-start " + status);
+            if (success) {
+                CarSessionState.lastCarMessage = "Auto-started on connection";
+            }
+        });
+    };
 
     @Override
     public void onCreate() {
@@ -59,6 +70,7 @@ public final class DriveCarService extends CarActivityService {
     @Override
     public boolean onUnbind(Intent intent) {
         CarDiagnostics.log(this, "DriveCarService.onUnbind");
+        handler.removeCallbacks(autoStart);
         CarSessionState.serviceBound = false;
         CarSessionState.carVisible = false;
         CarSessionState.lastCarMessage = "Car service unbound";
@@ -68,6 +80,7 @@ public final class DriveCarService extends CarActivityService {
     @Override
     public void onDestroy() {
         CarDiagnostics.log(this, "DriveCarService.onDestroy");
+        handler.removeCallbacks(autoStart);
         CarSessionState.serviceBound = false;
         CarSessionState.carVisible = false;
         CarSessionState.lastCarMessage = "Car service stopped";
@@ -78,16 +91,7 @@ public final class DriveCarService extends CarActivityService {
         if (!AutoStart.isEnabled(this)) {
             return;
         }
-        handler.postDelayed(() -> {
-            if (!AutoStart.isEnabled(this) || CarSessionState.carVisible) {
-                return;
-            }
-            new CarProjectionLauncher(this, DriveCarActivity.class).start((success, status) -> {
-                CarDiagnostics.log(this, "auto-start " + status);
-                if (success) {
-                    CarSessionState.lastCarMessage = "Auto-started on connection";
-                }
-            });
-        }, AUTO_START_DELAY_MS);
+        handler.removeCallbacks(autoStart);
+        handler.postDelayed(autoStart, AUTO_START_DELAY_MS);
     }
 }

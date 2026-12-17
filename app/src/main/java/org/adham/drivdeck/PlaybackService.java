@@ -2,8 +2,11 @@ package org.adham.drivdeck;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
@@ -19,8 +22,20 @@ import androidx.media3.session.MediaSessionService;
 
 @OptIn(markerClass = UnstableApi.class)
 public final class PlaybackService extends MediaSessionService {
+    private static final String TAG = "AZFocus";
+    private static final long RECLAIM_DELAY_MS = 400;
+    private static final int MAX_RECLAIMS = 6;
+    private static final float DUCK_FACTOR = 0.25f;
+
     private ExoPlayer player;
     private MediaSession session;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
+    private boolean hasFocus;
+    private boolean transientPause;
+    private boolean ducked;
+    private float volumeBeforeDuck = 1f;
+    private int reclaims;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable connectionWatchdog = new Runnable() {
         @Override
@@ -33,6 +48,82 @@ public final class PlaybackService extends MediaSessionService {
             handler.postDelayed(this, 1000);
         }
     };
+    private final Runnable reclaim = () -> {
+        if (!wantsPlayback()) {
+            return;
+        }
+        if (!CarConnectionState.isConnected(PlaybackService.this) || reclaims >= MAX_RECLAIMS) {
+            player.pause();
+            return;
+        }
+        reclaims++;
+        int result = audioManager.requestAudioFocus(focusRequest);
+        Log.d(TAG, "reclaim focus: " + result + " attempt " + reclaims);
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            hasFocus = true;
+        } else {
+            player.pause();
+        }
+    };
+    private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
+        switch (focusChange) {
+            case AudioManager.AUDIOFOCUS_GAIN:
+                hasFocus = true;
+                if (ducked) {
+                    ducked = false;
+                    player.setVolume(volumeBeforeDuck);
+                }
+                if (transientPause) {
+                    transientPause = false;
+                    player.play();
+                }
+                break;
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                hasFocus = false;
+                if (wantsPlayback()) {
+                    transientPause = true;
+                    player.pause();
+                }
+                break;
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+                if (!ducked) {
+                    ducked = true;
+                    volumeBeforeDuck = player.getVolume();
+                    player.setVolume(volumeBeforeDuck * DUCK_FACTOR);
+                }
+                break;
+            case AudioManager.AUDIOFOCUS_LOSS:
+                hasFocus = false;
+                if (wantsPlayback() && CarConnectionState.isConnected(PlaybackService.this)) {
+                    Log.d(TAG, "focus stolen while playing on car, reclaiming");
+                    handler.removeCallbacks(reclaim);
+                    handler.postDelayed(reclaim, RECLAIM_DELAY_MS);
+                } else if (wantsPlayback()) {
+                    transientPause = false;
+                    player.pause();
+                }
+                break;
+        }
+    };
+    private final Player.Listener playerListener = new Player.Listener() {
+        @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (playWhenReady) {
+                reclaims = 0;
+                transientPause = false;
+                ensureFocus();
+            } else if (!transientPause) {
+                abandonFocus();
+            }
+        }
+
+        @Override
+        public void onPlaybackStateChanged(int playbackState) {
+            if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                abandonFocus();
+            }
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -42,14 +133,27 @@ public final class PlaybackService extends MediaSessionService {
                 .setAllowCrossProtocolRedirects(false);
         DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(
                 this, httpFactory);
+        audioManager = getSystemService(AudioManager.class);
+        if (audioManager != null) {
+            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
+                            .build())
+                    .setAcceptsDelayedFocusGain(false)
+                    .setWillPauseWhenDucked(false)
+                    .setOnAudioFocusChangeListener(focusListener, handler)
+                    .build();
+        }
         player = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(), true)
+                        .build(), false)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
+        player.addListener(playerListener);
         PendingIntent openApp = PendingIntent.getActivity(
                 this,
                 0,
@@ -77,6 +181,11 @@ public final class PlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(connectionWatchdog);
+        handler.removeCallbacks(reclaim);
+        if (player != null) {
+            player.removeListener(playerListener);
+        }
+        abandonFocus();
         if (session != null) {
             session.release();
         }
@@ -84,5 +193,37 @@ public final class PlaybackService extends MediaSessionService {
             player.release();
         }
         super.onDestroy();
+    }
+
+    private boolean wantsPlayback() {
+        if (player == null) {
+            return false;
+        }
+        int state = player.getPlaybackState();
+        return player.getPlayWhenReady()
+                && state != Player.STATE_IDLE
+                && state != Player.STATE_ENDED;
+    }
+
+    private void ensureFocus() {
+        if (hasFocus || focusRequest == null || audioManager == null) {
+            return;
+        }
+        int result = audioManager.requestAudioFocus(focusRequest);
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            hasFocus = true;
+        }
+    }
+
+    private void abandonFocus() {
+        handler.removeCallbacks(reclaim);
+        if (hasFocus && focusRequest != null && audioManager != null) {
+            audioManager.abandonAudioFocusRequest(focusRequest);
+        }
+        hasFocus = false;
+        if (ducked && player != null) {
+            ducked = false;
+            player.setVolume(volumeBeforeDuck);
+        }
     }
 }

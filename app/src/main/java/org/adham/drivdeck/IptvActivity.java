@@ -1165,6 +1165,7 @@ public final class IptvActivity extends LocaleActivity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
         if (client != null) {
             client.release();

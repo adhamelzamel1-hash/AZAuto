@@ -352,6 +352,7 @@ public final class DriveCarActivity extends CarActivity {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (client != null) {
             MediaController controller = client.get();
             if (controller != null) {

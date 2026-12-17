@@ -1,7 +1,7 @@
 {
-  "versionCode": 39,
-  "versionName": "0.7.26",
-  "apk": "AZAuto-0.7.26.apk",
-  "sha256": "2b245cfe6623211e313ee3fcf1ba35df0a185c5c1a7dd1335d410655d6fd939f",
-  "notes": "Simpler car home with one large scrolling news ticker, a weather pill that shows the real city from the phone's location, and ticker direction that follows the interface language. New Clear clock colour shows the animated weather scene behind the clock, and a new Appearance setting adds Day, Night and Automatic modes (night 19:00-06:00). The fullscreen player gains quick back and controls chips."
+  "versionCode": 40,
+  "versionName": "0.7.27",
+  "apk": "AZAuto-0.7.27.apk",
+  "sha256": "0f7cade916cdfea3e246d51cad5b697b05ebbc8d02fa8b9f797966ac8cd435ca",
+  "notes": "Playback on the car keeps its sound: if another app such as Spotify starts playing, AZAuto takes the audio back so your video or channel keeps playing and the other app pauses. Calls and alerts still pause and resume, and voice prompts only lower the volume. Pausing or stopping in AZAuto lets other apps play normally again. Also fixed memory leaks: car connection checks no longer pile up, and timers, animations and callbacks are released when the car screen or setup screens close."
 }

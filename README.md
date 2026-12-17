@@ -6,21 +6,15 @@ AZAuto is an Android Auto app that puts IPTV (live TV, movies, series), official
 
 AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة والأفلام والمسلسلات، ومقاطع يوتيوب الرسمية، وفيديوهات هاتفك، والأخبار والطقس على شاشة السيارة. الهاتف هو مصدر الوسائط ولوحة الإعداد، وشاشة السيارة هي الواجهة المخصصة للسائق.
 
-## What's new in 0.7.26 / الجديد في 0.7.26
+## What's new in 0.7.27 / الجديد في 0.7.27
 
-- Simpler car home: one larger scrolling news ticker replaces the duplicate news and weather cards, and the weather pill now shows your real city from the phone's location.
-- The ticker follows the interface language: Arabic scrolls from left to right, every other language from right to left.
-- New "Clear" clock colour — fully transparent, so the animated weather scene shows behind the clock.
-- Fullscreen player chips: ‹ returns to the app while the video keeps playing, ⚙ brings the controls back.
-- New Appearance setting on the phone — Day, Night, or Automatic (follows the car and phone mode, with night from 19:00 to 06:00).
-- The home now-playing card shows a single AZAUTO label instead of two.
+- Playback on the car keeps its sound: if another app such as Spotify starts playing, AZAuto takes the audio back so your video or channel keeps playing and the other app pauses.
+- Calls and alerts still pause the video and resume it afterwards, and voice prompts only lower the volume temporarily. Pausing or stopping in AZAuto lets other apps play normally again.
+- Fixed memory leaks: car connection checks no longer pile up over time, and timers, animations and callbacks are released when the car screen or setup screens close.
 
-- شاشة رئيسية أبسط في السيارة: شريط أخبار متحرك أكبر بدل بطاقات الأخبار والطقس المكررة، وكبسولة الطقس تعرض مدينتك الحقيقية من موقع الهاتف.
-- شريط الأخبار يتبع لغة الواجهة: العربية من اليسار إلى اليمين، وبقية اللغات من اليمين إلى اليسار.
-- لون ساعة جديد "Clear" شفاف تمامًا لعرض المشهد المتحرك للطقس خلف الساعة.
-- أزرار سريعة في وضع ملء الشاشة: ‹ يعود إلى التطبيق والفيديو مستمر، و⚙ يعيد أدوات التحكم.
-- إعداد جديد للمظهر على الهاتف — نهاري أو ليلي أو تلقائي (حسب وضع السيارة والهاتف، ويكون ليليًا من 19:00 حتى 06:00).
-- بطاقة التشغيل في الرئيسية تعرض علامة AZAUTO مرة واحدة بدل مرتين.
+- التشغيل في السيارة يحتفظ بصوته: إذا بدأ تطبيق آخر مثل سبوتيفاي التشغيل، يستعيد AZAuto الصوت فيستمر الفيديو أو القناة بينما يتوقف التطبيق الآخر مؤقتًا.
+- المكالمات والتنبيهات ما زالت توقف الفيديو ثم تستأنفه بعده، والتنبيهات الصوتية تخفض الصوت مؤقتًا فقط. الإيقاف المؤقت أو الكامل في AZAuto يسمح للتطبيقات الأخرى بالتشغيل من جديد.
+- إصلاح تسريبات الذاكرة: فحوصات اتصال السيارة لم تعد تتراكم مع الوقت، والمؤقتات والحركات والاستدعاءات تُحرَّر عند إغلاق شاشة السيارة وشاشات الإعداد.
 
 ## Screenshots / لقطات الشاشة
 

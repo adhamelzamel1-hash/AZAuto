@@ -21,8 +21,8 @@ android {
         applicationId 'org.adham.drivdeck'
         minSdk 30
         targetSdk 36
-        versionCode 39
-        versionName '0.7.26'
+        versionCode 40
+        versionName '0.7.27'
     }
 
     signingConfigs {
