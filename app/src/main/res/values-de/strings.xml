@@ -496,4 +496,24 @@
     <string name="iptv_fav_group_moved_channel">In die andere Gruppe verschoben</string>
     <string name="iptv_fav_group_not_member">Dieser Favorit ist nicht in der ausgewählten Gruppe</string>
     <string name="iptv_fav_group_delete_confirm">Gruppe \"%1$s\" löschen? Ihre Favoriten werden nicht gelöscht.</string>
+    <string name="iptv_org_multi_select">Mehrere Sender auswählen</string>
+    <string name="iptv_org_multi_hint">Tippen Sie Sender an, um mehrere zu markieren, und blenden Sie sie dann gemeinsam aus oder heften Sie sie an.</string>
+    <string name="iptv_org_selected_count">%1$d Sender ausgewählt</string>
+    <string name="iptv_org_hide_selected">Ausgewählte ausblenden</string>
+    <string name="iptv_org_show_selected">Ausgewählte einblenden</string>
+    <string name="iptv_org_pin_selected">Ausgewählte anheften</string>
+    <string name="iptv_org_unpin_selected">Anheftung lösen</string>
+    <string name="iptv_org_channels_hidden">Ausgewählte Sender ausgeblendet</string>
+    <string name="iptv_org_channels_shown">Ausgewählte Sender eingeblendet</string>
+    <string name="iptv_org_channels_pinned">Ausgewählte Sender angeheftet</string>
+    <string name="iptv_org_channels_unpinned">Anheftung der ausgewählten Sender gelöst</string>
+    <string name="iptv_org_select_none">Wählen Sie zuerst mindestens ein Element aus</string>
+    <string name="iptv_org_category_multi">Kategorien auswählen</string>
+    <string name="iptv_org_hidden_tag">ausgeblendet</string>
+    <string name="iptv_org_categories_updated">Ausgewählte Kategorien aktualisiert</string>
+    <string name="iptv_org_channel_quality">Senderqualität</string>
+    <string name="iptv_org_quality_need_group">Aktivieren Sie „Doppelte Sender gruppieren“ (Live), um eine Senderqualität zu wählen</string>
+    <string name="iptv_org_no_quality_versions">Für diesen Sender gibt es keine Qualitätsversionen zur Auswahl</string>
+    <string name="iptv_org_quality_saved">Senderqualität gespeichert</string>
+    <string name="iptv_org_quality_reset">Senderqualität auf Anbietervorgabe zurückgesetzt</string>
 </resources>

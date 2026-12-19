@@ -496,4 +496,24 @@
     <string name="iptv_fav_group_moved_channel">تم النقل إلى المجموعة الأخرى</string>
     <string name="iptv_fav_group_not_member">هذا العنصر ليس ضمن المجموعة المحددة</string>
     <string name="iptv_fav_group_delete_confirm">هل تريد حذف المجموعة \"%1$s\"؟ لن يتم حذف المفضلة.</string>
+    <string name="iptv_org_multi_select">تحديد عدة قنوات</string>
+    <string name="iptv_org_multi_hint">اضغط على القنوات لتحديد عدة قنوات ثم أخفها أو ثبّتها معًا.</string>
+    <string name="iptv_org_selected_count">تم تحديد %1$d قناة</string>
+    <string name="iptv_org_hide_selected">إخفاء المحدد</string>
+    <string name="iptv_org_show_selected">إظهار المحدد</string>
+    <string name="iptv_org_pin_selected">تثبيت المحدد</string>
+    <string name="iptv_org_unpin_selected">إلغاء تثبيت المحدد</string>
+    <string name="iptv_org_channels_hidden">تم إخفاء القنوات المحددة</string>
+    <string name="iptv_org_channels_shown">تم إظهار القنوات المحددة</string>
+    <string name="iptv_org_channels_pinned">تم تثبيت القنوات المحددة</string>
+    <string name="iptv_org_channels_unpinned">تم إلغاء تثبيت القنوات المحددة</string>
+    <string name="iptv_org_select_none">حدد عنصرًا واحدًا على الأقل أولًا</string>
+    <string name="iptv_org_category_multi">تحديد تصنيفات</string>
+    <string name="iptv_org_hidden_tag">مخفي</string>
+    <string name="iptv_org_categories_updated">تم تحديث التصنيفات المحددة</string>
+    <string name="iptv_org_channel_quality">جودة القناة</string>
+    <string name="iptv_org_quality_need_group">فعّل تجميع القنوات المكررة (البث المباشر) لاختيار جودة قناة</string>
+    <string name="iptv_org_no_quality_versions">هذه القناة ليس لها إصدارات جودة للاختيار منها</string>
+    <string name="iptv_org_quality_saved">تم حفظ جودة القناة</string>
+    <string name="iptv_org_quality_reset">تمت إعادة جودة القناة إلى افتراضي المزود</string>
 </resources>

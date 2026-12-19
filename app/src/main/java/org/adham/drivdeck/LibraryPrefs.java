@@ -121,9 +121,51 @@ public final class LibraryPrefs {
         mutateSet(context, id, "hidden", channelId, hidden);
     }
 
+    public static void setChannelsHidden(Context context, String id, List<String> channelIds,
+                                         boolean hidden) {
+        if (id == null || id.isEmpty() || channelIds == null || channelIds.isEmpty()) {
+            return;
+        }
+        JSONObject data = source(context, id);
+        Set<String> set = readSet(data, "hidden");
+        for (String channelId : channelIds) {
+            if (channelId == null || channelId.isEmpty()) {
+                continue;
+            }
+            if (hidden) {
+                set.add(channelId);
+            } else {
+                set.remove(channelId);
+            }
+        }
+        writeList(data, "hidden", new ArrayList<>(set));
+        store(context, id, data);
+    }
+
     public static void setCategoryHidden(Context context, String id, String categoryId,
                                          boolean hidden) {
         mutateSet(context, id, "hiddenCategories", categoryId, hidden);
+    }
+
+    public static void setCategoriesHidden(Context context, String id, List<String> categoryIds,
+                                           boolean hidden) {
+        if (id == null || id.isEmpty() || categoryIds == null || categoryIds.isEmpty()) {
+            return;
+        }
+        JSONObject data = source(context, id);
+        Set<String> set = readSet(data, "hiddenCategories");
+        for (String categoryId : categoryIds) {
+            if (categoryId == null || categoryId.isEmpty()) {
+                continue;
+            }
+            if (hidden) {
+                set.add(categoryId);
+            } else {
+                set.remove(categoryId);
+            }
+        }
+        writeList(data, "hiddenCategories", new ArrayList<>(set));
+        store(context, id, data);
     }
 
     public static void setChannelRename(Context context, String id, String channelId,
@@ -146,11 +188,34 @@ public final class LibraryPrefs {
     }
 
     public static void setPinned(Context context, String id, String channelId, boolean pinned) {
+        if (channelId == null || channelId.isEmpty()) {
+            return;
+        }
         JSONObject data = source(context, id);
         List<String> list = readList(data, "pinned");
         list.remove(channelId);
         if (pinned) {
             list.add(channelId);
+        }
+        writeList(data, "pinned", list);
+        store(context, id, data);
+    }
+
+    public static void setPinned(Context context, String id, List<String> channelIds,
+                                 boolean pinned) {
+        if (id == null || id.isEmpty() || channelIds == null || channelIds.isEmpty()) {
+            return;
+        }
+        JSONObject data = source(context, id);
+        List<String> list = readList(data, "pinned");
+        for (String channelId : channelIds) {
+            if (channelId == null || channelId.isEmpty()) {
+                continue;
+            }
+            list.remove(channelId);
+            if (pinned) {
+                list.add(channelId);
+            }
         }
         writeList(data, "pinned", list);
         store(context, id, data);

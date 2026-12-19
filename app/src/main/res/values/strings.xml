@@ -496,4 +496,24 @@
     <string name="iptv_fav_group_moved_channel">Moved to the other group</string>
     <string name="iptv_fav_group_not_member">This favourite is not in the selected group</string>
     <string name="iptv_fav_group_delete_confirm">Delete the group \"%1$s\"? Your favourites are not deleted.</string>
+    <string name="iptv_org_multi_select">Select multiple channels</string>
+    <string name="iptv_org_multi_hint">Tap channels to tick several, then hide or pin them together.</string>
+    <string name="iptv_org_selected_count">%1$d channels selected</string>
+    <string name="iptv_org_hide_selected">Hide selected</string>
+    <string name="iptv_org_show_selected">Show selected</string>
+    <string name="iptv_org_pin_selected">Pin selected</string>
+    <string name="iptv_org_unpin_selected">Unpin selected</string>
+    <string name="iptv_org_channels_hidden">Selected channels hidden</string>
+    <string name="iptv_org_channels_shown">Selected channels shown</string>
+    <string name="iptv_org_channels_pinned">Selected channels pinned</string>
+    <string name="iptv_org_channels_unpinned">Selected channels unpinned</string>
+    <string name="iptv_org_select_none">Select at least one item first</string>
+    <string name="iptv_org_category_multi">Select categories</string>
+    <string name="iptv_org_hidden_tag">hidden</string>
+    <string name="iptv_org_categories_updated">Selected categories updated</string>
+    <string name="iptv_org_channel_quality">Channel quality</string>
+    <string name="iptv_org_quality_need_group">Turn on Group duplicate channels (Live) to choose a channel quality</string>
+    <string name="iptv_org_no_quality_versions">This channel has no quality versions to choose from</string>
+    <string name="iptv_org_quality_saved">Channel quality saved</string>
+    <string name="iptv_org_quality_reset">Channel quality reset to provider default</string>
 </resources>
