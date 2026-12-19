@@ -1990,8 +1990,31 @@ public final class CarMediaBrowser {
             showIptvCategories(requested);
             return;
         }
+        if (requested == IptvMode.FAVOURITES
+                && !LibraryPrefs.loadFavouriteGroups(activity).isEmpty()) {
+            showFavouriteGroupCategories();
+            return;
+        }
         iptvCategory = null;
         loadIptvList(requested, null);
+    }
+
+    private void showFavouriteGroupCategories() {
+        iptvStage = IptvStage.CATEGORIES;
+        iptvMode = IptvMode.FAVOURITES;
+        iptvCategory = null;
+        iptvLoadGeneration++;
+        iptvItemsAll.clear();
+        iptvItemsLower.clear();
+        updateIptvSearchVisibility();
+        resetIptvTitle();
+        iptvCategories.clear();
+        for (FavouriteGroups.Group group : LibraryPrefs.loadFavouriteGroups(activity)) {
+            iptvCategories.add(new IptvParser.Category(FavouriteGroups.PREFIX + group.id,
+                    group.name));
+        }
+        iptvCategoriesKey = "favgroups";
+        renderIptvCategories();
     }
 
     private void showIptvCategories(IptvMode mode) {
@@ -2250,9 +2273,17 @@ public final class CarMediaBrowser {
                     case SERIES:
                         loaded.addAll(network.loadSeries(source, categoryId, counter));
                         break;
-                    case FAVOURITES:
-                        loaded.addAll(repository.loadFavourites());
+                    case FAVOURITES: {
+                        List<IptvRepository.Favourite> favourites = repository.loadFavourites();
+                        if (categoryId != null && categoryId.startsWith(FavouriteGroups.PREFIX)) {
+                            List<String> keys = FavouriteGroups.keysOf(
+                                    LibraryPrefs.loadFavouriteGroups(activity),
+                                    categoryId.substring(FavouriteGroups.PREFIX.length()));
+                            favourites = FavouriteGroups.members(favourites, keys);
+                        }
+                        loaded.addAll(favourites);
                         break;
+                    }
                     case DOWNLOADS:
                         loaded.addAll(repository.loadDownloads());
                         break;
@@ -2300,13 +2331,14 @@ public final class CarMediaBrowser {
     }
 
     private void loadCategoryItems(IptvMode mode, IptvParser.Category category) {
-        if (currentSource == null) {
+        if (currentSource == null && mode != IptvMode.FAVOURITES) {
             return;
         }
         iptvMode = mode;
         iptvCategory = category;
         iptvTitle.setText(category.name);
-        iptvSubtitle.setText(currentSource.name);
+        iptvSubtitle.setText(currentSource != null ? currentSource.name
+                : activity.getString(R.string.iptv_load_favourites));
         loadIptvList(mode, category.id.isEmpty() ? null : category.id);
     }
 

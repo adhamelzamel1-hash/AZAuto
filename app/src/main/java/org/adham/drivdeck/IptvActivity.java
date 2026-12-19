@@ -115,6 +115,7 @@ public final class IptvActivity extends LocaleActivity {
     private boolean organizeExpanded = false;
     private boolean loadingOrganize;
     private LinearLayout organizePanel;
+    private LinearLayout organizeChannelSection;
     private Button organizeToggle;
     private CheckBox groupDuplicatesInput;
     private Spinner preferredQualitySpinner;
@@ -125,6 +126,15 @@ public final class IptvActivity extends LocaleActivity {
     private Button pinChannelButton;
     private Button hideCategoryButton;
     private TextView organizeStatus;
+    private LinearLayout favouriteGroupPanel;
+    private Button favGroupNewButton;
+    private Button favGroupRenameButton;
+    private Button favGroupDeleteButton;
+    private Button favGroupUpButton;
+    private Button favGroupDownButton;
+    private Button favGroupAddButton;
+    private Button favGroupRemoveButton;
+    private Button favGroupMoveButton;
     private IptvParser.Channel selectedChannel;
     private IptvRepository.Favourite selectedFavourite;
     private IptvRepository.DownloadItem selectedDownload;
@@ -815,6 +825,7 @@ public final class IptvActivity extends LocaleActivity {
         executor.execute(() -> {
             try {
                 List<IptvRepository.Favourite> loaded = repository.loadFavourites();
+                List<FavouriteGroups.Group> groups = LibraryPrefs.loadFavouriteGroups(this);
                 List<IptvParser.Channel> channels = new ArrayList<>();
                 for (IptvRepository.Favourite favourite : loaded) {
                     channels.add(new IptvParser.Channel(favourite.mediaId, favourite.title,
@@ -828,7 +839,9 @@ public final class IptvActivity extends LocaleActivity {
                     favourites.clear();
                     favourites.addAll(loaded);
                     showChannels(channels, R.string.iptv_favourites_loaded);
-                    setCategories(new ArrayList<>(), R.string.iptv_all_favourites, false);
+                    setCategories(favouriteGroupCategories(groups), R.string.iptv_all_favourites,
+                            !groups.isEmpty());
+                    applyFilter();
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_load_failed,
@@ -956,12 +969,16 @@ public final class IptvActivity extends LocaleActivity {
         if (loadingCategories || position < 0 || position >= categories.size()) {
             return;
         }
+        String categoryId = categories.get(position).id;
+        selectedCategoryId = categoryId;
+        if (mode == Mode.FAVOURITES) {
+            applyFilter();
+            return;
+        }
         IptvSource source = selectedSource();
         if (source == null) {
             return;
         }
-        String categoryId = categories.get(position).id;
-        selectedCategoryId = categoryId;
         if (source.type == IptvSource.Type.M3U) {
             saveLastCategory(source, mode, categoryId);
             applyFilter();
@@ -1052,6 +1069,7 @@ public final class IptvActivity extends LocaleActivity {
         rebuildOrganizedChannels();
         clearSelection();
         applyFilter();
+        updateOrganizeVisibility();
         status.setText(getString(statusResource, channels.size()));
     }
 
@@ -1078,12 +1096,31 @@ public final class IptvActivity extends LocaleActivity {
                 ? categories.get(categoryIndex).id : "";
         IptvSource source = sourceIndex >= 0 && sourceIndex < sources.size()
                 ? sources.get(sourceIndex) : null;
+        java.util.Collection<String> favouriteGroupKeys = null;
+        if (mode == Mode.FAVOURITES && group.startsWith(FavouriteGroups.PREFIX)) {
+            favouriteGroupKeys = LibraryPrefs.favouriteGroupKeys(this,
+                    group.substring(FavouriteGroups.PREFIX.length()));
+            if (favouriteGroupKeys.isEmpty()) {
+                favouriteGroupKeys = null;
+                visibleChannels.clear();
+                channelAdapter.notifyDataSetChanged();
+                clearSelection();
+                return;
+            }
+        }
         visibleChannels.clear();
         for (IptvParser.Channel channel : organizedChannels) {
             if (!query.isEmpty() && !channel.name.toLowerCase(Locale.US).contains(query)) {
                 continue;
             }
-            if (source != null && source.type == IptvSource.Type.M3U
+            if (favouriteGroupKeys != null) {
+                IptvRepository.Favourite favourite = findFavourite(channel);
+                if (favourite == null || !favouriteGroupKeys.contains(favourite.key())) {
+                    continue;
+                }
+            }
+            if (mode != Mode.FAVOURITES && source != null
+                    && source.type == IptvSource.Type.M3U
                     && !group.isEmpty() && !channel.group.equals(group)) {
                 continue;
             }
@@ -1432,6 +1469,8 @@ public final class IptvActivity extends LocaleActivity {
                 return;
             }
             IptvRepository.Favourite removing = selectedFavourite;
+            LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.removeKeyEverywhere(
+                    LibraryPrefs.loadFavouriteGroups(this), removing.key()));
             List<IptvRepository.Favourite> updated = new ArrayList<>(favourites);
             updated.remove(removing);
             saveFavourites(updated, true);
@@ -1672,10 +1711,12 @@ public final class IptvActivity extends LocaleActivity {
         organizePanel = new LinearLayout(this);
         organizePanel.setOrientation(LinearLayout.VERTICAL);
         organizePanel.setPadding(0, dp(4), 0, dp(4));
+        organizeChannelSection = new LinearLayout(this);
+        organizeChannelSection.setOrientation(LinearLayout.VERTICAL);
 
         TextView hint = UiKit.muted(this, getString(R.string.iptv_organize_hint));
         hint.setPadding(0, 0, 0, dp(6));
-        organizePanel.addView(hint, UiKit.fullWidth(this));
+        organizeChannelSection.addView(hint, UiKit.fullWidth(this));
 
         groupDuplicatesInput = UiKit.checkBox(this,
                 getString(R.string.iptv_org_group_duplicates));
@@ -1691,15 +1732,15 @@ public final class IptvActivity extends LocaleActivity {
             loadOrganizeOptions(source.id);
             applyFilter();
         });
-        organizePanel.addView(groupDuplicatesInput, UiKit.fullWidth(this));
+        organizeChannelSection.addView(groupDuplicatesInput, UiKit.fullWidth(this));
         TextView groupHint = UiKit.muted(this,
                 getString(R.string.iptv_org_group_duplicates_hint));
         groupHint.setPadding(0, 0, 0, dp(6));
-        organizePanel.addView(groupHint, UiKit.fullWidth(this));
+        organizeChannelSection.addView(groupHint, UiKit.fullWidth(this));
 
         TextView qualityLabel = UiKit.muted(this, getString(R.string.iptv_org_preferred_quality));
         qualityLabel.setPadding(0, dp(4), 0, dp(4));
-        organizePanel.addView(qualityLabel, UiKit.fullWidth(this));
+        organizeChannelSection.addView(qualityLabel, UiKit.fullWidth(this));
         preferredQualitySpinner = UiKit.spinner(this);
         List<String> qualityLabels = new ArrayList<>();
         for (int label : QUALITY_LABELS) {
@@ -1732,7 +1773,7 @@ public final class IptvActivity extends LocaleActivity {
                     public void onNothingSelected(android.widget.AdapterView<?> parent) {
                     }
                 });
-        organizePanel.addView(preferredQualitySpinner, UiKit.fullWidth(this, 48));
+        organizeChannelSection.addView(preferredQualitySpinner, UiKit.fullWidth(this, 48));
 
         showHiddenInput = UiKit.checkBox(this, getString(R.string.iptv_org_show_hidden));
         showHiddenInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -1745,7 +1786,7 @@ public final class IptvActivity extends LocaleActivity {
             applyFilter();
             updateOrganizeButtons();
         });
-        organizePanel.addView(showHiddenInput, UiKit.fullWidth(this));
+        organizeChannelSection.addView(showHiddenInput, UiKit.fullWidth(this));
 
         fallbackInput = UiKit.checkBox(this, getString(R.string.iptv_org_fallback));
         fallbackInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -1754,10 +1795,64 @@ public final class IptvActivity extends LocaleActivity {
             }
             LibraryPrefs.setFallbackEnabled(this, isChecked);
         });
-        organizePanel.addView(fallbackInput, UiKit.fullWidth(this));
+        organizeChannelSection.addView(fallbackInput, UiKit.fullWidth(this));
         TextView fallbackHint = UiKit.muted(this, getString(R.string.iptv_org_fallback_hint));
         fallbackHint.setPadding(0, 0, 0, dp(6));
-        organizePanel.addView(fallbackHint, UiKit.fullWidth(this));
+        organizeChannelSection.addView(fallbackHint, UiKit.fullWidth(this));
+
+        organizePanel.addView(organizeChannelSection, UiKit.fullWidth(this));
+        favouriteGroupPanel = new LinearLayout(this);
+        favouriteGroupPanel.setOrientation(LinearLayout.VERTICAL);
+        favouriteGroupPanel.setPadding(0, dp(6), 0, dp(2));
+        TextView favGroupHint = UiKit.muted(this, getString(R.string.iptv_fav_group_hint));
+        favGroupHint.setPadding(0, 0, 0, dp(6));
+        favouriteGroupPanel.addView(favGroupHint, UiKit.fullWidth(this));
+
+        favGroupNewButton = UiKit.button(this, getString(R.string.iptv_fav_group_new),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupNewButton.setOnClickListener(v -> promptNewFavouriteGroup());
+        favGroupRenameButton = UiKit.button(this, getString(R.string.iptv_fav_group_rename),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupRenameButton.setOnClickListener(v -> promptRenameFavouriteGroup());
+        favGroupDeleteButton = UiKit.button(this, getString(R.string.iptv_fav_group_delete),
+                UiKit.ButtonStyle.DANGER);
+        favGroupDeleteButton.setOnClickListener(v -> confirmDeleteFavouriteGroup());
+        LinearLayout favGroupRow1 = new LinearLayout(this);
+        favGroupRow1.setOrientation(LinearLayout.HORIZONTAL);
+        favGroupRow1.addView(favGroupNewButton, UiKit.weighted(this));
+        favGroupRow1.addView(favGroupRenameButton, UiKit.weighted(this));
+        favGroupRow1.addView(favGroupDeleteButton, UiKit.weighted(this));
+        favouriteGroupPanel.addView(favGroupRow1, UiKit.fullWidth(this));
+
+        favGroupUpButton = UiKit.button(this, getString(R.string.iptv_fav_group_up),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupUpButton.setOnClickListener(v -> moveFavouriteGroup(-1));
+        favGroupDownButton = UiKit.button(this, getString(R.string.iptv_fav_group_down),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupDownButton.setOnClickListener(v -> moveFavouriteGroup(1));
+        LinearLayout favGroupRow2 = new LinearLayout(this);
+        favGroupRow2.setOrientation(LinearLayout.HORIZONTAL);
+        favGroupRow2.addView(favGroupUpButton, UiKit.weighted(this));
+        favGroupRow2.addView(favGroupDownButton, UiKit.weighted(this));
+        favouriteGroupPanel.addView(favGroupRow2, UiKit.fullWidth(this));
+
+        favGroupAddButton = UiKit.button(this, getString(R.string.iptv_fav_group_add),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupAddButton.setOnClickListener(v -> promptAddSelectedToGroup());
+        favGroupRemoveButton = UiKit.button(this, getString(R.string.iptv_fav_group_remove),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupRemoveButton.setOnClickListener(v -> removeSelectedFromFavouriteGroup());
+        favGroupMoveButton = UiKit.button(this, getString(R.string.iptv_fav_group_move),
+                UiKit.ButtonStyle.SECONDARY);
+        favGroupMoveButton.setOnClickListener(v -> promptMoveSelectedToGroup());
+        LinearLayout favGroupRow3 = new LinearLayout(this);
+        favGroupRow3.setOrientation(LinearLayout.HORIZONTAL);
+        favGroupRow3.addView(favGroupAddButton, UiKit.weighted(this));
+        favGroupRow3.addView(favGroupRemoveButton, UiKit.weighted(this));
+        favGroupRow3.addView(favGroupMoveButton, UiKit.weighted(this));
+        favouriteGroupPanel.addView(favGroupRow3, UiKit.fullWidth(this));
+        favouriteGroupPanel.setVisibility(View.GONE);
+        organizePanel.addView(favouriteGroupPanel, UiKit.fullWidth(this));
 
         LinearLayout channelRow = new LinearLayout(this);
         channelRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1773,7 +1868,7 @@ public final class IptvActivity extends LocaleActivity {
         channelRow.addView(renameChannelButton, UiKit.weighted(this));
         channelRow.addView(hideChannelButton, UiKit.weighted(this));
         channelRow.addView(pinChannelButton, UiKit.weighted(this));
-        organizePanel.addView(channelRow, UiKit.fullWidth(this));
+        organizeChannelSection.addView(channelRow, UiKit.fullWidth(this));
 
         LinearLayout categoryRow = new LinearLayout(this);
         categoryRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1785,12 +1880,12 @@ public final class IptvActivity extends LocaleActivity {
         hideCategoryButton.setOnClickListener(v -> toggleSelectedCategoryHidden());
         categoryRow.addView(renameCategoryButton, UiKit.weighted(this));
         categoryRow.addView(hideCategoryButton, UiKit.weighted(this));
-        organizePanel.addView(categoryRow, UiKit.fullWidth(this));
+        organizeChannelSection.addView(categoryRow, UiKit.fullWidth(this));
 
         Button resetButton = UiKit.button(this, getString(R.string.iptv_org_reset),
                 UiKit.ButtonStyle.DANGER);
         resetButton.setOnClickListener(v -> confirmResetOrganize());
-        organizePanel.addView(resetButton, UiKit.fullWidth(this, 46));
+        organizeChannelSection.addView(resetButton, UiKit.fullWidth(this, 46));
 
         organizeStatus = UiKit.muted(this, "");
         organizeStatus.setPadding(0, dp(4), 0, 0);
@@ -1804,6 +1899,13 @@ public final class IptvActivity extends LocaleActivity {
             return;
         }
         organizePanel.setVisibility(organizeExpanded ? View.VISIBLE : View.GONE);
+        if (organizeChannelSection != null) {
+            organizeChannelSection.setVisibility(
+                    mode == Mode.FAVOURITES ? View.GONE : View.VISIBLE);
+        }
+        if (favouriteGroupPanel != null) {
+            favouriteGroupPanel.setVisibility(mode == Mode.FAVOURITES ? View.VISIBLE : View.GONE);
+        }
         organizeToggle.setText(organizeExpanded ? R.string.iptv_organize_hide
                 : R.string.iptv_organize_toggle);
     }
@@ -1879,6 +1981,30 @@ public final class IptvActivity extends LocaleActivity {
         hideCategoryButton.setText(categoryHidden ? R.string.iptv_org_show_category
                 : R.string.iptv_org_hide_category);
         UiKit.setEnabled(hideCategoryButton, hasCategory);
+        if (favGroupNewButton != null) {
+            boolean favouritesMode = mode == Mode.FAVOURITES;
+            if (organizeChannelSection != null) {
+                organizeChannelSection.setVisibility(
+                        favouritesMode ? View.GONE : View.VISIBLE);
+            }
+            if (favouriteGroupPanel != null) {
+                favouriteGroupPanel.setVisibility(
+                        favouritesMode ? View.VISIBLE : View.GONE);
+            }
+            FavouriteGroups.Group selectedGroup = favouritesMode
+                    ? selectedFavouriteGroup() : null;
+            boolean hasGroup = selectedGroup != null;
+            boolean hasMember = favouritesMode && selectedChannel != null
+                    && findFavourite(selectedChannel) != null;
+            UiKit.setEnabled(favGroupNewButton, favouritesMode);
+            UiKit.setEnabled(favGroupRenameButton, hasGroup);
+            UiKit.setEnabled(favGroupDeleteButton, hasGroup);
+            UiKit.setEnabled(favGroupUpButton, hasGroup);
+            UiKit.setEnabled(favGroupDownButton, hasGroup);
+            UiKit.setEnabled(favGroupAddButton, hasMember);
+            UiKit.setEnabled(favGroupRemoveButton, hasGroup && hasMember);
+            UiKit.setEnabled(favGroupMoveButton, hasGroup && hasMember);
+        }
     }
 
     private void rebuildCategories(String keepId, boolean enabled) {
@@ -1914,7 +2040,12 @@ public final class IptvActivity extends LocaleActivity {
 
     private void showRenameDialog(int titleRes, String initial,
                                   java.util.function.Consumer<String> onResult) {
-        EditText field = UiKit.input(this, getString(R.string.iptv_org_rename_hint), false);
+        showTextDialog(titleRes, R.string.iptv_org_rename_hint, initial, onResult);
+    }
+
+    private void showTextDialog(int titleRes, int hintRes, String initial,
+                                java.util.function.Consumer<String> onResult) {
+        EditText field = UiKit.input(this, getString(hintRes), false);
         field.setText(initial == null ? "" : initial);
         field.setSelection(field.getText().length());
         LinearLayout wrap = new LinearLayout(this);
@@ -1927,6 +2058,206 @@ public final class IptvActivity extends LocaleActivity {
                 .setPositiveButton(android.R.string.ok, (dialog, which) ->
                         onResult.accept(field.getText().toString().trim()))
                 .show();
+    }
+
+    private static List<IptvParser.Category> favouriteGroupCategories(
+            List<FavouriteGroups.Group> groups) {
+        List<IptvParser.Category> out = new ArrayList<>();
+        if (groups != null) {
+            for (FavouriteGroups.Group group : groups) {
+                out.add(new IptvParser.Category(FavouriteGroups.PREFIX + group.id, group.name));
+            }
+        }
+        return out;
+    }
+
+    private FavouriteGroups.Group selectedFavouriteGroup() {
+        if (!selectedCategoryId.startsWith(FavouriteGroups.PREFIX)) {
+            return null;
+        }
+        return FavouriteGroups.find(LibraryPrefs.loadFavouriteGroups(this),
+                selectedCategoryId.substring(FavouriteGroups.PREFIX.length()));
+    }
+
+    private IptvRepository.Favourite selectedFavouriteForGroup() {
+        if (mode != Mode.FAVOURITES || selectedChannel == null) {
+            return null;
+        }
+        return findFavourite(selectedChannel);
+    }
+
+    private void reloadFavouriteGroups(String keepId) {
+        List<FavouriteGroups.Group> groups = LibraryPrefs.loadFavouriteGroups(this);
+        setCategories(favouriteGroupCategories(groups), R.string.iptv_all_favourites,
+                !groups.isEmpty(), keepId);
+        if (mode == Mode.FAVOURITES) {
+            applyFilter();
+        }
+    }
+
+    private void showFavouriteGroupChooser(int titleRes, List<FavouriteGroups.Group> groups,
+                                           java.util.function.Consumer<String> onPick) {
+        String[] labels = new String[groups.size()];
+        for (int i = 0; i < groups.size(); i++) {
+            labels[i] = groups.get(i).name;
+        }
+        UiKit.dialog(this)
+                .setTitle(titleRes)
+                .setSingleChoiceItems(labels, -1, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (which >= 0 && which < groups.size()) {
+                        onPick.accept(groups.get(which).id);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void promptNewFavouriteGroup() {
+        if (mode != Mode.FAVOURITES) {
+            return;
+        }
+        showTextDialog(R.string.iptv_fav_group_new, R.string.iptv_fav_group_name_hint, "",
+                name -> {
+                    if (name == null || name.trim().isEmpty()) {
+                        organizeMessage(R.string.iptv_fav_group_name_required);
+                        return;
+                    }
+                    String id = FavouriteGroups.newId();
+                    LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.create(
+                            LibraryPrefs.loadFavouriteGroups(this), id, name));
+                    reloadFavouriteGroups(FavouriteGroups.PREFIX + id);
+                    organizeMessage(R.string.iptv_fav_group_created);
+                });
+    }
+
+    private void promptRenameFavouriteGroup() {
+        FavouriteGroups.Group group = selectedFavouriteGroup();
+        if (group == null) {
+            organizeMessage(R.string.iptv_fav_group_select);
+            return;
+        }
+        showTextDialog(R.string.iptv_fav_group_rename, R.string.iptv_fav_group_name_hint,
+                group.name, name -> {
+                    if (name == null || name.trim().isEmpty()) {
+                        organizeMessage(R.string.iptv_fav_group_name_required);
+                        return;
+                    }
+                    LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.rename(
+                            LibraryPrefs.loadFavouriteGroups(this), group.id, name));
+                    reloadFavouriteGroups(FavouriteGroups.PREFIX + group.id);
+                    organizeMessage(R.string.iptv_fav_group_renamed);
+                });
+    }
+
+    private void confirmDeleteFavouriteGroup() {
+        FavouriteGroups.Group group = selectedFavouriteGroup();
+        if (group == null) {
+            organizeMessage(R.string.iptv_fav_group_select);
+            return;
+        }
+        UiKit.dialog(this)
+                .setTitle(R.string.iptv_fav_group_delete)
+                .setMessage(getString(R.string.iptv_fav_group_delete_confirm, group.name))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.delete(
+                            LibraryPrefs.loadFavouriteGroups(this), group.id));
+                    reloadFavouriteGroups("");
+                    organizeMessage(R.string.iptv_fav_group_deleted);
+                })
+                .show();
+    }
+
+    private void moveFavouriteGroup(int delta) {
+        FavouriteGroups.Group group = selectedFavouriteGroup();
+        if (group == null) {
+            organizeMessage(R.string.iptv_fav_group_select);
+            return;
+        }
+        List<FavouriteGroups.Group> before = LibraryPrefs.loadFavouriteGroups(this);
+        List<FavouriteGroups.Group> after = FavouriteGroups.move(before, group.id, delta);
+        if (FavouriteGroups.indexOf(after, group.id)
+                == FavouriteGroups.indexOf(before, group.id)) {
+            return;
+        }
+        LibraryPrefs.saveFavouriteGroups(this, after);
+        reloadFavouriteGroups(FavouriteGroups.PREFIX + group.id);
+        organizeMessage(R.string.iptv_fav_group_moved);
+    }
+
+    private void promptAddSelectedToGroup() {
+        IptvRepository.Favourite favourite = selectedFavouriteForGroup();
+        if (favourite == null) {
+            organizeMessage(R.string.iptv_fav_group_select_favourite);
+            return;
+        }
+        List<FavouriteGroups.Group> groups = LibraryPrefs.loadFavouriteGroups(this);
+        if (groups.isEmpty()) {
+            organizeMessage(R.string.iptv_fav_group_none);
+            return;
+        }
+        showFavouriteGroupChooser(R.string.iptv_fav_group_add, groups, groupId -> {
+            LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.addKey(
+                    LibraryPrefs.loadFavouriteGroups(this), groupId, favourite.key()));
+            reloadFavouriteGroups(selectedCategoryId);
+            organizeMessage(R.string.iptv_fav_group_added);
+        });
+    }
+
+    private void removeSelectedFromFavouriteGroup() {
+        IptvRepository.Favourite favourite = selectedFavouriteForGroup();
+        if (favourite == null) {
+            organizeMessage(R.string.iptv_fav_group_select_favourite);
+            return;
+        }
+        FavouriteGroups.Group group = selectedFavouriteGroup();
+        if (group == null) {
+            organizeMessage(R.string.iptv_fav_group_select);
+            return;
+        }
+        if (!group.keys.contains(favourite.key())) {
+            organizeMessage(R.string.iptv_fav_group_not_member);
+            return;
+        }
+        LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.removeKey(
+                LibraryPrefs.loadFavouriteGroups(this), group.id, favourite.key()));
+        reloadFavouriteGroups(FavouriteGroups.PREFIX + group.id);
+        organizeMessage(R.string.iptv_fav_group_removed_channel);
+    }
+
+    private void promptMoveSelectedToGroup() {
+        IptvRepository.Favourite favourite = selectedFavouriteForGroup();
+        if (favourite == null) {
+            organizeMessage(R.string.iptv_fav_group_select_favourite);
+            return;
+        }
+        FavouriteGroups.Group group = selectedFavouriteGroup();
+        if (group == null) {
+            organizeMessage(R.string.iptv_fav_group_select);
+            return;
+        }
+        if (!group.keys.contains(favourite.key())) {
+            organizeMessage(R.string.iptv_fav_group_not_member);
+            return;
+        }
+        List<FavouriteGroups.Group> others = new ArrayList<>();
+        for (FavouriteGroups.Group item : LibraryPrefs.loadFavouriteGroups(this)) {
+            if (!item.id.equals(group.id)) {
+                others.add(item);
+            }
+        }
+        if (others.isEmpty()) {
+            organizeMessage(R.string.iptv_fav_group_none_other);
+            return;
+        }
+        showFavouriteGroupChooser(R.string.iptv_fav_group_move, others, targetId -> {
+            LibraryPrefs.saveFavouriteGroups(this, FavouriteGroups.moveKey(
+                    LibraryPrefs.loadFavouriteGroups(this), group.id, targetId,
+                    favourite.key()));
+            reloadFavouriteGroups(FavouriteGroups.PREFIX + group.id);
+            organizeMessage(R.string.iptv_fav_group_moved_channel);
+        });
     }
 
     private void renameSelectedChannel() {

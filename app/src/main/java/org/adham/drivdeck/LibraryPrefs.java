@@ -22,6 +22,7 @@ public final class LibraryPrefs {
     private static final String PREFS = "azauto_library_prefs_v1";
     private static final String KEY_SOURCES = "sources";
     private static final String KEY_FALLBACK = "quality_fallback";
+    private static final String KEY_FAV_GROUPS = "fav_groups";
 
     private LibraryPrefs() {
     }
@@ -193,6 +194,19 @@ public final class LibraryPrefs {
 
     public static void setFallbackEnabled(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_FALLBACK, enabled).apply();
+    }
+
+    /** Custom favourite group names and membership keys only; never stream URLs. */
+    public static List<FavouriteGroups.Group> loadFavouriteGroups(Context context) {
+        return FavouriteGroups.decode(prefs(context).getString(KEY_FAV_GROUPS, "[]"));
+    }
+
+    public static void saveFavouriteGroups(Context context, List<FavouriteGroups.Group> groups) {
+        prefs(context).edit().putString(KEY_FAV_GROUPS, FavouriteGroups.encode(groups)).apply();
+    }
+
+    public static List<String> favouriteGroupKeys(Context context, String groupId) {
+        return FavouriteGroups.keysOf(loadFavouriteGroups(context), groupId);
     }
 
     private static void mutateSet(Context context, String id, String key, String value,
