@@ -67,6 +67,7 @@ public final class DriveCarActivity extends CarActivity {
     private int youtubeGeneration = -1;
     private int youtubeCommandGeneration = -1;
     private boolean youtubeReady;
+    private boolean carQueueLoop;
 
     private FrameLayout appRoot;
     private LinearLayout playerRoot;
@@ -76,9 +77,7 @@ public final class DriveCarActivity extends CarActivity {
     private Button playerQuickBack;
     private Button playerQuickExpand;
     private Button playerFitButton;
-    private Button playerFullButton;
     private boolean playerChromeVisible = true;
-    private boolean playerFullscreen;
     private boolean playerSplit;
     private boolean playerFill;
     private final Runnable hidePlayerChrome = () -> setPlayerChromeVisible(false);
@@ -113,6 +112,21 @@ public final class DriveCarActivity extends CarActivity {
                 setPlayerChromeVisible(true);
             }
             updateScreen();
+        }
+
+        @Override
+        public void onIsPlayingChanged(boolean isPlaying) {
+            if (isPlaying) {
+                if (playerChromeVisible) {
+                    handler.removeCallbacks(hidePlayerChrome);
+                    handler.postDelayed(hidePlayerChrome, 4500);
+                }
+            } else {
+                handler.removeCallbacks(hidePlayerChrome);
+                if (!playerChromeVisible) {
+                    setPlayerChromeVisible(true);
+                }
+            }
         }
     };
 
@@ -158,6 +172,8 @@ public final class DriveCarActivity extends CarActivity {
             buildUi();
 
             client = new PlaybackClient(this);
+            PlaybackService.setSkipHandler(this,
+                    direction -> handler.post(() -> skipCar(direction)));
             client.connect(controller -> {
                 controller.addListener(playerListener);
                 attachVideo();
@@ -187,29 +203,18 @@ public final class DriveCarActivity extends CarActivity {
         root.setBackgroundColor(Theme.color(this, R.color.deck_background));
         browser = new CarMediaBrowser(this, new CarMediaBrowser.Callback() {
             @Override
-            public void play(DeckItem item) {
-                playCarItem(item);
-            }
-
-            @Override
-            public void playQueue(java.util.List<DeckItem> items, int startIndex) {
-                playCarQueue(items, startIndex);
+            public void playQueue(java.util.List<DeckItem> items, int startIndex, boolean loop) {
+                playCarQueue(items, startIndex, loop);
             }
 
             @Override
             public void skipNext() {
-                MediaController controller = client == null ? null : client.get();
-                if (controller != null) {
-                    controller.seekToNextMediaItem();
-                }
+                skipCar(1);
             }
 
             @Override
             public void skipPrevious() {
-                MediaController controller = client == null ? null : client.get();
-                if (controller != null) {
-                    controller.seekToPreviousMediaItem();
-                }
+                skipCar(-1);
             }
 
             @Override
@@ -291,7 +296,6 @@ public final class DriveCarActivity extends CarActivity {
         youtubeSeeking = false;
         playerChromeVisible = true;
         youtubeChromeVisible = true;
-        playerFullscreen = false;
         youtubeFullscreen = false;
         playerSplit = false;
         youtubeSplit = false;
@@ -353,6 +357,7 @@ public final class DriveCarActivity extends CarActivity {
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        PlaybackService.clearSkipHandler(this);
         if (client != null) {
             MediaController controller = client.get();
             if (controller != null) {
@@ -378,10 +383,6 @@ public final class DriveCarActivity extends CarActivity {
                 && playerScreen.getVisibility() == View.VISIBLE;
         boolean youtubeVisible = youtubeScreen != null
                 && youtubeScreen.getVisibility() == View.VISIBLE;
-        if (playerVisible && playerFullscreen) {
-            setPlayerFullscreen(false);
-            return;
-        }
         if (youtubeVisible && youtubeFullscreen) {
             setYoutubeFullscreen(false);
             return;
@@ -404,29 +405,12 @@ public final class DriveCarActivity extends CarActivity {
         }
     }
 
-    private void playCarItem(DeckItem item) {
-        MediaController controller = client.get();
-        if (controller == null) {
-            return;
-        }
-        if (youtubeSplit) {
-            setYoutubeSplit(false);
-        }
-        leaveYouTube();
-        controller.setMediaItem(item.toMediaItem(), true);
-        controller.prepare();
-        controller.play();
-        CarSessionState.showPlayer = true;
-        CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
-        setPlayerChromeVisible(true);
-        updateScreen();
-    }
-
-    private void playCarQueue(java.util.List<DeckItem> items, int startIndex) {
+    private void playCarQueue(java.util.List<DeckItem> items, int startIndex, boolean loop) {
         MediaController controller = client.get();
         if (controller == null || items.isEmpty()) {
             return;
         }
+        carQueueLoop = loop;
         if (youtubeSplit) {
             setYoutubeSplit(false);
         }
@@ -443,6 +427,30 @@ public final class DriveCarActivity extends CarActivity {
         CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
         setPlayerChromeVisible(true);
         updateScreen();
+    }
+
+    private boolean canSkip(MediaController controller, int direction) {
+        if (controller == null || CarSessionState.youtubeActive) {
+            return false;
+        }
+        return CarQueue.skipTarget(controller.getCurrentMediaItemIndex(),
+                controller.getMediaItemCount(), direction, carQueueLoop) >= 0;
+    }
+
+    private void skipCar(int direction) {
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null || CarSessionState.youtubeActive) {
+            return;
+        }
+        int target = CarQueue.skipTarget(controller.getCurrentMediaItemIndex(),
+                controller.getMediaItemCount(), direction, carQueueLoop);
+        if (target < 0) {
+            return;
+        }
+        controller.seekTo(target, 0);
+        controller.prepare();
+        controller.play();
+        setPlayerChromeVisible(true);
     }
 
     private void playCarYouTube(String videoId, String title) {
@@ -520,7 +528,7 @@ public final class DriveCarActivity extends CarActivity {
                     ? R.string.player_playing : R.string.player_paused);
         }
         return new CarMediaBrowser.NowPlaying(true, playing, title, subtitle, state, time,
-                fraction, controller.hasNextMediaItem(), controller.hasPreviousMediaItem());
+                fraction, canSkip(controller, 1), canSkip(controller, -1));
     }
 
     private void openOnPhone(Intent intent) {
@@ -579,7 +587,7 @@ public final class DriveCarActivity extends CarActivity {
                 this::showHome);
         playerVideoPane.addView(playerQuickBack, quickTopParams());
         playerQuickExpand = quickChip("\u2699", getString(R.string.car_show_controls),
-                () -> setPlayerFullscreen(false));
+                () -> setPlayerChromeVisible(true));
         playerVideoPane.addView(playerQuickExpand, quickBottomParams());
         return screen;
     }
@@ -765,8 +773,8 @@ public final class DriveCarActivity extends CarActivity {
                 UiKit.ButtonStyle.SECONDARY);
         Button split = overlayButton(getString(R.string.car_split),
                 UiKit.ButtonStyle.SECONDARY);
-        Button full = overlayButton(getString(R.string.car_fullscreen),
-                UiKit.ButtonStyle.SECONDARY);
+        Button full = youtube ? overlayButton(getString(R.string.car_fullscreen),
+                UiKit.ButtonStyle.SECONDARY) : null;
         Button stop = overlayButton(getString(R.string.stop), UiKit.ButtonStyle.DANGER);
         addOverlayButton(row, rewind);
         addOverlayButton(row, play);
@@ -775,7 +783,9 @@ public final class DriveCarActivity extends CarActivity {
             addOverlayButton(row, fit);
         }
         addOverlayButton(row, split);
-        addOverlayButton(row, full);
+        if (full != null) {
+            addOverlayButton(row, full);
+        }
         addOverlayButton(row, stop);
         bottom.addView(row, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
@@ -837,7 +847,6 @@ public final class DriveCarActivity extends CarActivity {
             playerSeekBar = seek;
             playPause = play;
             playerFitButton = fit;
-            playerFullButton = full;
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
@@ -856,17 +865,11 @@ public final class DriveCarActivity extends CarActivity {
                 }
             });
             rewind.setOnClickListener(v -> {
-                MediaController controller = client == null ? null : client.get();
-                if (controller != null) {
-                    controller.seekToPreviousMediaItem();
-                }
+                skipCar(-1);
                 setPlayerChromeVisible(true);
             });
             forward.setOnClickListener(v -> {
-                MediaController controller = client == null ? null : client.get();
-                if (controller != null) {
-                    controller.seekToNextMediaItem();
-                }
+                skipCar(1);
                 setPlayerChromeVisible(true);
             });
             play.setOnClickListener(v -> {
@@ -881,10 +884,6 @@ public final class DriveCarActivity extends CarActivity {
             });
             split.setOnClickListener(v -> {
                 setPlayerSplit(!playerSplit);
-                setPlayerChromeVisible(true);
-            });
-            full.setOnClickListener(v -> {
-                setPlayerFullscreen(!playerFullscreen);
                 setPlayerChromeVisible(true);
             });
             stop.setOnClickListener(v -> stopPlayback());
@@ -912,6 +911,7 @@ public final class DriveCarActivity extends CarActivity {
             return;
         }
         leaveYouTube();
+        carQueueLoop = false;
         DeckItem item = DeckItem.demo(this);
         controller.setMediaItem(item.toMediaItem(), true);
         controller.prepare();
@@ -934,6 +934,9 @@ public final class DriveCarActivity extends CarActivity {
             playDemo();
         } else if (controller.isPlaying()) {
             controller.pause();
+        } else if (controller.getPlayerError() != null) {
+            controller.prepare();
+            controller.play();
         } else {
             controller.play();
         }
@@ -967,7 +970,6 @@ public final class DriveCarActivity extends CarActivity {
         if (CarSessionState.youtubeActive) {
             youtubeCommand("if (window.player) player.pauseVideo();");
         }
-        setPlayerFullscreen(false);
         setYoutubeFullscreen(false);
         setPlayerSplit(false);
         setYoutubeSplit(false);
@@ -1008,7 +1010,7 @@ public final class DriveCarActivity extends CarActivity {
             playerQuickExpand.setVisibility(visible ? View.GONE : View.VISIBLE);
         }
         handler.removeCallbacks(hidePlayerChrome);
-        if (visible && (playerFullscreen || isMediaPlaying())) {
+        if (visible && isMediaPlaying()) {
             handler.postDelayed(hidePlayerChrome, 4500);
         }
     }
@@ -1037,19 +1039,6 @@ public final class DriveCarActivity extends CarActivity {
         return controller != null && controller.isPlaying();
     }
 
-    private void setPlayerFullscreen(boolean fullscreen) {
-        if (fullscreen && playerSplit) {
-            setPlayerSplit(false);
-        }
-        playerFullscreen = fullscreen;
-        if (playerFullButton != null) {
-            playerFullButton.setText(fullscreen
-                    ? R.string.car_windowed : R.string.car_fullscreen);
-        }
-        applyImmersive(fullscreen);
-        setPlayerChromeVisible(true);
-    }
-
     private void setYoutubeFullscreen(boolean fullscreen) {
         if (fullscreen && youtubeSplit) {
             setYoutubeSplit(false);
@@ -1068,9 +1057,6 @@ public final class DriveCarActivity extends CarActivity {
             return;
         }
         playerSplit = split;
-        if (split && playerFullscreen) {
-            setPlayerFullscreen(false);
-        }
         LinearLayout.LayoutParams videoParams =
                 (LinearLayout.LayoutParams) playerVideoPane.getLayoutParams();
         LinearLayout.LayoutParams splitParams =
@@ -1180,6 +1166,7 @@ public final class DriveCarActivity extends CarActivity {
         if (item == null) {
             title.setText(R.string.nothing_playing);
             subtitle.setText("");
+            state.setTextColor(getColor(R.color.deck_accent));
             state.setText(R.string.player_idle);
             progress.setText("");
             updatePlayerSeek(0, 0);
@@ -1190,7 +1177,10 @@ public final class DriveCarActivity extends CarActivity {
         CharSequence itemSubtitle = item.mediaMetadata.artist;
         title.setText(itemTitle == null ? getString(R.string.untitled) : itemTitle);
         subtitle.setText(itemSubtitle == null ? "" : itemSubtitle);
-        if (controller.getPlaybackState() == Player.STATE_BUFFERING) {
+        boolean failed = controller.getPlayerError() != null;
+        if (failed) {
+            state.setText(R.string.player_error);
+        } else if (controller.getPlaybackState() == Player.STATE_BUFFERING) {
             state.setText(R.string.player_buffering);
         } else if (controller.getPlaybackState() == Player.STATE_ENDED) {
             state.setText(R.string.player_ended);
@@ -1199,9 +1189,16 @@ public final class DriveCarActivity extends CarActivity {
         } else {
             state.setText(R.string.player_paused);
         }
+        state.setTextColor(getColor(failed
+                ? R.color.deck_danger : R.color.deck_accent));
         playPause.setText(controller.isPlaying() ? "❚❚" : "▶");
+        playPause.setContentDescription(getString(failed
+                ? R.string.youtube_retry : R.string.play));
         long duration = controller.getDuration();
-        if (duration != C.TIME_UNSET && duration > 0) {
+        if (failed) {
+            progress.setText("");
+            updatePlayerSeek(0, 0);
+        } else if (duration != C.TIME_UNSET && duration > 0) {
             progress.setText(getString(R.string.playback_progress,
                     formatTime(controller.getCurrentPosition()), formatTime(duration)));
             updatePlayerSeek(controller.getCurrentPosition(), duration);

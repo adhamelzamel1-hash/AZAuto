@@ -71,6 +71,7 @@
     <string name="car_load_failed">Could not load: %1$s</string>
     <string name="car_clock_analog">Analog</string>
     <string name="car_clock_digital">Digital</string>
+    <string name="car_search">Search</string>
     <string name="car_search_hint">Search movies, series or channels</string>
     <string name="car_all_items">All</string>
     <string name="car_kb_space">Space</string>

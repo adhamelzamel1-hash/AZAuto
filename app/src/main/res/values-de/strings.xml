@@ -71,6 +71,7 @@
     <string name="car_load_failed">Laden fehlgeschlagen: %1$s</string>
     <string name="car_clock_analog">Analog</string>
     <string name="car_clock_digital">Digital</string>
+    <string name="car_search">Suchen</string>
     <string name="car_search_hint">Filme, Serien oder Sender suchen</string>
     <string name="car_all_items">Alle</string>
     <string name="car_kb_space">Leertaste</string>

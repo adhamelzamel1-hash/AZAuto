@@ -3,6 +3,7 @@ package org.adham.drivdeck;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -28,6 +29,8 @@ public final class CarKeyboardView extends LinearLayout {
     private static final int MODE_AR = 2;
 
     private final LinearLayout rowBox;
+    private final TextView preview;
+    private TextWatcher previewWatcher;
     private int mode = MODE_EN;
     private boolean shift;
     private EditText target;
@@ -39,6 +42,13 @@ public final class CarKeyboardView extends LinearLayout {
         setBackground(UiKit.shape(Theme.color(context, R.color.deck_surface), dp(12),
                 Theme.color(context, R.color.deck_border), dp(1)));
         setPadding(dp(6), dp(6), dp(6), dp(6));
+        // The keyboard overlays the field it types into, so it echoes the text itself.
+        preview = UiKit.text(context, "", 13, Theme.color(context, R.color.deck_text), false);
+        preview.setSingleLine(true);
+        preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        preview.setPadding(dp(8), dp(2), dp(8), dp(4));
+        addView(preview, new LayoutParams(LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT));
         rowBox = new LinearLayout(context);
         rowBox.setOrientation(VERTICAL);
         addView(rowBox, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
@@ -51,17 +61,61 @@ public final class CarKeyboardView extends LinearLayout {
     }
 
     public void showFor(EditText field) {
+        detachPreview();
         target = field;
         shift = false;
         renderRows();
+        attachPreview();
         setVisibility(VISIBLE);
         target.requestFocus();
         target.setSelection(target.getText().length());
     }
 
     public void hide() {
+        detachPreview();
         setVisibility(GONE);
         target = null;
+    }
+
+    private void attachPreview() {
+        if (target == null) {
+            return;
+        }
+        previewWatcher = new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                renderPreview();
+            }
+        };
+        target.addTextChangedListener(previewWatcher);
+        renderPreview();
+    }
+
+    private void detachPreview() {
+        if (target != null && previewWatcher != null) {
+            target.removeTextChangedListener(previewWatcher);
+        }
+        previewWatcher = null;
+    }
+
+    private void renderPreview() {
+        CharSequence value = target == null ? "" : target.getText();
+        boolean empty = value == null || value.length() == 0;
+        if (empty) {
+            preview.setText(target == null || target.getHint() == null ? "" : target.getHint());
+            preview.setTextColor(Theme.color(getContext(), R.color.deck_muted));
+        } else {
+            preview.setText(value);
+            preview.setTextColor(Theme.color(getContext(), R.color.deck_text));
+        }
     }
 
     public boolean isActive() {

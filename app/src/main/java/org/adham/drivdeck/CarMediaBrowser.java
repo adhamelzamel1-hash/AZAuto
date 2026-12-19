@@ -43,9 +43,7 @@ import java.util.concurrent.Executors;
 
 public final class CarMediaBrowser {
     public interface Callback {
-        void play(DeckItem item);
-
-        void playQueue(java.util.List<DeckItem> items, int startIndex);
+        void playQueue(java.util.List<DeckItem> items, int startIndex, boolean loop);
 
         void skipNext();
 
@@ -220,6 +218,8 @@ public final class CarMediaBrowser {
     private LinearLayout iptvSearchRow;
     private EditText iptvSearch;
     private TextView iptvSearchClear;
+    private Button iptvSearchToggle;
+    private boolean iptvSearchOpen;
     private CarKeyboardView carKeyboard;
     private LinearLayout miniBar;
     private TextView miniTitle;
@@ -1094,9 +1094,12 @@ public final class CarMediaBrowser {
             if (position < 0 || position >= localVideos.size()) {
                 return;
             }
-            LocalVideo video = localVideos.get(position);
-            callback.play(new DeckItem("local-" + video.id, video.name, video.getDetail(),
-                    video.uri.toString(), DeckItem.Kind.LOCAL));
+            java.util.List<DeckItem> queue = new ArrayList<>(localVideos.size());
+            for (LocalVideo video : localVideos) {
+                queue.add(new DeckItem("local-" + video.id, video.name, video.getDetail(),
+                        video.uri.toString(), DeckItem.Kind.LOCAL));
+            }
+            callback.playQueue(queue, position, false);
         });
         layout.addView(localList, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -1115,6 +1118,20 @@ public final class CarMediaBrowser {
         iptvStatus = toolbarStatus();
         bar.addView(iptvStatus, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        iptvSearchToggle = UiKit.button(activity,
+                activity.getString(R.string.car_search), UiKit.ButtonStyle.SECONDARY);
+        UiKit.sp(iptvSearchToggle, 12);
+        iptvSearchToggle.setPadding(dp(10), 0, dp(10), 0);
+        iptvSearchToggle.setTextColor(Theme.color(activity, R.color.deck_accent));
+        iptvSearchToggle.setBackground(UiKit.ripple(glassSurface(),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(12),
+                withAlpha(0xFFFFFF, 26), dp(1)));
+        iptvSearchToggle.setVisibility(View.GONE);
+        iptvSearchToggle.setOnClickListener(v -> toggleIptvSearch());
+        LinearLayout.LayoutParams searchToggleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        searchToggleParams.setMargins(dp(4), 0, 0, 0);
+        bar.addView(iptvSearchToggle, searchToggleParams);
         layout.addView(bar);
 
         iptvAddSource = UiKit.button(activity, activity.getString(R.string.car_iptv_add_phone),
@@ -1707,6 +1724,7 @@ public final class CarMediaBrowser {
 
     private void showIptvSources() {
         iptvStage = IptvStage.SOURCES;
+        iptvSearchOpen = false;
         currentSource = null;
         iptvCategory = null;
         iptvItemsAll.clear();
@@ -1769,6 +1787,9 @@ public final class CarMediaBrowser {
         if (currentSource == null && requested != IptvMode.FAVOURITES
                 && requested != IptvMode.DOWNLOADS) {
             return;
+        }
+        if (iptvMode != requested) {
+            iptvSearchOpen = false;
         }
         iptvMode = requested;
         if (requested == IptvMode.MOVIES || requested == IptvMode.SERIES) {
@@ -2185,15 +2206,52 @@ public final class CarMediaBrowser {
         boolean searchableMode = iptvMode != IptvMode.EPISODES
                 && iptvMode != IptvMode.FAVOURITES
                 && iptvMode != IptvMode.DOWNLOADS;
-        boolean show = searchableMode
+        boolean searchable = searchableMode
                 && (iptvStage == IptvStage.LIBRARY
                 || (iptvStage == IptvStage.CATEGORIES && xtream));
+        boolean show = searchable && iptvSearchOpen;
+        if (!show && iptvSearchRow.getVisibility() == View.VISIBLE
+                && iptvSearch != null && iptvSearch.getText().length() > 0) {
+            // Clear while the row is still visible so the list drops the stale filter.
+            iptvSearch.setText("");
+        }
         iptvSearchRow.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (iptvSearchToggle != null) {
+            iptvSearchToggle.setVisibility(searchable ? View.VISIBLE : View.GONE);
+            if (show) {
+                iptvSearchToggle.setBackground(UiKit.ripple(
+                        Theme.color(activity, R.color.deck_accent), withAlpha(0xFFFFFF, 40),
+                        dp(12), Theme.color(activity, R.color.deck_accent), dp(1)));
+                iptvSearchToggle.setTextColor(
+                        Theme.color(activity, R.color.deck_accent_dark));
+            } else {
+                iptvSearchToggle.setBackground(UiKit.ripple(glassSurface(),
+                        Theme.color(activity, R.color.deck_surface_elevated), dp(12),
+                        withAlpha(0xFFFFFF, 26), dp(1)));
+                iptvSearchToggle.setTextColor(Theme.color(activity, R.color.deck_accent));
+            }
+        }
         if (!show && carKeyboard != null) {
             carKeyboard.hide();
         }
         if (!show && iptvSearch != null && iptvSearch.getText().length() > 0) {
             iptvSearch.setText("");
+        }
+    }
+
+    /** The car list needs the vertical space, so the filter field opens from the toolbar. */
+    private void toggleIptvSearch() {
+        iptvSearchOpen = !iptvSearchOpen;
+        updateIptvSearchVisibility();
+        if (iptvSearchOpen) {
+            if (iptvSearch != null) {
+                iptvSearch.requestFocus();
+                if (carKeyboard != null) {
+                    carKeyboard.showFor(iptvSearch);
+                }
+            }
+        } else if (carKeyboard != null) {
+            carKeyboard.hide();
         }
     }
 
@@ -2203,6 +2261,7 @@ public final class CarMediaBrowser {
         }
         iptvMode = IptvMode.EPISODES;
         iptvStage = IptvStage.LIBRARY;
+        iptvSearchOpen = false;
         iptvItemsAll.clear();
         iptvItemsLower.clear();
         updateIptvSearchVisibility();
@@ -2292,7 +2351,15 @@ public final class CarMediaBrowser {
             start = 0;
             queue.add(new DeckItem(id, title, subtitle, uri, DeckItem.Kind.IPTV));
         }
-        callback.playQueue(queue, start);
+        // Live channel lists wrap around so the next/previous buttons always zap to a channel.
+        boolean liveChannels = iptvMode == IptvMode.LIVE && !iptvRows.isEmpty();
+        for (Object row : iptvRows) {
+            if (!(row instanceof IptvParser.Channel)) {
+                liveChannels = false;
+                break;
+            }
+        }
+        callback.playQueue(queue, start, liveChannels && queue.size() > 1);
     }
 
     static String repairLegacyStreamUrl(String uri) {

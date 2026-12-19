@@ -218,22 +218,25 @@ public final class YouTubeActivity extends LocaleActivity {
         root.addView(headerRow, UiKit.fullWidth(this));
         TextView note = UiKit.muted(this, getString(R.string.youtube_note));
         note.setTextSize(11);
-        note.setMaxLines(1);
+        note.setMaxLines(2);
         note.setEllipsize(android.text.TextUtils.TruncateAt.END);
         note.setPadding(0, UiKit.dp(this, 2), 0, UiKit.dp(this, 4));
         root.addView(note, UiKit.fullWidth(this));
 
+        // Two rows so the labels fit without ellipsis in every language.
         LinearLayout toolbar = UiKit.row(this);
         backButton = toolbarButton(toolbar, getString(R.string.youtube_back),
                 v -> navigateBack());
         toolbarButton(toolbar, getString(R.string.youtube_home),
                 v -> webView.loadUrl(HOME_URL));
         toolbarButton(toolbar, getString(R.string.youtube_reload), v -> webView.reload());
-        pasteLinkButton = toolbarButton(toolbar, getString(R.string.youtube_paste_link),
-                v -> toggleLinkCard());
-        toolbarButton(toolbar, getString(R.string.youtube_account),
-                v -> toggleAccountView());
         root.addView(toolbar, UiKit.fullWidth(this, 46));
+        LinearLayout toolbarLinks = UiKit.row(this);
+        pasteLinkButton = toolbarButton(toolbarLinks, getString(R.string.youtube_paste_link),
+                v -> toggleLinkCard());
+        toolbarButton(toolbarLinks, getString(R.string.youtube_account),
+                v -> toggleAccountView());
+        root.addView(toolbarLinks, UiKit.fullWidth(this, 46));
 
         LinearLayout searchRow = UiKit.row(this);
         searchInput = UiKit.input(this, getString(R.string.youtube_search_hint), false);
@@ -472,7 +475,7 @@ public final class YouTubeActivity extends LocaleActivity {
     private Button toolbarButton(LinearLayout toolbar, String label,
                                  View.OnClickListener listener) {
         Button button = UiKit.button(this, label, UiKit.ButtonStyle.SECONDARY);
-        button.setTextSize(11);
+        button.setTextSize(12);
         button.setSingleLine(true);
         button.setEllipsize(android.text.TextUtils.TruncateAt.END);
         button.setOnClickListener(listener);

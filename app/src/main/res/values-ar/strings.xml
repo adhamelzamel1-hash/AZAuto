@@ -71,6 +71,7 @@
     <string name="car_load_failed">تعذّر التحميل: %1$s</string>
     <string name="car_clock_analog">عقارب</string>
     <string name="car_clock_digital">رقمي</string>
+    <string name="car_search">بحث</string>
     <string name="car_search_hint">ابحث عن أفلام أو مسلسلات أو قنوات</string>
     <string name="car_all_items">الكل</string>
     <string name="car_kb_space">مسافة</string>

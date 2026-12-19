@@ -23,6 +23,35 @@ import androidx.media3.session.MediaSessionService;
 @OptIn(markerClass = UnstableApi.class)
 public final class PlaybackService extends MediaSessionService {
     private static final String TAG = "AZFocus";
+    /** Lets the car activity decide what next/previous mean for its own queue. */
+    public interface SkipHandler {
+        void skip(int direction);
+    }
+
+    private static volatile Object skipOwner;
+    private static volatile SkipHandler skipHandler;
+
+    public static void setSkipHandler(Object owner, SkipHandler handler) {
+        skipOwner = owner;
+        skipHandler = handler;
+    }
+
+    public static void clearSkipHandler(Object owner) {
+        if (skipOwner == owner) {
+            skipOwner = null;
+            skipHandler = null;
+        }
+    }
+
+    private boolean dispatchSkip(int direction) {
+        SkipHandler handler = skipHandler;
+        if (handler != null && player != null && player.getMediaItemCount() > 1) {
+            handler.skip(direction);
+            return true;
+        }
+        return false;
+    }
+
     private static final long RECLAIM_DELAY_MS = 400;
     private static final int MAX_RECLAIMS = 6;
     private static final float DUCK_FACTOR = 0.25f;
@@ -162,10 +191,44 @@ public final class PlaybackService extends MediaSessionService {
         session = new MediaSession.Builder(this, new androidx.media3.common.ForwardingPlayer(player) {
             @Override
             public Player.Commands getAvailableCommands() {
+                // Keep next/previous advertised even while an item is buffering or failed,
+                // so the steering wheel can skip past a broken channel.
                 return super.getAvailableCommands().buildUpon()
                         .remove(Player.COMMAND_SEEK_BACK)
                         .remove(Player.COMMAND_SEEK_FORWARD)
+                        .add(Player.COMMAND_SEEK_TO_NEXT)
+                        .add(Player.COMMAND_SEEK_TO_PREVIOUS)
+                        .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                        .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
                         .build();
+            }
+
+            @Override
+            public void seekToNext() {
+                if (!dispatchSkip(1)) {
+                    super.seekToNext();
+                }
+            }
+
+            @Override
+            public void seekToNextMediaItem() {
+                if (!dispatchSkip(1)) {
+                    super.seekToNextMediaItem();
+                }
+            }
+
+            @Override
+            public void seekToPrevious() {
+                if (!dispatchSkip(-1)) {
+                    super.seekToPrevious();
+                }
+            }
+
+            @Override
+            public void seekToPreviousMediaItem() {
+                if (!dispatchSkip(-1)) {
+                    super.seekToPreviousMediaItem();
+                }
             }
         })
                 .setSessionActivity(openApp)
