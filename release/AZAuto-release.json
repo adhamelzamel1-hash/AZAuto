@@ -1,7 +1,7 @@
 {
-  "versionCode": 40,
-  "versionName": "0.7.27",
-  "apk": "AZAuto-0.7.27.apk",
-  "sha256": "0f7cade916cdfea3e246d51cad5b697b05ebbc8d02fa8b9f797966ac8cd435ca",
-  "notes": "Playback on the car keeps its sound: if another app such as Spotify starts playing, AZAuto takes the audio back so your video or channel keeps playing and the other app pauses. Calls and alerts still pause and resume, and voice prompts only lower the volume. Pausing or stopping in AZAuto lets other apps play normally again. Also fixed memory leaks: car connection checks no longer pile up, and timers, animations and callbacks are released when the car screen or setup screens close."
+  "versionCode": 41,
+  "versionName": "0.7.28",
+  "apk": "AZAuto-0.7.28.apk",
+  "sha256": "7901309c5a3083e9cb3be82b5a376e0dec0efcf63f6c1972f1054106aa9c75f8",
+  "notes": "Car home now shows Continue watching and Recently watched above Ready to watch: tap a half-watched video to resume where you left off, with a progress bar and percentage. Steering-wheel and media next/previous buttons now skip through your list (live channels wrap around, local videos stop at the ends). Car IPTV search is now behind a Search button so the channel list shows more rows. The car keyboard shows what you type, playback errors offer a retry, player controls hide automatically while a video plays, the dead Fullscreen button is gone, and the phone YouTube toolbar buttons now fit on two rows."
 }

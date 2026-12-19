@@ -6,15 +6,21 @@ AZAuto is an Android Auto app that puts IPTV (live TV, movies, series), official
 
 AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة والأفلام والمسلسلات، ومقاطع يوتيوب الرسمية، وفيديوهات هاتفك، والأخبار والطقس على شاشة السيارة. الهاتف هو مصدر الوسائط ولوحة الإعداد، وشاشة السيارة هي الواجهة المخصصة للسائق.
 
-## What's new in 0.7.27 / الجديد في 0.7.27
+## What's new in 0.7.28 / الجديد في 0.7.28
 
-- Playback on the car keeps its sound: if another app such as Spotify starts playing, AZAuto takes the audio back so your video or channel keeps playing and the other app pauses.
-- Calls and alerts still pause the video and resume it afterwards, and voice prompts only lower the volume temporarily. Pausing or stopping in AZAuto lets other apps play normally again.
-- Fixed memory leaks: car connection checks no longer pile up over time, and timers, animations and callbacks are released when the car screen or setup screens close.
+- Car home card now shows Continue watching and Recently watched above "Ready to watch". Tapping a half-watched video resumes from where you left off, with a progress bar and percentage.
+- Steering-wheel and media next/previous buttons now skip through your list: local videos stop at the ends, live channels wrap around.
+- Car IPTV search sits behind a Search button, so the channel list shows more rows.
+- The car keyboard shows what you are typing, and car playback errors offer a retry.
+- Player controls now hide automatically while a video plays.
+- Removed the dead Fullscreen button from the car player, and the phone YouTube toolbar buttons now fit on two rows.
 
-- التشغيل في السيارة يحتفظ بصوته: إذا بدأ تطبيق آخر مثل سبوتيفاي التشغيل، يستعيد AZAuto الصوت فيستمر الفيديو أو القناة بينما يتوقف التطبيق الآخر مؤقتًا.
-- المكالمات والتنبيهات ما زالت توقف الفيديو ثم تستأنفه بعده، والتنبيهات الصوتية تخفض الصوت مؤقتًا فقط. الإيقاف المؤقت أو الكامل في AZAuto يسمح للتطبيقات الأخرى بالتشغيل من جديد.
-- إصلاح تسريبات الذاكرة: فحوصات اتصال السيارة لم تعد تتراكم مع الوقت، والمؤقتات والحركات والاستدعاءات تُحرَّر عند إغلاق شاشة السيارة وشاشات الإعداد.
+- بطاقة الرئيسية في السيارة تعرض الآن "متابعة المشاهدة" و"شوهد مؤخراً" فوق "جاهز للمشاهدة". الضغط على فيديو نصف مشاهد يكمل من حيث توقفت، مع شريط تقدّم ونسبة مئوية.
+- أزرار التالي والسابق في المقود والوسائط تتنقل الآن عبر قائمتك: الفيديوهات المحلية تتوقف عند الطرفين، والقنوات المباشرة تدور وتعود من البداية.
+- بحث IPTV في السيارة أصبح خلف زر "بحث"، لتظهر صفوف أكثر في قائمة القنوات.
+- لوحة مفاتيح السيارة تعرض ما تكتبه، وأخطاء التشغيل في السيارة توفر زر إعادة المحاولة.
+- أدوات التحكم في المشغّل تختفي تلقائيًا أثناء تشغيل الفيديو.
+- أُزيل زر ملء الشاشة غير الفعّال من مشغّل السيارة، وأزرار شريط يوتيوب في الهاتف تتسع الآن في صفين.
 
 ## Screenshots / لقطات الشاشة
 
