@@ -379,4 +379,59 @@
     <string name="remote_volume_up">رفع الصوت</string>
     <string name="remote_volume_down">خفض الصوت</string>
     <string name="autostart_label">البدء تلقائيًا عند الاتصال بالسيارة</string>
+    <string name="provider_import_label">استيراد سريع</string>
+    <string name="provider_import_hint">الصق رابط IPTV أو عنوان الخادم:المنفذ</string>
+    <string name="provider_paste">لصق</string>
+    <string name="provider_import">استيراد</string>
+    <string name="provider_import_empty">الصق رابطًا أولًا</string>
+    <string name="provider_import_unrecognized">لم يتم التعرف على الرابط. أدخل البيانات يدويًا.</string>
+    <string name="provider_import_done">تمت تعبئة البيانات من %1$s. راجعها ثم احفظ.</string>
+    <string name="provider_test_connection">اختبار الاتصال</string>
+    <string name="provider_refresh_now">تحديث الآن</string>
+    <string name="provider_testing">جارٍ اختبار الاتصال…</string>
+    <string name="provider_refreshing">جارٍ التحديث…</string>
+    <string name="provider_test_ok">الاتصال ناجح</string>
+    <string name="provider_test_ok_xtream">الاتصال ناجح · %1$s</string>
+    <string name="provider_test_ok_playlist">الاتصال ناجح · تحتوي القائمة على %1$d قناة</string>
+    <string name="provider_test_unauthorized">تم الوصول إلى الخادم، لكن الاشتراك غير نشط (%1$s)</string>
+    <string name="provider_test_failed">فشل الاتصال: %1$s</string>
+    <string name="provider_err_host">لم يتم العثور على الخادم</string>
+    <string name="provider_err_timeout">انتهت مهلة الاتصال</string>
+    <string name="provider_err_refused">تم رفض الاتصال</string>
+    <string name="provider_err_playlist">لم يُرجع الخادم قائمة تشغيل صالحة</string>
+    <string name="provider_err_response">استجابة غير متوقعة من الخادم</string>
+    <string name="provider_refresh_done">تم تحديث قائمة القنوات</string>
+    <string name="provider_refresh_done_xtream">تم تحديث بيانات الاشتراك</string>
+    <string name="provider_refresh_failed">فشل التحديث، تم الاحتفاظ بآخر بيانات محفوظة: %1$s</string>
+    <string name="provider_refresh_save_first">احفظ المصدر أولًا</string>
+    <string name="provider_duplicate_title">المزود موجود بالفعل</string>
+    <string name="provider_duplicate_message">يوجد مزود محفوظ بنفس بيانات الاتصال: %1$s. هل تريد حفظ هذا المزود أيضًا؟</string>
+    <string name="provider_duplicate_cancelled">لم يتم الحفظ</string>
+    <string name="provider_refresh_section">التحديث التلقائي</string>
+    <string name="provider_wifi_only">التحديث عبر Wi-Fi فقط</string>
+    <string name="provider_reminders">تذكير بانتهاء الاشتراك</string>
+    <string name="provider_reminders_off_note">الإشعارات مغلقة لتطبيق AZAuto. اسمح بالإشعارات لتصلك تذكيرات الانتهاء.</string>
+    <string name="provider_last_refresh">آخر تحديث: %1$s</string>
+    <string name="provider_info_status">الحالة: %1$s</string>
+    <string name="provider_info_expiry">ينتهي: %1$s</string>
+    <string name="provider_info_expiry_with_days">ينتهي: %1$s (%2$s)</string>
+    <string name="provider_info_days_left">متبقٍ %1$d يومًا</string>
+    <string name="provider_info_expired">منتهي</string>
+    <string name="provider_info_connections">الاتصالات: %1$d من %2$d قيد الاستخدام</string>
+    <string name="provider_info_formats">الصيغ: %1$s</string>
+    <string name="provider_info_timezone">المنطقة الزمنية للخادم: %1$s</string>
+    <string name="provider_info_last_connected">آخر اتصال: %1$s</string>
+    <string name="provider_notify_channel">اشتراك IPTV</string>
+    <string name="provider_notify_expiring_title">اشتراك IPTV ينتهي قريبًا</string>
+    <string name="provider_notify_expiring_days">ينتهي %1$s خلال %2$d يومًا</string>
+    <string name="provider_notify_expiring_tomorrow">ينتهي %1$s غدًا</string>
+    <string name="provider_notify_expired">انتهى اشتراك %1$s</string>
+    <string-array name="provider_refresh_intervals">
+        <item>يدوي فقط</item>
+        <item>كل 6 ساعات</item>
+        <item>كل 12 ساعة</item>
+        <item>كل 24 ساعة</item>
+        <item>كل 48 ساعة</item>
+        <item>أسبوعيًا</item>
+    </string-array>
 </resources>

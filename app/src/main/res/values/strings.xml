@@ -379,4 +379,59 @@
     <string name="remote_volume_up">Volume up</string>
     <string name="remote_volume_down">Volume down</string>
     <string name="autostart_label">Start automatically when connected to car</string>
+    <string name="provider_import_label">Quick import</string>
+    <string name="provider_import_hint">Paste an IPTV link or server:port</string>
+    <string name="provider_paste">Paste</string>
+    <string name="provider_import">Import</string>
+    <string name="provider_import_empty">Paste a link first</string>
+    <string name="provider_import_unrecognized">Link not recognized. Enter the details manually.</string>
+    <string name="provider_import_done">Details filled from %1$s. Review and save.</string>
+    <string name="provider_test_connection">Test connection</string>
+    <string name="provider_refresh_now">Refresh now</string>
+    <string name="provider_testing">Testing connection…</string>
+    <string name="provider_refreshing">Refreshing…</string>
+    <string name="provider_test_ok">Connection OK</string>
+    <string name="provider_test_ok_xtream">Connection OK · %1$s</string>
+    <string name="provider_test_ok_playlist">Connection OK · playlist has %1$d channels</string>
+    <string name="provider_test_unauthorized">Server reached, but the subscription is not active (%1$s)</string>
+    <string name="provider_test_failed">Connection failed: %1$s</string>
+    <string name="provider_err_host">Server not found</string>
+    <string name="provider_err_timeout">Connection timed out</string>
+    <string name="provider_err_refused">Connection refused</string>
+    <string name="provider_err_playlist">The server did not return a valid playlist</string>
+    <string name="provider_err_response">Unexpected server response</string>
+    <string name="provider_refresh_done">Playlist refreshed</string>
+    <string name="provider_refresh_done_xtream">Subscription details refreshed</string>
+    <string name="provider_refresh_failed">Refresh failed, keeping the last saved data: %1$s</string>
+    <string name="provider_refresh_save_first">Save the source first</string>
+    <string name="provider_duplicate_title">Provider already exists</string>
+    <string name="provider_duplicate_message">A provider with the same connection details is already saved: %1$s. Save this one anyway?</string>
+    <string name="provider_duplicate_cancelled">Not saved</string>
+    <string name="provider_refresh_section">Automatic refresh</string>
+    <string name="provider_wifi_only">Refresh on Wi-Fi only</string>
+    <string name="provider_reminders">Subscription expiry reminder</string>
+    <string name="provider_reminders_off_note">Notifications are turned off for AZAuto. Allow notifications to receive expiry reminders.</string>
+    <string name="provider_last_refresh">Last refresh: %1$s</string>
+    <string name="provider_info_status">Status: %1$s</string>
+    <string name="provider_info_expiry">Expires: %1$s</string>
+    <string name="provider_info_expiry_with_days">Expires: %1$s (%2$s)</string>
+    <string name="provider_info_days_left">%1$d days left</string>
+    <string name="provider_info_expired">Expired</string>
+    <string name="provider_info_connections">Connections: %1$d of %2$d in use</string>
+    <string name="provider_info_formats">Formats: %1$s</string>
+    <string name="provider_info_timezone">Server time zone: %1$s</string>
+    <string name="provider_info_last_connected">Last connected: %1$s</string>
+    <string name="provider_notify_channel">IPTV subscription</string>
+    <string name="provider_notify_expiring_title">IPTV subscription expiring soon</string>
+    <string name="provider_notify_expiring_days">%1$s expires in %2$d days</string>
+    <string name="provider_notify_expiring_tomorrow">%1$s expires tomorrow</string>
+    <string name="provider_notify_expired">%1$s has expired</string>
+    <string-array name="provider_refresh_intervals">
+        <item>Manual only</item>
+        <item>Every 6 hours</item>
+        <item>Every 12 hours</item>
+        <item>Every 24 hours</item>
+        <item>Every 48 hours</item>
+        <item>Weekly</item>
+    </string-array>
 </resources>

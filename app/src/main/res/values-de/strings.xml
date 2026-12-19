@@ -379,4 +379,59 @@
     <string name="remote_volume_up">Lauter</string>
     <string name="remote_volume_down">Leiser</string>
     <string name="autostart_label">Automatisch starten, wenn das Auto verbunden ist</string>
+    <string name="provider_import_label">Schnellimport</string>
+    <string name="provider_import_hint">IPTV-Link oder Server:Port einfügen</string>
+    <string name="provider_paste">Einfügen</string>
+    <string name="provider_import">Importieren</string>
+    <string name="provider_import_empty">Füge zuerst einen Link ein</string>
+    <string name="provider_import_unrecognized">Link nicht erkannt. Gib die Daten manuell ein.</string>
+    <string name="provider_import_done">Daten von %1$s übernommen. Prüfe sie und speichere.</string>
+    <string name="provider_test_connection">Verbindung testen</string>
+    <string name="provider_refresh_now">Jetzt aktualisieren</string>
+    <string name="provider_testing">Verbindung wird getestet…</string>
+    <string name="provider_refreshing">Wird aktualisiert…</string>
+    <string name="provider_test_ok">Verbindung OK</string>
+    <string name="provider_test_ok_xtream">Verbindung OK · %1$s</string>
+    <string name="provider_test_ok_playlist">Verbindung OK · Playlist enthält %1$d Sender</string>
+    <string name="provider_test_unauthorized">Server erreichbar, aber das Abo ist nicht aktiv (%1$s)</string>
+    <string name="provider_test_failed">Verbindung fehlgeschlagen: %1$s</string>
+    <string name="provider_err_host">Server nicht gefunden</string>
+    <string name="provider_err_timeout">Zeitüberschreitung der Verbindung</string>
+    <string name="provider_err_refused">Verbindung abgelehnt</string>
+    <string name="provider_err_playlist">Der Server hat keine gültige Playlist geliefert</string>
+    <string name="provider_err_response">Unerwartete Serverantwort</string>
+    <string name="provider_refresh_done">Playlist aktualisiert</string>
+    <string name="provider_refresh_done_xtream">Abodaten aktualisiert</string>
+    <string name="provider_refresh_failed">Aktualisierung fehlgeschlagen, letzte Daten bleiben erhalten: %1$s</string>
+    <string name="provider_refresh_save_first">Speichere zuerst die Quelle</string>
+    <string name="provider_duplicate_title">Anbieter existiert bereits</string>
+    <string name="provider_duplicate_message">Ein Anbieter mit denselben Verbindungsdaten ist bereits gespeichert: %1$s. Diesen trotzdem speichern?</string>
+    <string name="provider_duplicate_cancelled">Nicht gespeichert</string>
+    <string name="provider_refresh_section">Automatische Aktualisierung</string>
+    <string name="provider_wifi_only">Nur über WLAN aktualisieren</string>
+    <string name="provider_reminders">Erinnerung an Ablauf des Abos</string>
+    <string name="provider_reminders_off_note">Benachrichtigungen sind für AZAuto ausgeschaltet. Erlaube Benachrichtigungen, um Ablauf-Erinnerungen zu erhalten.</string>
+    <string name="provider_last_refresh">Letzte Aktualisierung: %1$s</string>
+    <string name="provider_info_status">Status: %1$s</string>
+    <string name="provider_info_expiry">Läuft ab: %1$s</string>
+    <string name="provider_info_expiry_with_days">Läuft ab: %1$s (%2$s)</string>
+    <string name="provider_info_days_left">noch %1$d Tage</string>
+    <string name="provider_info_expired">Abgelaufen</string>
+    <string name="provider_info_connections">Verbindungen: %1$d von %2$d belegt</string>
+    <string name="provider_info_formats">Formate: %1$s</string>
+    <string name="provider_info_timezone">Zeitzone des Servers: %1$s</string>
+    <string name="provider_info_last_connected">Zuletzt verbunden: %1$s</string>
+    <string name="provider_notify_channel">IPTV-Abo</string>
+    <string name="provider_notify_expiring_title">IPTV-Abo läuft bald ab</string>
+    <string name="provider_notify_expiring_days">%1$s läuft in %2$d Tagen ab</string>
+    <string name="provider_notify_expiring_tomorrow">%1$s läuft morgen ab</string>
+    <string name="provider_notify_expired">%1$s ist abgelaufen</string>
+    <string-array name="provider_refresh_intervals">
+        <item>Nur manuell</item>
+        <item>Alle 6 Stunden</item>
+        <item>Alle 12 Stunden</item>
+        <item>Alle 24 Stunden</item>
+        <item>Alle 48 Stunden</item>
+        <item>Wöchentlich</item>
+    </string-array>
 </resources>

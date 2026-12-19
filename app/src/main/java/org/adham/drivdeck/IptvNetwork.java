@@ -107,6 +107,10 @@ public final class IptvNetwork {
         return IptvParser.parseXtreamEpisodes(content, source, seriesId);
     }
 
+    public String fetchAccount(IptvSource source) throws Exception {
+        return fetch(xtreamUrl(source, null, null, null), source);
+    }
+
     private static String xtreamUrl(IptvSource source, String action, String categoryId,
                                    String seriesId) throws Exception {
         String base = source.url.endsWith("/")
@@ -115,9 +119,11 @@ public final class IptvNetwork {
                 .append("/player_api.php?username=")
                 .append(URLEncoder.encode(source.username, "UTF-8"))
                 .append("&password=")
-                .append(URLEncoder.encode(source.password, "UTF-8"))
-                .append("&action=")
-                .append(URLEncoder.encode(action, "UTF-8"));
+                .append(URLEncoder.encode(source.password, "UTF-8"));
+        if (action != null && !action.isEmpty()) {
+            url.append("&action=")
+                    .append(URLEncoder.encode(action, "UTF-8"));
+        }
         if (categoryId != null && !categoryId.isEmpty()) {
             url.append("&category_id=").append(URLEncoder.encode(categoryId, "UTF-8"));
         }

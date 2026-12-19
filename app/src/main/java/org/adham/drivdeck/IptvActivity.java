@@ -2,6 +2,9 @@ package org.adham.drivdeck;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,13 +27,22 @@ import android.widget.Toast;
 
 import androidx.media3.session.MediaController;
 
+import org.json.JSONObject;
+
 import java.io.File;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.net.UnknownHostException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -52,6 +64,7 @@ public final class IptvActivity extends LocaleActivity {
     private final List<IptvParser.Category> categories = new ArrayList<>();
     private final List<IptvRepository.Favourite> favourites = new ArrayList<>();
     private final List<IptvRepository.DownloadItem> downloads = new ArrayList<>();
+    private static final int[] REFRESH_HOURS = {0, 6, 12, 24, 48, 168};
 
     private IptvRepository repository;
     private PlaybackClient client;
@@ -63,10 +76,17 @@ public final class IptvActivity extends LocaleActivity {
     private EditText usernameInput;
     private EditText passwordInput;
     private EditText searchInput;
+    private EditText importInput;
     private CheckBox allowHttpInput;
+    private Spinner refreshSpinner;
+    private CheckBox wifiOnlyInput;
+    private CheckBox remindersInput;
     private LinearLayout sourceForm;
     private Button sourceToggle;
     private TextView status;
+    private TextView providerStatus;
+    private TextView accountInfoView;
+    private TextView refreshInfoView;
     private TextView selectionStatus;
     private ListView channelList;
     private ArrayAdapter<IptvParser.Channel> channelAdapter;
@@ -81,6 +101,8 @@ public final class IptvActivity extends LocaleActivity {
     private boolean sourceFormExpanded = true;
     private Mode mode = Mode.LIVE;
     private int libraryGeneration;
+    private String loadedCategoryId;
+    private Mode loadedCategoryMode;
     private IptvParser.Channel selectedChannel;
     private IptvRepository.Favourite selectedFavourite;
     private IptvRepository.DownloadItem selectedDownload;
@@ -139,9 +161,48 @@ public final class IptvActivity extends LocaleActivity {
         });
         sourceCard.addView(sourceToggle, UiKit.fullWidth(this, 44));
 
+        LinearLayout connectionRow = UiKit.row(this);
+        Button testConnectionButton = UiKit.button(this,
+                getString(R.string.provider_test_connection), UiKit.ButtonStyle.SECONDARY);
+        testConnectionButton.setOnClickListener(v -> testConnection());
+        Button refreshNowButton = UiKit.button(this,
+                getString(R.string.provider_refresh_now), UiKit.ButtonStyle.SECONDARY);
+        refreshNowButton.setOnClickListener(v -> refreshSelectedSource());
+        connectionRow.addView(testConnectionButton, UiKit.weighted(this));
+        connectionRow.addView(refreshNowButton, UiKit.weighted(this));
+        sourceCard.addView(connectionRow, UiKit.fullWidth(this));
+
+        providerStatus = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_accent), true);
+        providerStatus.setPadding(0, dp(8), 0, 0);
+        providerStatus.setVisibility(View.GONE);
+        sourceCard.addView(providerStatus, UiKit.fullWidth(this));
+
+        accountInfoView = UiKit.muted(this, "");
+        accountInfoView.setPadding(0, dp(6), 0, 0);
+        accountInfoView.setVisibility(View.GONE);
+        sourceCard.addView(accountInfoView, UiKit.fullWidth(this));
+
         sourceForm = new LinearLayout(this);
         sourceForm.setOrientation(LinearLayout.VERTICAL);
         sourceCard.addView(sourceForm, UiKit.fullWidth(this));
+
+        sourceForm.addView(fieldLabel(getString(R.string.provider_import_label)));
+        importInput = UiKit.input(this, getString(R.string.provider_import_hint), false);
+        importInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        sourceForm.addView(importInput, UiKit.fullWidth(this));
+        LinearLayout importRow = UiKit.row(this);
+        Button pasteButton = UiKit.button(this, getString(R.string.provider_paste),
+                UiKit.ButtonStyle.SECONDARY);
+        pasteButton.setOnClickListener(v -> pasteFromClipboard());
+        Button importButton = UiKit.button(this, getString(R.string.provider_import),
+                UiKit.ButtonStyle.SECONDARY);
+        importButton.setOnClickListener(v -> importFromInput());
+        importRow.addView(pasteButton, UiKit.weighted(this));
+        importRow.addView(importButton, UiKit.weighted(this));
+        LinearLayout.LayoutParams importParams = UiKit.fullWidth(this);
+        importParams.topMargin = dp(8);
+        sourceForm.addView(importRow, importParams);
 
         sourceForm.addView(fieldLabel(getString(R.string.iptv_source_name)));
         nameInput = UiKit.input(this, getString(R.string.iptv_source_name_hint), false);
@@ -174,6 +235,23 @@ public final class IptvActivity extends LocaleActivity {
         TextView httpWarning = UiKit.muted(this, getString(R.string.iptv_http_warning));
         httpWarning.setPadding(0, 0, 0, dp(12));
         sourceForm.addView(httpWarning, UiKit.fullWidth(this));
+
+        sourceForm.addView(fieldLabel(getString(R.string.provider_refresh_section)));
+        refreshSpinner = UiKit.spinner(this);
+        ArrayAdapter<String> refreshAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item,
+                getResources().getStringArray(R.array.provider_refresh_intervals));
+        refreshAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        refreshSpinner.setAdapter(refreshAdapter);
+        sourceForm.addView(refreshSpinner, UiKit.fullWidth(this, 48));
+        wifiOnlyInput = UiKit.checkBox(this, getString(R.string.provider_wifi_only));
+        sourceForm.addView(wifiOnlyInput, UiKit.fullWidth(this));
+        remindersInput = UiKit.checkBox(this, getString(R.string.provider_reminders));
+        sourceForm.addView(remindersInput, UiKit.fullWidth(this));
+        refreshInfoView = UiKit.muted(this, "");
+        refreshInfoView.setPadding(0, 0, 0, dp(8));
+        refreshInfoView.setVisibility(View.GONE);
+        sourceForm.addView(refreshInfoView, UiKit.fullWidth(this));
 
         Button save = UiKit.button(this, getString(R.string.iptv_save_source),
                 UiKit.ButtonStyle.PRIMARY);
@@ -331,9 +409,7 @@ public final class IptvActivity extends LocaleActivity {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view,
                                        int position, long id) {
-                if (!loadingCategories) {
-                    loadSelectedCategory();
-                }
+                onCategorySelected(position);
             }
 
             @Override
@@ -341,6 +417,7 @@ public final class IptvActivity extends LocaleActivity {
             }
         });
         loadSources();
+        ProviderMaintenance.ensureScheduled(this);
     }
 
     private void loadSources() {
@@ -372,8 +449,12 @@ public final class IptvActivity extends LocaleActivity {
         loadingForm = true;
         sourceSpinner.setAdapter(adapter);
         if (!sources.isEmpty()) {
-            sourceSpinner.setSelection(0);
-            populateForm(sources.get(0));
+            int active = indexOfSource(ProviderPrefs.getActiveSourceId(this));
+            if (active < 0) {
+                active = 0;
+            }
+            sourceSpinner.setSelection(active);
+            populateForm(sources.get(active));
         } else {
             clearForm();
         }
@@ -389,6 +470,31 @@ public final class IptvActivity extends LocaleActivity {
         passwordInput.setText(source.password);
         allowHttpInput.setChecked(source.allowHttp);
         typeSpinner.setSelection(source.type == IptvSource.Type.XTREAM ? 1 : 0);
+        JSONObject prefs = ProviderPrefs.getSource(this, source.id);
+        int hours = prefs.optInt("refreshHours", 0);
+        int selection = 0;
+        for (int i = 0; i < REFRESH_HOURS.length; i++) {
+            if (REFRESH_HOURS[i] == hours) {
+                selection = i;
+                break;
+            }
+        }
+        refreshSpinner.setSelection(selection);
+        wifiOnlyInput.setChecked(prefs.optBoolean("wifiOnly", false));
+        remindersInput.setChecked(prefs.optBoolean("reminders", false));
+        importInput.setText("");
+        setProviderStatus("");
+        long lastRefresh = prefs.optLong("lastRefreshAt", 0);
+        if (lastRefresh > 0) {
+            refreshInfoView.setText(getString(R.string.provider_last_refresh,
+                    formatDate(lastRefresh, "yyyy-MM-dd HH:mm", null)));
+            refreshInfoView.setVisibility(View.VISIBLE);
+        } else {
+            refreshInfoView.setText("");
+            refreshInfoView.setVisibility(View.GONE);
+        }
+        showSavedAccountInfo(prefs);
+        ProviderPrefs.setActiveSourceId(this, source.id);
         clearLibrary();
     }
 
@@ -400,6 +506,15 @@ public final class IptvActivity extends LocaleActivity {
         passwordInput.setText("");
         allowHttpInput.setChecked(false);
         typeSpinner.setSelection(0);
+        refreshSpinner.setSelection(0);
+        wifiOnlyInput.setChecked(false);
+        remindersInput.setChecked(false);
+        importInput.setText("");
+        refreshInfoView.setText("");
+        refreshInfoView.setVisibility(View.GONE);
+        setProviderStatus("");
+        accountInfoView.setText("");
+        accountInfoView.setVisibility(View.GONE);
         sourceFormExpanded = true;
         updateSourceFormVisibility();
         clearLibrary();
@@ -420,34 +535,79 @@ public final class IptvActivity extends LocaleActivity {
         String username = usernameInput.getText().toString().trim();
         String password = passwordInput.getText().toString();
         boolean allowHttp = allowHttpInput.isChecked();
-        if (name.isEmpty() || url.isEmpty()) {
-            status.setText(R.string.iptv_name_url_required);
-            return;
-        }
-        try {
-            URI uri = URI.create(url);
-            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
-            if (!scheme.equals("https") && !scheme.equals("http")) {
-                status.setText(R.string.iptv_invalid_url);
-                return;
-            }
-            if (scheme.equals("http") && !allowHttp) {
-                status.setText(R.string.iptv_http_required);
-                return;
-            }
-        } catch (Exception e) {
-            status.setText(R.string.iptv_invalid_url);
-            return;
-        }
         IptvSource.Type type = typeSpinner.getSelectedItemPosition() == 1
                 ? IptvSource.Type.XTREAM : IptvSource.Type.M3U;
-        if (type == IptvSource.Type.XTREAM && (username.isEmpty() || password.isEmpty())) {
-            status.setText(R.string.iptv_credentials_required);
-            return;
-        }
         IptvSource source = editingId == null
                 ? IptvSource.create(name, type, url, username, password, allowHttp)
                 : new IptvSource(editingId, name, type, url, username, password, allowHttp);
+        int error = validateForm(source, true);
+        if (error != 0) {
+            status.setText(error);
+            return;
+        }
+        IptvSource duplicate = findDuplicate(source);
+        if (duplicate != null) {
+            UiKit.dialog(this)
+                    .setTitle(R.string.provider_duplicate_title)
+                    .setMessage(getString(R.string.provider_duplicate_message, duplicate.name))
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) ->
+                            setProviderStatus(getString(R.string.provider_duplicate_cancelled)))
+                    .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                            commitSource(source))
+                    .show();
+            return;
+        }
+        commitSource(source);
+    }
+
+    private int validateForm(IptvSource source, boolean requireName) {
+        if ((requireName && source.name.isEmpty()) || source.url.isEmpty()) {
+            return R.string.iptv_name_url_required;
+        }
+        try {
+            URI uri = URI.create(source.url);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+            if (!scheme.equals("https") && !scheme.equals("http")) {
+                return R.string.iptv_invalid_url;
+            }
+            if (scheme.equals("http") && !source.allowHttp) {
+                return R.string.iptv_http_required;
+            }
+        } catch (Exception e) {
+            return R.string.iptv_invalid_url;
+        }
+        if (source.type == IptvSource.Type.XTREAM
+                && (source.username.isEmpty() || source.password.isEmpty())) {
+            return R.string.iptv_credentials_required;
+        }
+        return 0;
+    }
+
+    private IptvSource findDuplicate(IptvSource candidate) {
+        String url = normalizeUrl(candidate.url);
+        for (IptvSource existing : sources) {
+            if (existing.id.equals(candidate.id)) {
+                continue;
+            }
+            if (existing.type == candidate.type
+                    && normalizeUrl(existing.url).equals(url)
+                    && existing.username.equals(candidate.username)
+                    && existing.password.equals(candidate.password)) {
+                return existing;
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeUrl(String url) {
+        String value = url == null ? "" : url.trim();
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value.toLowerCase(Locale.US);
+    }
+
+    private void commitSource(IptvSource source) {
         List<IptvSource> updated = new ArrayList<>(sources);
         boolean found = false;
         for (int i = 0; i < updated.size(); i++) {
@@ -473,7 +633,7 @@ public final class IptvActivity extends LocaleActivity {
                 || !previous.password.equals(source.password)
                 || previous.type != source.type
                 || previous.allowHttp != source.allowHttp);
-        IptvSource oldSource = previous;
+        final boolean resetConnectionData = connectionChanged;
         executor.execute(() -> {
             try {
                 repository.save(updated);
@@ -481,7 +641,7 @@ public final class IptvActivity extends LocaleActivity {
                 if (connectionChanged) {
                     List<IptvRepository.Favourite> kept = new ArrayList<>();
                     for (IptvRepository.Favourite favourite : updatedFavourites) {
-                        if (!favourite.sourceId.equals(oldSource.id)) {
+                        if (!favourite.sourceId.equals(source.id)) {
                             kept.add(favourite);
                         }
                     }
@@ -490,6 +650,11 @@ public final class IptvActivity extends LocaleActivity {
                 }
                 List<IptvRepository.Favourite> savedFavourites = updatedFavourites;
                 handler.post(() -> {
+                    if (resetConnectionData) {
+                        clearProviderConnectionData(source.id);
+                    }
+                    saveProviderOptions(source.id);
+                    ProviderPrefs.setActiveSourceId(this, source.id);
                     sources.clear();
                     sources.addAll(updated);
                     favourites.clear();
@@ -501,11 +666,41 @@ public final class IptvActivity extends LocaleActivity {
                         populateForm(source);
                     }
                     status.setText(R.string.iptv_source_saved);
+                    if (remindersInput.isChecked() && !notificationsEnabled()) {
+                        setProviderStatus(getString(R.string.provider_reminders_off_note));
+                    }
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(R.string.iptv_save_failed));
             }
         });
+    }
+
+    private void saveProviderOptions(String sourceId) {
+        if (sourceId == null) {
+            return;
+        }
+        int position = refreshSpinner.getSelectedItemPosition();
+        int hours = position >= 0 && position < REFRESH_HOURS.length ? REFRESH_HOURS[position] : 0;
+        JSONObject data = ProviderPrefs.getSource(this, sourceId);
+        try {
+            data.put("refreshHours", hours);
+            data.put("wifiOnly", wifiOnlyInput.isChecked());
+            data.put("reminders", remindersInput.isChecked());
+        } catch (Exception ignored) {
+        }
+        ProviderPrefs.putSource(this, sourceId, data);
+        ProviderMaintenance.ensureScheduled(this);
+    }
+
+    private void clearProviderConnectionData(String sourceId) {
+        PlaylistCache.clear(this, sourceId);
+        JSONObject data = ProviderPrefs.getSource(this, sourceId);
+        for (String key : new String[]{"status", "expiry", "maxConnections", "activeConnections",
+                "formats", "timezone", "lastConnectedAt", "lastRefreshAt", "reminderKey"}) {
+            data.remove(key);
+        }
+        ProviderPrefs.putSource(this, sourceId, data);
     }
 
     private void deleteSelectedSource() {
@@ -532,6 +727,9 @@ public final class IptvActivity extends LocaleActivity {
                             }
                             repository.saveFavourites(kept);
                             handler.post(() -> {
+                                ProviderPrefs.removeSource(this, source.id);
+                                PlaylistCache.clear(this, source.id);
+                                ProviderMaintenance.ensureScheduled(this);
                                 sources.clear();
                                 sources.addAll(updated);
                                 favourites.clear();
@@ -556,7 +754,8 @@ public final class IptvActivity extends LocaleActivity {
         }
         mode = Mode.LIVE;
         backToSeriesButton.setVisibility(android.view.View.GONE);
-        loadLibrary(source, "", true);
+        loadLibrary(source, source.type == IptvSource.Type.XTREAM
+                ? savedCategoryId(source, Mode.LIVE) : "", true);
     }
 
     private void loadXtreamMode(Mode requested) {
@@ -571,7 +770,7 @@ public final class IptvActivity extends LocaleActivity {
         }
         mode = requested;
         backToSeriesButton.setVisibility(android.view.View.GONE);
-        loadLibrary(source, "", true);
+        loadLibrary(source, savedCategoryId(source, requested), true);
     }
 
     private void loadFavourites() {
@@ -639,13 +838,28 @@ public final class IptvActivity extends LocaleActivity {
     private void loadLibrary(IptvSource source, String categoryId, boolean includeCategories) {
         Mode requestedMode = mode;
         int generation = ++libraryGeneration;
+        loadedCategoryId = categoryId;
+        loadedCategoryMode = requestedMode;
         status.setText(loadingText(requestedMode));
         executor.execute(() -> {
             try {
                 List<IptvParser.Category> loadedCategories = new ArrayList<>();
                 List<IptvParser.Channel> channels = new ArrayList<>();
                 if (source.type == IptvSource.Type.M3U) {
-                    String content = new IptvNetwork().fetch(source.url, source);
+                    String content;
+                    try {
+                        content = new IptvNetwork().fetch(source.url, source);
+                        if (!content.toUpperCase(Locale.US).contains("#EXTM3U")) {
+                            throw new IOException(getString(R.string.provider_err_playlist));
+                        }
+                        PlaylistCache.write(this, source.id, content);
+                    } catch (Exception fetchError) {
+                        String cached = PlaylistCache.read(this, source.id);
+                        if (cached == null) {
+                            throw fetchError;
+                        }
+                        content = cached;
+                    }
                     channels.addAll(IptvParser.parseM3u(content, source.url, source.id,
                             source.allowHttp));
                     Set<String> groups = new LinkedHashSet<>();
@@ -687,7 +901,9 @@ public final class IptvActivity extends LocaleActivity {
                     }
                     showChannels(channels, loadedText(requestedMode));
                     if (includeCategories) {
-                        setCategories(loadedCategories, allText(requestedMode), true);
+                        String preselect = source.type == IptvSource.Type.XTREAM
+                                ? categoryId : savedCategoryId(source, requestedMode);
+                        setCategories(loadedCategories, allText(requestedMode), true, preselect);
                         applyFilter();
                     }
                 });
@@ -695,26 +911,66 @@ public final class IptvActivity extends LocaleActivity {
                 handler.post(() -> {
                     if (generation == libraryGeneration) {
                         status.setText(getString(R.string.iptv_load_failed, safeError(e)));
+                        loadedCategoryId = null;
                     }
                 });
             }
         });
     }
 
-    private void loadSelectedCategory() {
-        int sourceIndex = sourceSpinner.getSelectedItemPosition();
-        int categoryIndex = categorySpinner.getSelectedItemPosition();
-        if (sourceIndex < 0 || sourceIndex >= sources.size()
-                || categoryIndex < 0 || categoryIndex >= categories.size()) {
+    private void onCategorySelected(int position) {
+        if (loadingCategories || position < 0 || position >= categories.size()) {
             return;
         }
-        IptvSource source = sources.get(sourceIndex);
-        String categoryId = categories.get(categoryIndex).id;
+        IptvSource source = selectedSource();
+        if (source == null) {
+            return;
+        }
+        String categoryId = categories.get(position).id;
         if (source.type == IptvSource.Type.M3U) {
+            saveLastCategory(source, mode, categoryId);
             applyFilter();
             return;
         }
+        if (mode != Mode.LIVE && mode != Mode.MOVIES && mode != Mode.SERIES) {
+            return;
+        }
+        if (loadedCategoryId != null && loadedCategoryId.equals(categoryId)
+                && loadedCategoryMode == mode) {
+            saveLastCategory(source, mode, categoryId);
+            return;
+        }
+        saveLastCategory(source, mode, categoryId);
         loadLibrary(source, categoryId, false);
+    }
+
+    private static String lastCategoryKey(Mode value) {
+        switch (value) {
+            case MOVIES:
+                return "lastCategory_movies";
+            case SERIES:
+                return "lastCategory_series";
+            default:
+                return "lastCategory_live";
+        }
+    }
+
+    private String savedCategoryId(IptvSource source, Mode forMode) {
+        if (source == null) {
+            return "";
+        }
+        return ProviderPrefs.getSource(this, source.id).optString(lastCategoryKey(forMode), "");
+    }
+
+    private void saveLastCategory(IptvSource source, Mode forMode, String categoryId) {
+        if (source == null || forMode == null) {
+            return;
+        }
+        if (forMode != Mode.LIVE && forMode != Mode.MOVIES && forMode != Mode.SERIES) {
+            return;
+        }
+        ProviderPrefs.putValue(this, source.id, lastCategoryKey(forMode),
+                categoryId == null ? "" : categoryId);
     }
 
     private void loadEpisodes(IptvParser.Channel series) {
@@ -764,6 +1020,11 @@ public final class IptvActivity extends LocaleActivity {
     }
 
     private void setCategories(List<IptvParser.Category> loaded, int allLabel, boolean enabled) {
+        setCategories(loaded, allLabel, enabled, null);
+    }
+
+    private void setCategories(List<IptvParser.Category> loaded, int allLabel, boolean enabled,
+                               String preselectId) {
         categories.clear();
         categories.add(new IptvParser.Category("", getString(allLabel)));
         categories.addAll(loaded);
@@ -776,7 +1037,16 @@ public final class IptvActivity extends LocaleActivity {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         loadingCategories = true;
         categorySpinner.setAdapter(adapter);
-        categorySpinner.setSelection(0);
+        int selection = 0;
+        if (preselectId != null && !preselectId.isEmpty()) {
+            for (int i = 1; i < categories.size(); i++) {
+                if (categories.get(i).id.equals(preselectId)) {
+                    selection = i;
+                    break;
+                }
+            }
+        }
+        categorySpinner.setSelection(selection);
         categorySpinner.setEnabled(enabled);
         handler.post(() -> loadingCategories = false);
     }
@@ -834,6 +1104,13 @@ public final class IptvActivity extends LocaleActivity {
             return;
         }
         status.setText(getString(R.string.iptv_starting_channel, channel.name));
+        if (mode == Mode.LIVE || mode == Mode.MOVIES || mode == Mode.SERIES
+                || mode == Mode.EPISODES) {
+            IptvSource current = selectedSource();
+            if (current != null) {
+                ProviderPrefs.putValue(this, current.id, "lastChannel", channel.id);
+            }
+        }
         client.connect(controller -> {
             if (!CarConnectionState.isConnected(IptvActivity.this)) {
                 status.setText(R.string.car_not_connected_message);
@@ -854,6 +1131,271 @@ public final class IptvActivity extends LocaleActivity {
             Toast.makeText(this, R.string.iptv_channel_started, Toast.LENGTH_SHORT).show();
             finish();
         });
+    }
+
+    private void setProviderStatus(CharSequence text) {
+        if (providerStatus == null) {
+            return;
+        }
+        providerStatus.setText(text == null ? "" : text);
+        providerStatus.setVisibility(text == null || text.length() == 0
+                ? View.GONE : View.VISIBLE);
+    }
+
+    private boolean notificationsEnabled() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        return manager != null && manager.areNotificationsEnabled();
+    }
+
+    private void pasteFromClipboard() {
+        try {
+            ClipboardManager manager = getSystemService(ClipboardManager.class);
+            ClipData clip = manager == null ? null : manager.getPrimaryClip();
+            CharSequence text = clip != null && clip.getItemCount() > 0
+                    ? clip.getItemAt(0).coerceToText(this) : null;
+            if (text == null || text.toString().trim().isEmpty()) {
+                setProviderStatus(getString(R.string.provider_import_empty));
+                return;
+            }
+            importInput.setText(text.toString().trim());
+        } catch (Exception e) {
+            setProviderStatus(getString(R.string.provider_import_empty));
+        }
+    }
+
+    private void importFromInput() {
+        String raw = importInput.getText().toString().trim();
+        if (raw.isEmpty()) {
+            setProviderStatus(getString(R.string.provider_import_empty));
+            return;
+        }
+        ProviderUrlParser.Result result = ProviderUrlParser.parse(raw);
+        if (!result.recognized()) {
+            setProviderStatus(getString(R.string.provider_import_unrecognized));
+            return;
+        }
+        if (nameInput.getText().toString().trim().isEmpty() && !result.host.isEmpty()) {
+            nameInput.setText(result.host);
+        }
+        typeSpinner.setSelection(result.sourceType() == IptvSource.Type.XTREAM ? 1 : 0);
+        urlInput.setText(result.url);
+        if (result.kind == ProviderUrlParser.Kind.XTREAM && result.hasCredentials()) {
+            usernameInput.setText(result.username);
+            passwordInput.setText(result.password);
+        }
+        if (result.url.toLowerCase(Locale.US).startsWith("http://")) {
+            allowHttpInput.setChecked(true);
+        }
+        importInput.setText("");
+        sourceFormExpanded = true;
+        updateSourceFormVisibility();
+        String shown = ProviderUrlParser.safeDisplay(result.url);
+        if (shown.isEmpty()) {
+            shown = result.host;
+        }
+        setProviderStatus(getString(R.string.provider_import_done, shown));
+    }
+
+    private void testConnection() {
+        String url = urlInput.getText().toString().trim();
+        String username = usernameInput.getText().toString().trim();
+        String password = passwordInput.getText().toString();
+        IptvSource.Type type = typeSpinner.getSelectedItemPosition() == 1
+                ? IptvSource.Type.XTREAM : IptvSource.Type.M3U;
+        String id = editingId == null ? "test" : editingId;
+        IptvSource source = new IptvSource(id, nameInput.getText().toString().trim(), type, url,
+                username, password, allowHttpInput.isChecked());
+        int error = validateForm(source, false);
+        if (error != 0) {
+            setProviderStatus(getString(error));
+            return;
+        }
+        setProviderStatus(getString(R.string.provider_testing));
+        executor.execute(() -> {
+            try {
+                if (source.type == IptvSource.Type.M3U) {
+                    String content = new IptvNetwork().fetch(source.url, source);
+                    if (!content.toUpperCase(Locale.US).contains("#EXTM3U")) {
+                        throw new IOException(getString(R.string.provider_err_playlist));
+                    }
+                    int count = 0;
+                    for (String line : content.split("\n")) {
+                        if (line.trim().startsWith("#EXTINF:")) {
+                            count++;
+                        }
+                    }
+                    String message = getString(R.string.provider_test_ok_playlist, count);
+                    handler.post(() -> setProviderStatus(message));
+                    return;
+                }
+                String body = new IptvNetwork().fetchAccount(source);
+                XtreamAccount account = XtreamAccount.parse(body);
+                if (!account.parsed) {
+                    String message = getString(R.string.provider_test_failed,
+                            getString(R.string.provider_err_response));
+                    handler.post(() -> setProviderStatus(message));
+                    return;
+                }
+                handler.post(() -> {
+                    if (account.authorized) {
+                        setProviderStatus(account.status.isEmpty()
+                                ? getString(R.string.provider_test_ok)
+                                : getString(R.string.provider_test_ok_xtream, account.status));
+                        showAccountInfo(account);
+                        if (savedMatches(source)) {
+                            ProviderMaintenance.saveAccount(this, source.id, account);
+                        }
+                    } else {
+                        String detail = account.status.isEmpty()
+                                ? getString(R.string.provider_err_response) : account.status;
+                        setProviderStatus(getString(R.string.provider_test_unauthorized, detail));
+                    }
+                });
+            } catch (Exception e) {
+                String message = getString(R.string.provider_test_failed,
+                        friendlyError(e.getMessage(), e));
+                handler.post(() -> setProviderStatus(message));
+            }
+        });
+    }
+
+    private boolean savedMatches(IptvSource candidate) {
+        int index = indexOfSource(candidate.id);
+        if (index < 0) {
+            return false;
+        }
+        IptvSource saved = sources.get(index);
+        return saved.type == candidate.type && saved.url.equals(candidate.url)
+                && saved.username.equals(candidate.username)
+                && saved.password.equals(candidate.password)
+                && saved.allowHttp == candidate.allowHttp;
+    }
+
+    private void refreshSelectedSource() {
+        int index = sourceSpinner.getSelectedItemPosition();
+        if (index < 0 || index >= sources.size()) {
+            setProviderStatus(getString(R.string.iptv_no_sources));
+            return;
+        }
+        IptvSource source = sources.get(index);
+        setProviderStatus(getString(R.string.provider_refreshing));
+        executor.execute(() -> {
+            ProviderMaintenance.RefreshResult result =
+                    ProviderMaintenance.refreshNow(getApplicationContext(), source);
+            handler.post(() -> {
+                if (result.success) {
+                    setProviderStatus(getString(source.type == IptvSource.Type.M3U
+                            ? R.string.provider_refresh_done
+                            : R.string.provider_refresh_done_xtream));
+                    if (source.id.equals(editingId)) {
+                        refreshInfoView.setText(getString(R.string.provider_last_refresh,
+                                formatDate(System.currentTimeMillis(), "yyyy-MM-dd HH:mm", null)));
+                        refreshInfoView.setVisibility(View.VISIBLE);
+                        showSavedAccountInfo(ProviderPrefs.getSource(this, source.id));
+                    }
+                } else {
+                    setProviderStatus(getString(R.string.provider_refresh_failed,
+                            friendlyError(result.error, null)));
+                }
+            });
+        });
+    }
+
+    private String friendlyError(String message, Exception error) {
+        if (error instanceof UnknownHostException) {
+            return getString(R.string.provider_err_host);
+        }
+        if (error instanceof SocketTimeoutException) {
+            return getString(R.string.provider_err_timeout);
+        }
+        if (error instanceof ConnectException) {
+            return getString(R.string.provider_err_refused);
+        }
+        String raw = message == null ? "" : message;
+        if (raw.startsWith("Unable to resolve host")) {
+            return getString(R.string.provider_err_host);
+        }
+        if (raw.contains("timed out")) {
+            return getString(R.string.provider_err_timeout);
+        }
+        if (raw.contains("Connection refused")) {
+            return getString(R.string.provider_err_refused);
+        }
+        if (raw.equals("Invalid playlist")) {
+            return getString(R.string.provider_err_playlist);
+        }
+        if (raw.equals("Unexpected server response")) {
+            return getString(R.string.provider_err_response);
+        }
+        if (raw.isEmpty()) {
+            return error == null ? getString(R.string.provider_err_response)
+                    : error.getClass().getSimpleName();
+        }
+        return raw;
+    }
+
+    private void showAccountInfo(XtreamAccount account) {
+        long lastConnected = account.authorized ? System.currentTimeMillis() : 0;
+        String info = formatAccountInfo(account.status, account.expiryMillis,
+                account.maxConnections, account.activeConnections,
+                android.text.TextUtils.join(", ", account.formats), account.timezone,
+                lastConnected);
+        accountInfoView.setText(info);
+        accountInfoView.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void showSavedAccountInfo(JSONObject prefs) {
+        if (prefs == null) {
+            accountInfoView.setText("");
+            accountInfoView.setVisibility(View.GONE);
+            return;
+        }
+        String info = formatAccountInfo(prefs.optString("status", ""),
+                prefs.optLong("expiry", 0), prefs.optInt("maxConnections", -1),
+                prefs.optInt("activeConnections", -1), prefs.optString("formats", ""),
+                prefs.optString("timezone", ""), prefs.optLong("lastConnectedAt", 0));
+        accountInfoView.setText(info);
+        accountInfoView.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private String formatAccountInfo(String statusValue, long expiryMillis, int maxConnections,
+                                     int activeConnections, String formatsValue,
+                                     String timezoneValue, long lastConnectedAt) {
+        List<String> lines = new ArrayList<>();
+        if (statusValue != null && !statusValue.isEmpty()) {
+            lines.add(getString(R.string.provider_info_status, statusValue));
+        }
+        if (expiryMillis > 0) {
+            String date = formatDate(expiryMillis, "yyyy-MM-dd", TimeZone.getTimeZone("UTC"));
+            long diff = expiryMillis - System.currentTimeMillis();
+            int days = diff <= 0 ? 0 : (int) ((diff + 86_400_000L - 1) / 86_400_000L);
+            String relative = days <= 0 ? getString(R.string.provider_info_expired)
+                    : getString(R.string.provider_info_days_left, days);
+            lines.add(getString(R.string.provider_info_expiry_with_days, date, relative));
+        }
+        if (maxConnections >= 0) {
+            lines.add(getString(R.string.provider_info_connections,
+                    Math.max(activeConnections, 0), maxConnections));
+        }
+        if (formatsValue != null && !formatsValue.isEmpty()) {
+            lines.add(getString(R.string.provider_info_formats, formatsValue));
+        }
+        if (timezoneValue != null && !timezoneValue.isEmpty()) {
+            lines.add(getString(R.string.provider_info_timezone, timezoneValue));
+        }
+        if (lastConnectedAt > 0) {
+            lines.add(getString(R.string.provider_info_last_connected,
+                    formatDate(lastConnectedAt, "yyyy-MM-dd HH:mm", null)));
+        }
+        return android.text.TextUtils.join("\n", lines);
+    }
+
+    private String formatDate(long millis, String pattern, TimeZone zone) {
+        SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
+        if (zone != null) {
+            format.setTimeZone(zone);
+        }
+        return format.format(new Date(millis));
     }
 
     private void toggleFavourite() {
