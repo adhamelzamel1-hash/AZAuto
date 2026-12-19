@@ -120,6 +120,7 @@ public final class CarMediaBrowser {
     private final NewsWeatherRepository newsRepository;
     private final IptvNetwork network = new IptvNetwork();
     private final YouTubeHistory youtubeHistory;
+    private final MediaHistory mediaHistory;
     private final List<LocalVideo> localVideos = new ArrayList<>();
     private final List<Object> iptvRows = new ArrayList<>();
     private final List<YouTubeHistory.Item> youtubeItems = new ArrayList<>();
@@ -161,6 +162,7 @@ public final class CarMediaBrowser {
     private TextView heroTime;
     private Button heroPlay;
     private ProgressBar heroProgress;
+    private LinearLayout heroHistory;
     private WeatherSceneView homeScene;
     private CarClockView clockView;
     private TextView clockModeChip;
@@ -250,6 +252,7 @@ public final class CarMediaBrowser {
         repository = new IptvRepository(activity);
         newsRepository = new NewsWeatherRepository();
         youtubeHistory = new YouTubeHistory(activity);
+        mediaHistory = new MediaHistory(activity);
     }
 
     public View createView() {
@@ -314,6 +317,7 @@ public final class CarMediaBrowser {
     public void showHome() {
         pendingIptvMode = null;
         showView(homeView);
+        renderHero();
         long age = System.currentTimeMillis() - homeFeedLoadedAt;
         if (age > 5 * 60_000L || newsItems.isEmpty()) {
             homeFeedLoadedAt = System.currentTimeMillis();
@@ -458,7 +462,12 @@ public final class CarMediaBrowser {
             heroTime.setText("");
             heroProgress.setProgress(0);
             heroPlay.setText("\u25B6");
+            renderHeroHistory();
         } else {
+            if (heroHistory != null) {
+                heroHistory.removeAllViews();
+                heroHistory.setVisibility(View.GONE);
+            }
             heroBadge.setVisibility(View.VISIBLE);
             heroBadge.setText(nowState);
             heroCategory.setText(getStringSafe(R.string.car_now_playing).toUpperCase(
@@ -468,6 +477,162 @@ public final class CarMediaBrowser {
             heroTime.setText(nowTime);
             heroProgress.setProgress(Math.round(nowFraction * 1000));
             heroPlay.setText(nowPlaying ? "\u275A\u275A" : "\u25B6");
+        }
+    }
+
+    private void renderHeroHistory() {
+        if (heroHistory == null) {
+            return;
+        }
+        heroHistory.removeAllViews();
+        List<MediaHistory.Entry> entries = mediaHistory.load();
+        if (entries.isEmpty()) {
+            heroHistory.setVisibility(View.GONE);
+            return;
+        }
+        List<MediaHistory.Entry> continuing = new ArrayList<>();
+        List<MediaHistory.Entry> recent = new ArrayList<>();
+        for (MediaHistory.Entry entry : entries) {
+            if (heroInProgress(entry) && continuing.size() < 2) {
+                continuing.add(entry);
+            } else if (recent.size() < (continuing.isEmpty() ? 4 : 2)) {
+                recent.add(entry);
+            }
+        }
+        if (continuing.isEmpty() && recent.isEmpty()) {
+            heroHistory.setVisibility(View.GONE);
+            return;
+        }
+        List<MediaHistory.Entry> shown = new ArrayList<>(continuing);
+        shown.addAll(recent);
+        List<DeckItem> queue = new ArrayList<>(shown.size());
+        for (MediaHistory.Entry entry : shown) {
+            queue.add(entry.toDeckItem());
+        }
+        if (!continuing.isEmpty()) {
+            addHistoryHeader(getStringSafe(R.string.car_continue_watching), true);
+            for (int index = 0; index < continuing.size(); index++) {
+                heroHistory.addView(heroHistoryRow(continuing.get(index), index, queue));
+            }
+        }
+        if (!recent.isEmpty()) {
+            addHistoryHeader(getStringSafe(R.string.car_recently_watched), continuing.isEmpty());
+            for (int index = 0; index < recent.size(); index++) {
+                heroHistory.addView(heroHistoryRow(recent.get(index),
+                        continuing.size() + index, queue));
+            }
+        }
+        heroHistory.setVisibility(View.VISIBLE);
+    }
+
+    private void addHistoryHeader(String label, boolean first) {
+        TextView header = UiKit.text(activity,
+                label.toUpperCase(Locale.getDefault()), 9,
+                Theme.color(activity, R.color.deck_accent), true);
+        header.setSingleLine(true);
+        header.setLetterSpacing(0.1f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (!first) {
+            params.topMargin = dp(6);
+        }
+        params.bottomMargin = dp(3);
+        heroHistory.addView(header, params);
+    }
+
+    private boolean heroInProgress(MediaHistory.Entry entry) {
+        return entry.kind != DeckItem.Kind.IPTV
+                && entry.fraction > 0.01f && entry.fraction < 0.95f;
+    }
+
+    private View heroHistoryRow(MediaHistory.Entry entry, int position,
+                                List<DeckItem> queue) {
+        boolean inProgress = heroInProgress(entry);
+        LinearLayout row = UiKit.row(activity);
+        row.setPadding(dp(6), dp(4), dp(6), dp(4));
+        row.setBackground(UiKit.ripple(glassSurface(),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
+                withAlpha(0xFFFFFF, 26), dp(1)));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> callback.playQueue(queue, position,
+                entry.kind == DeckItem.Kind.IPTV));
+
+        int tint = kindTint(entry.kind);
+        TextView glyph = UiKit.text(activity, kindGlyph(entry.kind), 13, tint, true);
+        glyph.setGravity(Gravity.CENTER);
+        glyph.setBackground(UiKit.shape(withAlpha(tint, 40), dp(7), 0, 0));
+        LinearLayout.LayoutParams glyphParams = new LinearLayout.LayoutParams(dp(28), dp(28));
+        glyphParams.setMarginEnd(dp(8));
+        row.addView(glyph, glyphParams);
+
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView titleView = UiKit.text(activity, entry.title, 12.5f,
+                Theme.color(activity, R.color.deck_text), true);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        texts.addView(titleView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        String caption = entry.subtitle == null ? "" : entry.subtitle;
+        if (inProgress) {
+            String percent = Math.round(entry.fraction * 100) + "%";
+            caption = caption.isEmpty() ? percent : caption + " \u00B7 " + percent;
+        }
+        TextView captionView = UiKit.text(activity, caption, 9.5f,
+                Theme.color(activity, R.color.deck_muted), false);
+        captionView.setSingleLine(true);
+        captionView.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(captionView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (inProgress) {
+            ProgressBar bar = new ProgressBar(activity, null,
+                    android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(1000);
+            bar.setProgress(Math.round(entry.fraction * 1000));
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                    Theme.color(activity, R.color.deck_accent)));
+            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    Theme.color(activity, R.color.deck_border)));
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(2));
+            barParams.topMargin = dp(3);
+            texts.addView(bar, barParams);
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowParams.bottomMargin = dp(4);
+        row.setLayoutParams(rowParams);
+        return row;
+    }
+
+    private String kindGlyph(DeckItem.Kind kind) {
+        switch (kind) {
+            case IPTV:
+                return "\u25AD";
+            case YOUTUBE:
+                return "\u25B6";
+            case LOCAL:
+                return "\u25A6";
+            case DEMO:
+            default:
+                return "\u25B6";
+        }
+    }
+
+    private int kindTint(DeckItem.Kind kind) {
+        switch (kind) {
+            case IPTV:
+                return 0xFF22D3EE;
+            case YOUTUBE:
+                return 0xFFFF5252;
+            case LOCAL:
+                return 0xFF22C55E;
+            case DEMO:
+            default:
+                return Theme.color(activity, R.color.deck_accent);
         }
     }
 
@@ -843,6 +1008,11 @@ public final class CarMediaBrowser {
         top.addView(heroTime, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         info.addView(top, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        heroHistory = new LinearLayout(activity);
+        heroHistory.setOrientation(LinearLayout.VERTICAL);
+        info.addView(heroHistory, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         info.addView(new View(activity), new LinearLayout.LayoutParams(

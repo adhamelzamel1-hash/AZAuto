@@ -99,6 +99,8 @@
     <string name="car_ready_title">جاهز للتشغيل</string>
     <string name="car_ready_subtitle">اضغط لفتح القنوات المباشرة</string>
     <string name="car_now_playing">يعمل الآن</string>
+    <string name="car_continue_watching">متابعة المشاهدة</string>
+    <string name="car_recently_watched">شوهد مؤخراً</string>
     <string name="car_dashboard">لوحة AZ Auto</string>
     <string name="car_news_latest">آخر الأخبار</string>
     <string name="iptv_open">إعداد IPTV والقنوات</string>

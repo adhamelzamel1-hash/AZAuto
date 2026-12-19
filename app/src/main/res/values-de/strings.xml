@@ -99,6 +99,8 @@
     <string name="car_ready_title">Bereit zum Ansehen</string>
     <string name="car_ready_subtitle">Tippen für Live-TV</string>
     <string name="car_now_playing">Läuft jetzt</string>
+    <string name="car_continue_watching">Weiterschauen</string>
+    <string name="car_recently_watched">Zuletzt gesehen</string>
     <string name="car_dashboard">AZ Auto Übersicht</string>
     <string name="car_news_latest">Neueste Nachrichten</string>
     <string name="iptv_open">IPTV-Einrichtung und Sender</string>

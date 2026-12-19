@@ -99,6 +99,8 @@
     <string name="car_ready_title">Ready to watch</string>
     <string name="car_ready_subtitle">Tap to open Live TV</string>
     <string name="car_now_playing">Now playing</string>
+    <string name="car_continue_watching">Continue watching</string>
+    <string name="car_recently_watched">Recently watched</string>
     <string name="car_dashboard">AZ Auto dashboard</string>
     <string name="car_news_latest">Latest news</string>
     <string name="iptv_open">IPTV setup and channels</string>

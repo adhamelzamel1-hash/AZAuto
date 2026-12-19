@@ -68,6 +68,11 @@ public final class DriveCarActivity extends CarActivity {
     private int youtubeCommandGeneration = -1;
     private boolean youtubeReady;
     private boolean carQueueLoop;
+    private MediaHistory mediaHistory;
+    private long lastHistorySave;
+    private java.util.List<DeckItem> carQueueItems;
+    private String pendingResumeId;
+    private float pendingResumeFraction;
 
     private FrameLayout appRoot;
     private LinearLayout playerRoot;
@@ -110,8 +115,21 @@ public final class DriveCarActivity extends CarActivity {
                 CarSessionState.showPlayer = true;
                 CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
                 setPlayerChromeVisible(true);
+                recordCarQueueItem(mediaItem.mediaId);
             }
             updateScreen();
+        }
+
+        @Override
+        public void onPlaybackStateChanged(int playbackState) {
+            if (playbackState == Player.STATE_ENDED) {
+                MediaController controller = client == null ? null : client.get();
+                if (controller != null && controller.getCurrentMediaItem() != null
+                        && mediaHistory != null) {
+                    mediaHistory.updateFraction(
+                            controller.getCurrentMediaItem().mediaId, 1f);
+                }
+            }
         }
 
         @Override
@@ -144,6 +162,12 @@ public final class DriveCarActivity extends CarActivity {
             }
             syncYouTube();
             syncYouTubeCommand();
+            long now = System.currentTimeMillis();
+            if (now - lastHistorySave >= 5_000L) {
+                lastHistorySave = now;
+                persistHistoryFraction();
+            }
+            applyPendingResume();
             if (browser != null) {
                 browser.refreshLocalFolderIfChanged();
                 browser.updateNowPlaying(nowPlayingSnapshot());
@@ -168,6 +192,7 @@ public final class DriveCarActivity extends CarActivity {
         CarDiagnostics.log(this, "DriveCarActivity.onCreate begin");
         try {
             super.onCreate(savedInstanceState);
+            mediaHistory = new MediaHistory(this);
             applyCarUiScale();
             buildUi();
 
@@ -411,6 +436,8 @@ public final class DriveCarActivity extends CarActivity {
             return;
         }
         carQueueLoop = loop;
+        carQueueItems = new java.util.ArrayList<>(items);
+        pendingResumeId = null;
         if (youtubeSplit) {
             setYoutubeSplit(false);
         }
@@ -423,10 +450,65 @@ public final class DriveCarActivity extends CarActivity {
         controller.setMediaItems(mediaItems, index, 0);
         controller.prepare();
         controller.play();
+        mediaHistory.record(items.get(index), 0f);
+        if (!loop && items.get(index).kind != DeckItem.Kind.IPTV) {
+            float saved = mediaHistory.fractionFor(items.get(index).id);
+            if (saved > 0.01f && saved < 0.95f) {
+                pendingResumeId = items.get(index).id;
+                pendingResumeFraction = saved;
+            }
+        }
         CarSessionState.showPlayer = true;
         CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
         setPlayerChromeVisible(true);
         updateScreen();
+    }
+
+    private void persistHistoryFraction() {
+        if (mediaHistory == null) {
+            return;
+        }
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null || controller.getCurrentMediaItem() == null) {
+            return;
+        }
+        long duration = controller.getDuration();
+        if (duration == C.TIME_UNSET || duration <= 0) {
+            return;
+        }
+        float fraction = Math.min(1f, controller.getCurrentPosition() / (float) duration);
+        mediaHistory.updateFraction(controller.getCurrentMediaItem().mediaId, fraction);
+    }
+
+    private void applyPendingResume() {
+        if (pendingResumeId == null) {
+            return;
+        }
+        MediaController controller = client == null ? null : client.get();
+        MediaItem item = controller == null ? null : controller.getCurrentMediaItem();
+        if (item == null || !pendingResumeId.equals(item.mediaId)) {
+            pendingResumeId = null;
+            return;
+        }
+        long duration = controller.getDuration();
+        if (duration == C.TIME_UNSET || duration <= 0) {
+            return;
+        }
+        float fraction = pendingResumeFraction;
+        pendingResumeId = null;
+        controller.seekTo(Math.round(duration * fraction));
+    }
+
+    private void recordCarQueueItem(String mediaId) {
+        if (mediaHistory == null || mediaId == null || carQueueItems == null) {
+            return;
+        }
+        for (DeckItem item : carQueueItems) {
+            if (mediaId.equals(item.id)) {
+                mediaHistory.record(item, 0f);
+                return;
+            }
+        }
     }
 
     private boolean canSkip(MediaController controller, int direction) {
@@ -447,6 +529,7 @@ public final class DriveCarActivity extends CarActivity {
         if (target < 0) {
             return;
         }
+        pendingResumeId = null;
         controller.seekTo(target, 0);
         controller.prepare();
         controller.play();
@@ -912,6 +995,8 @@ public final class DriveCarActivity extends CarActivity {
         }
         leaveYouTube();
         carQueueLoop = false;
+        carQueueItems = null;
+        pendingResumeId = null;
         DeckItem item = DeckItem.demo(this);
         controller.setMediaItem(item.toMediaItem(), true);
         controller.prepare();
@@ -958,6 +1043,7 @@ public final class DriveCarActivity extends CarActivity {
 
     private void stopPlayback() {
         leaveYouTube();
+        pendingResumeId = null;
         MediaController controller = client.get();
         if (controller != null) {
             controller.stop();
