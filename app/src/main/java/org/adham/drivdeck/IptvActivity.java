@@ -60,11 +60,17 @@ public final class IptvActivity extends LocaleActivity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final List<IptvSource> sources = new ArrayList<>();
     private final List<IptvParser.Channel> allChannels = new ArrayList<>();
+    private final List<IptvParser.Channel> organizedChannels = new ArrayList<>();
     private final List<IptvParser.Channel> visibleChannels = new ArrayList<>();
     private final List<IptvParser.Category> categories = new ArrayList<>();
+    private final List<IptvParser.Category> rawCategories = new ArrayList<>();
     private final List<IptvRepository.Favourite> favourites = new ArrayList<>();
     private final List<IptvRepository.DownloadItem> downloads = new ArrayList<>();
     private static final int[] REFRESH_HOURS = {0, 6, 12, 24, 48, 168};
+    private static final String[] QUALITY_VALUES = {"default", "auto", "sd", "hd", "fhd", "uhd"};
+    private static final int[] QUALITY_LABELS = {R.string.iptv_quality_default,
+            R.string.iptv_quality_auto, R.string.iptv_quality_sd, R.string.iptv_quality_hd,
+            R.string.iptv_quality_fhd, R.string.iptv_quality_uhd};
 
     private IptvRepository repository;
     private PlaybackClient client;
@@ -103,6 +109,22 @@ public final class IptvActivity extends LocaleActivity {
     private int libraryGeneration;
     private String loadedCategoryId;
     private Mode loadedCategoryMode;
+    private String selectedCategoryId = "";
+    private String allCategoryLabel = "";
+    private ChannelOrganizer.Options organizeOptions = new ChannelOrganizer.Options();
+    private boolean organizeExpanded = false;
+    private boolean loadingOrganize;
+    private LinearLayout organizePanel;
+    private Button organizeToggle;
+    private CheckBox groupDuplicatesInput;
+    private Spinner preferredQualitySpinner;
+    private CheckBox showHiddenInput;
+    private CheckBox fallbackInput;
+    private Button renameChannelButton;
+    private Button hideChannelButton;
+    private Button pinChannelButton;
+    private Button hideCategoryButton;
+    private TextView organizeStatus;
     private IptvParser.Channel selectedChannel;
     private IptvRepository.Favourite selectedFavourite;
     private IptvRepository.DownloadItem selectedDownload;
@@ -322,6 +344,17 @@ public final class IptvActivity extends LocaleActivity {
         searchParams.topMargin = dp(8);
         browserCard.addView(searchInput, searchParams);
 
+        organizeToggle = UiKit.button(this, getString(R.string.iptv_organize_toggle),
+                UiKit.ButtonStyle.GHOST);
+        organizeToggle.setOnClickListener(v -> {
+            organizeExpanded = !organizeExpanded;
+            updateOrganizeVisibility();
+        });
+        LinearLayout.LayoutParams organizeToggleParams = UiKit.fullWidth(this, 44);
+        organizeToggleParams.topMargin = dp(8);
+        browserCard.addView(organizeToggle, organizeToggleParams);
+        browserCard.addView(buildOrganizePanel(), UiKit.fullWidth(this));
+
         selectionStatus = UiKit.muted(this, "");
         selectionStatus.setPadding(0, dp(10), 0, dp(6));
         browserCard.addView(selectionStatus, UiKit.fullWidth(this));
@@ -496,6 +529,7 @@ public final class IptvActivity extends LocaleActivity {
         showSavedAccountInfo(prefs);
         ProviderPrefs.setActiveSourceId(this, source.id);
         clearLibrary();
+        loadOrganizeOptions(source.id);
     }
 
     private void clearForm() {
@@ -927,6 +961,7 @@ public final class IptvActivity extends LocaleActivity {
             return;
         }
         String categoryId = categories.get(position).id;
+        selectedCategoryId = categoryId;
         if (source.type == IptvSource.Type.M3U) {
             saveLastCategory(source, mode, categoryId);
             applyFilter();
@@ -1014,6 +1049,7 @@ public final class IptvActivity extends LocaleActivity {
     private void showChannels(List<IptvParser.Channel> channels, int statusResource) {
         allChannels.clear();
         allChannels.addAll(channels);
+        rebuildOrganizedChannels();
         clearSelection();
         applyFilter();
         status.setText(getString(statusResource, channels.size()));
@@ -1025,30 +1061,10 @@ public final class IptvActivity extends LocaleActivity {
 
     private void setCategories(List<IptvParser.Category> loaded, int allLabel, boolean enabled,
                                String preselectId) {
-        categories.clear();
-        categories.add(new IptvParser.Category("", getString(allLabel)));
-        categories.addAll(loaded);
-        List<String> labels = new ArrayList<>();
-        for (IptvParser.Category category : categories) {
-            labels.add(category.name);
-        }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        loadingCategories = true;
-        categorySpinner.setAdapter(adapter);
-        int selection = 0;
-        if (preselectId != null && !preselectId.isEmpty()) {
-            for (int i = 1; i < categories.size(); i++) {
-                if (categories.get(i).id.equals(preselectId)) {
-                    selection = i;
-                    break;
-                }
-            }
-        }
-        categorySpinner.setSelection(selection);
-        categorySpinner.setEnabled(enabled);
-        handler.post(() -> loadingCategories = false);
+        rawCategories.clear();
+        rawCategories.addAll(loaded);
+        allCategoryLabel = getString(allLabel);
+        rebuildCategories(preselectId, enabled);
     }
 
     private void applyFilter() {
@@ -1063,7 +1079,7 @@ public final class IptvActivity extends LocaleActivity {
         IptvSource source = sourceIndex >= 0 && sourceIndex < sources.size()
                 ? sources.get(sourceIndex) : null;
         visibleChannels.clear();
-        for (IptvParser.Channel channel : allChannels) {
+        for (IptvParser.Channel channel : organizedChannels) {
             if (!query.isEmpty() && !channel.name.toLowerCase(Locale.US).contains(query)) {
                 continue;
             }
@@ -1122,7 +1138,8 @@ public final class IptvActivity extends LocaleActivity {
             CarSessionState.youtubeActive = false;
             CarSessionState.youtubeRequestGeneration++;
             DeckItem item = new DeckItem(channel.id, channel.name, channel.group,
-                    channel.uri, DeckItem.Kind.IPTV);
+                    channel.uri, DeckItem.Kind.IPTV,
+                    new ArrayList<>(channel.alternates));
             controller.setMediaItem(item.toMediaItem(), true);
             controller.prepare();
             controller.play();
@@ -1593,6 +1610,7 @@ public final class IptvActivity extends LocaleActivity {
             deleteDownloadButton.setVisibility(android.view.View.GONE);
             UiKit.setEnabled(playSelectedButton, false);
             UiKit.setEnabled(favouriteButton, false);
+            updateOrganizeButtons();
             return;
         }
         selectionStatus.setText(getString(R.string.iptv_selected, selectedChannel.name));
@@ -1620,6 +1638,7 @@ public final class IptvActivity extends LocaleActivity {
                 : android.view.View.GONE);
         deleteDownloadButton.setVisibility(downloadsMode && selectedDownload != null
                 ? android.view.View.VISIBLE : android.view.View.GONE);
+        updateOrganizeButtons();
     }
 
     private void clearSelection() {
@@ -1636,11 +1655,394 @@ public final class IptvActivity extends LocaleActivity {
     private void clearLibrary() {
         libraryGeneration++;
         allChannels.clear();
+        organizedChannels.clear();
+        rawCategories.clear();
+        selectedCategoryId = "";
+        allCategoryLabel = "";
         categories.clear();
+        organizeOptions = new ChannelOrganizer.Options();
+        syncOrganizeUi();
         searchInput.setText("");
         categorySpinner.setAdapter(null);
         applyFilter();
         status.setText("");
+    }
+
+    private View buildOrganizePanel() {
+        organizePanel = new LinearLayout(this);
+        organizePanel.setOrientation(LinearLayout.VERTICAL);
+        organizePanel.setPadding(0, dp(4), 0, dp(4));
+
+        TextView hint = UiKit.muted(this, getString(R.string.iptv_organize_hint));
+        hint.setPadding(0, 0, 0, dp(6));
+        organizePanel.addView(hint, UiKit.fullWidth(this));
+
+        groupDuplicatesInput = UiKit.checkBox(this,
+                getString(R.string.iptv_org_group_duplicates));
+        groupDuplicatesInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (loadingOrganize) {
+                return;
+            }
+            IptvSource source = selectedSource();
+            if (source == null) {
+                return;
+            }
+            LibraryPrefs.setGroupDuplicates(this, source.id, isChecked);
+            loadOrganizeOptions(source.id);
+            applyFilter();
+        });
+        organizePanel.addView(groupDuplicatesInput, UiKit.fullWidth(this));
+        TextView groupHint = UiKit.muted(this,
+                getString(R.string.iptv_org_group_duplicates_hint));
+        groupHint.setPadding(0, 0, 0, dp(6));
+        organizePanel.addView(groupHint, UiKit.fullWidth(this));
+
+        TextView qualityLabel = UiKit.muted(this, getString(R.string.iptv_org_preferred_quality));
+        qualityLabel.setPadding(0, dp(4), 0, dp(4));
+        organizePanel.addView(qualityLabel, UiKit.fullWidth(this));
+        preferredQualitySpinner = UiKit.spinner(this);
+        List<String> qualityLabels = new ArrayList<>();
+        for (int label : QUALITY_LABELS) {
+            qualityLabels.add(getString(label));
+        }
+        ArrayAdapter<String> qualityAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, qualityLabels);
+        qualityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        preferredQualitySpinner.setAdapter(qualityAdapter);
+        preferredQualitySpinner.setOnItemSelectedListener(
+                new android.widget.AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(android.widget.AdapterView<?> parent,
+                                               View view, int position, long id) {
+                        if (loadingOrganize || position < 0
+                                || position >= QUALITY_VALUES.length) {
+                            return;
+                        }
+                        IptvSource source = selectedSource();
+                        if (source == null) {
+                            return;
+                        }
+                        LibraryPrefs.setPreferredQuality(IptvActivity.this, source.id,
+                                QUALITY_VALUES[position]);
+                        loadOrganizeOptions(source.id);
+                        applyFilter();
+                    }
+
+                    @Override
+                    public void onNothingSelected(android.widget.AdapterView<?> parent) {
+                    }
+                });
+        organizePanel.addView(preferredQualitySpinner, UiKit.fullWidth(this, 48));
+
+        showHiddenInput = UiKit.checkBox(this, getString(R.string.iptv_org_show_hidden));
+        showHiddenInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (loadingOrganize) {
+                return;
+            }
+            organizeOptions.showHidden = isChecked;
+            rebuildOrganizedChannels();
+            rebuildCategories(selectedCategoryId, categorySpinner.isEnabled());
+            applyFilter();
+            updateOrganizeButtons();
+        });
+        organizePanel.addView(showHiddenInput, UiKit.fullWidth(this));
+
+        fallbackInput = UiKit.checkBox(this, getString(R.string.iptv_org_fallback));
+        fallbackInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (loadingOrganize) {
+                return;
+            }
+            LibraryPrefs.setFallbackEnabled(this, isChecked);
+        });
+        organizePanel.addView(fallbackInput, UiKit.fullWidth(this));
+        TextView fallbackHint = UiKit.muted(this, getString(R.string.iptv_org_fallback_hint));
+        fallbackHint.setPadding(0, 0, 0, dp(6));
+        organizePanel.addView(fallbackHint, UiKit.fullWidth(this));
+
+        LinearLayout channelRow = new LinearLayout(this);
+        channelRow.setOrientation(LinearLayout.HORIZONTAL);
+        renameChannelButton = UiKit.button(this,
+                getString(R.string.iptv_org_rename_channel), UiKit.ButtonStyle.SECONDARY);
+        renameChannelButton.setOnClickListener(v -> renameSelectedChannel());
+        hideChannelButton = UiKit.button(this, getString(R.string.iptv_org_hide_channel),
+                UiKit.ButtonStyle.SECONDARY);
+        hideChannelButton.setOnClickListener(v -> toggleSelectedChannelHidden());
+        pinChannelButton = UiKit.button(this, getString(R.string.iptv_org_pin_channel),
+                UiKit.ButtonStyle.SECONDARY);
+        pinChannelButton.setOnClickListener(v -> toggleSelectedChannelPinned());
+        channelRow.addView(renameChannelButton, UiKit.weighted(this));
+        channelRow.addView(hideChannelButton, UiKit.weighted(this));
+        channelRow.addView(pinChannelButton, UiKit.weighted(this));
+        organizePanel.addView(channelRow, UiKit.fullWidth(this));
+
+        LinearLayout categoryRow = new LinearLayout(this);
+        categoryRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button renameCategoryButton = UiKit.button(this,
+                getString(R.string.iptv_org_rename_category), UiKit.ButtonStyle.SECONDARY);
+        renameCategoryButton.setOnClickListener(v -> renameSelectedCategory());
+        hideCategoryButton = UiKit.button(this, getString(R.string.iptv_org_hide_category),
+                UiKit.ButtonStyle.SECONDARY);
+        hideCategoryButton.setOnClickListener(v -> toggleSelectedCategoryHidden());
+        categoryRow.addView(renameCategoryButton, UiKit.weighted(this));
+        categoryRow.addView(hideCategoryButton, UiKit.weighted(this));
+        organizePanel.addView(categoryRow, UiKit.fullWidth(this));
+
+        Button resetButton = UiKit.button(this, getString(R.string.iptv_org_reset),
+                UiKit.ButtonStyle.DANGER);
+        resetButton.setOnClickListener(v -> confirmResetOrganize());
+        organizePanel.addView(resetButton, UiKit.fullWidth(this, 46));
+
+        organizeStatus = UiKit.muted(this, "");
+        organizeStatus.setPadding(0, dp(4), 0, 0);
+        organizePanel.addView(organizeStatus, UiKit.fullWidth(this));
+        organizePanel.setVisibility(View.GONE);
+        return organizePanel;
+    }
+
+    private void updateOrganizeVisibility() {
+        if (organizePanel == null || organizeToggle == null) {
+            return;
+        }
+        organizePanel.setVisibility(organizeExpanded ? View.VISIBLE : View.GONE);
+        organizeToggle.setText(organizeExpanded ? R.string.iptv_organize_hide
+                : R.string.iptv_organize_toggle);
+    }
+
+    private void organizeMessage(int res) {
+        if (organizeStatus != null) {
+            organizeStatus.setText(res);
+        }
+    }
+
+    private void loadOrganizeOptions(String sourceId) {
+        organizeOptions = sourceId == null || sourceId.isEmpty()
+                ? new ChannelOrganizer.Options() : LibraryPrefs.loadOptions(this, sourceId);
+        organizeOptions.showHidden = showHiddenInput != null && showHiddenInput.isChecked();
+        syncOrganizeUi();
+        rebuildOrganizedChannels();
+    }
+
+    private void syncOrganizeUi() {
+        if (groupDuplicatesInput == null) {
+            return;
+        }
+        loadingOrganize = true;
+        groupDuplicatesInput.setChecked(organizeOptions.groupDuplicates);
+        int selection = 0;
+        for (int i = 0; i < QUALITY_VALUES.length; i++) {
+            if (QUALITY_VALUES[i].equals(organizeOptions.preferredQuality)) {
+                selection = i;
+                break;
+            }
+        }
+        preferredQualitySpinner.setSelection(selection);
+        showHiddenInput.setChecked(organizeOptions.showHidden);
+        fallbackInput.setChecked(LibraryPrefs.isFallbackEnabled(this));
+        loadingOrganize = false;
+        updateOrganizeButtons();
+    }
+
+    private void rebuildOrganizedChannels() {
+        organizedChannels.clear();
+        if (!allChannels.isEmpty()) {
+            if (mode != Mode.LIVE && mode != Mode.MOVIES && mode != Mode.SERIES) {
+                organizedChannels.addAll(allChannels);
+            } else {
+                ChannelOrganizer.Options options = organizeOptions.copy();
+                if (mode != Mode.LIVE) {
+                    options.groupDuplicates = false;
+                }
+                organizedChannels.addAll(
+                        ChannelOrganizer.organizeChannels(allChannels, options));
+            }
+        }
+        updateOrganizeButtons();
+    }
+
+    private void updateOrganizeButtons() {
+        if (hideChannelButton == null) {
+            return;
+        }
+        boolean channelModes = mode == Mode.LIVE || mode == Mode.MOVIES || mode == Mode.SERIES;
+        boolean hasChannel = channelModes && selectedChannel != null;
+        boolean channelHidden = hasChannel
+                && organizeOptions.hiddenIds.contains(selectedChannel.id);
+        hideChannelButton.setText(channelHidden ? R.string.iptv_org_show_channel
+                : R.string.iptv_org_hide_channel);
+        UiKit.setEnabled(renameChannelButton, hasChannel);
+        UiKit.setEnabled(hideChannelButton, hasChannel);
+        UiKit.setEnabled(pinChannelButton, hasChannel);
+        int pos = categorySpinner == null ? -1 : categorySpinner.getSelectedItemPosition();
+        boolean hasCategory = channelModes && pos > 0 && pos < categories.size();
+        boolean categoryHidden = hasCategory
+                && organizeOptions.hiddenCategories.contains(categories.get(pos).id);
+        hideCategoryButton.setText(categoryHidden ? R.string.iptv_org_show_category
+                : R.string.iptv_org_hide_category);
+        UiKit.setEnabled(hideCategoryButton, hasCategory);
+    }
+
+    private void rebuildCategories(String keepId, boolean enabled) {
+        List<IptvParser.Category> organized = ChannelOrganizer.organizeCategories(
+                rawCategories, organizeOptions);
+        categories.clear();
+        categories.add(new IptvParser.Category("", allCategoryLabel));
+        categories.addAll(organized);
+        List<String> labels = new ArrayList<>();
+        for (IptvParser.Category category : categories) {
+            labels.add(category.name);
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        loadingCategories = true;
+        categorySpinner.setAdapter(adapter);
+        int selection = 0;
+        if (keepId != null && !keepId.isEmpty()) {
+            for (int i = 1; i < categories.size(); i++) {
+                if (categories.get(i).id.equals(keepId)) {
+                    selection = i;
+                    break;
+                }
+            }
+        }
+        categorySpinner.setSelection(selection);
+        categorySpinner.setEnabled(enabled);
+        selectedCategoryId = selection > 0 ? categories.get(selection).id : "";
+        handler.post(() -> loadingCategories = false);
+        updateOrganizeButtons();
+    }
+
+    private void showRenameDialog(int titleRes, String initial,
+                                  java.util.function.Consumer<String> onResult) {
+        EditText field = UiKit.input(this, getString(R.string.iptv_org_rename_hint), false);
+        field.setText(initial == null ? "" : initial);
+        field.setSelection(field.getText().length());
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(dp(24), dp(8), dp(24), 0);
+        wrap.addView(field, UiKit.fullWidth(this));
+        UiKit.dialog(this)
+                .setTitle(titleRes)
+                .setView(wrap)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                        onResult.accept(field.getText().toString().trim()))
+                .show();
+    }
+
+    private void renameSelectedChannel() {
+        IptvSource source = selectedSource();
+        if (source == null || selectedChannel == null) {
+            organizeMessage(R.string.iptv_org_select_channel);
+            return;
+        }
+        String channelId = selectedChannel.id;
+        String current = organizeOptions.renames.get(channelId);
+        showRenameDialog(R.string.iptv_org_rename_channel,
+                current != null ? current : selectedChannel.name, name -> {
+                    LibraryPrefs.setChannelRename(this, source.id, channelId, name);
+                    loadOrganizeOptions(source.id);
+                    applyFilter();
+                    organizeMessage(name.isEmpty() ? R.string.iptv_org_channel_restored
+                            : R.string.iptv_org_channel_renamed);
+                });
+    }
+
+    private void toggleSelectedChannelHidden() {
+        IptvSource source = selectedSource();
+        if (source == null || selectedChannel == null) {
+            organizeMessage(R.string.iptv_org_select_channel);
+            return;
+        }
+        String id = selectedChannel.id;
+        boolean hide = !organizeOptions.hiddenIds.contains(id);
+        LibraryPrefs.setChannelHidden(this, source.id, id, hide);
+        loadOrganizeOptions(source.id);
+        applyFilter();
+        organizeMessage(hide ? R.string.iptv_org_channel_hidden
+                : R.string.iptv_org_channel_shown);
+    }
+
+    private void toggleSelectedChannelPinned() {
+        IptvSource source = selectedSource();
+        if (source == null || selectedChannel == null) {
+            organizeMessage(R.string.iptv_org_select_channel);
+            return;
+        }
+        String id = selectedChannel.id;
+        boolean pin = !organizeOptions.pinnedIds.contains(id);
+        LibraryPrefs.setPinned(this, source.id, id, pin);
+        loadOrganizeOptions(source.id);
+        applyFilter();
+        organizeMessage(pin ? R.string.iptv_org_channel_pinned
+                : R.string.iptv_org_channel_unpinned);
+    }
+
+    private void renameSelectedCategory() {
+        IptvSource source = selectedSource();
+        int pos = categorySpinner.getSelectedItemPosition();
+        if (source == null || pos <= 0 || pos >= categories.size()) {
+            organizeMessage(R.string.iptv_org_select_category);
+            return;
+        }
+        String categoryId = categories.get(pos).id;
+        String current = organizeOptions.categoryRenames.get(categoryId);
+        showRenameDialog(R.string.iptv_org_rename_category,
+                current != null ? current : categories.get(pos).name, name -> {
+                    LibraryPrefs.setCategoryRename(this, source.id, categoryId, name);
+                    loadOrganizeOptions(source.id);
+                    rebuildCategories(selectedCategoryId, true);
+                    organizeMessage(R.string.iptv_org_category_renamed);
+                });
+    }
+
+    private void toggleSelectedCategoryHidden() {
+        IptvSource source = selectedSource();
+        int pos = categorySpinner.getSelectedItemPosition();
+        if (source == null || pos <= 0 || pos >= categories.size()) {
+            organizeMessage(R.string.iptv_org_select_category);
+            return;
+        }
+        String categoryId = categories.get(pos).id;
+        boolean hide = !organizeOptions.hiddenCategories.contains(categoryId);
+        LibraryPrefs.setCategoryHidden(this, source.id, categoryId, hide);
+        loadOrganizeOptions(source.id);
+        if (hide && !organizeOptions.showHidden) {
+            selectedCategoryId = "";
+            saveLastCategory(source, mode, "");
+            rebuildCategories("", true);
+            if (source.type == IptvSource.Type.XTREAM
+                    && (mode == Mode.LIVE || mode == Mode.MOVIES || mode == Mode.SERIES)
+                    && !"".equals(loadedCategoryId)) {
+                loadLibrary(source, "", false);
+            } else {
+                applyFilter();
+            }
+        } else {
+            selectedCategoryId = categoryId;
+            rebuildCategories(categoryId, true);
+            applyFilter();
+        }
+        organizeMessage(hide ? R.string.iptv_org_category_hidden
+                : R.string.iptv_org_category_shown);
+    }
+
+    private void confirmResetOrganize() {
+        IptvSource source = selectedSource();
+        if (source == null) {
+            return;
+        }
+        UiKit.dialog(this)
+                .setTitle(R.string.iptv_org_reset)
+                .setMessage(R.string.iptv_org_reset_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    LibraryPrefs.resetChannelChanges(this, source.id);
+                    loadOrganizeOptions(source.id);
+                    rebuildCategories(selectedCategoryId, categorySpinner.isEnabled());
+                    applyFilter();
+                    organizeMessage(R.string.iptv_org_reset_done);
+                })
+                .show();
     }
 
     private IptvSource selectedSource() {

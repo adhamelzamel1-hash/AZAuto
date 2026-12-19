@@ -214,6 +214,7 @@ public final class CarMediaBrowser {
     private IptvSource currentSource;
     private IptvParser.Category iptvCategory;
     private final List<IptvParser.Category> iptvCategories = new ArrayList<>();
+    private final java.util.Map<String, String> iptvTitleOverrides = new java.util.HashMap<>();
     private String iptvCategoriesKey = "";
     private final List<Object> iptvItemsAll = new ArrayList<>();
     private final List<String> iptvItemsLower = new ArrayList<>();
@@ -420,11 +421,11 @@ public final class CarMediaBrowser {
         if (item instanceof IptvParser.Channel) {
             IptvParser.Channel channel = (IptvParser.Channel) item;
             return new DeckItem(channel.id, channel.name, iptvRowSubtitle(channel),
-                    channel.uri, DeckItem.Kind.IPTV);
+                    channel.uri, DeckItem.Kind.IPTV, new ArrayList<>(channel.alternates));
         }
         if (item instanceof IptvParser.Video) {
             IptvParser.Video video = (IptvParser.Video) item;
-            return new DeckItem(video.id, video.name, iptvRowSubtitle(video),
+            return new DeckItem(video.id, iptvRowTitle(video), iptvRowSubtitle(video),
                     video.uri, DeckItem.Kind.IPTV);
         }
         if (item instanceof IptvParser.Episode) {
@@ -2049,6 +2050,14 @@ public final class CarMediaBrowser {
         });
     }
 
+    private List<IptvParser.Category> organizedIptvCategories() {
+        if (currentSource == null || iptvCategories.isEmpty()) {
+            return new ArrayList<>(iptvCategories);
+        }
+        ChannelOrganizer.Options options = LibraryPrefs.loadOptions(activity, currentSource.id);
+        return ChannelOrganizer.organizeCategories(iptvCategories, options);
+    }
+
     private void renderIptvCategories() {
         iptvStage = IptvStage.CATEGORIES;
         iptvCategory = null;
@@ -2057,16 +2066,124 @@ public final class CarMediaBrowser {
             applyIptvFilter();
             return;
         }
+        List<IptvParser.Category> organized = organizedIptvCategories();
         iptvRows.clear();
-        iptvRows.addAll(iptvCategories);
+        iptvRows.addAll(organized);
         iptvRows.add(new IptvParser.Category("", getStringSafe(R.string.car_all_items)));
         iptvAdapter.notifyDataSetChanged();
-        if (iptvCategories.isEmpty()) {
+        if (organized.isEmpty()) {
             iptvStatus.setText(R.string.car_no_items);
         } else {
             iptvStatus.setText(activity.getString(R.string.car_categories_loaded,
-                    iptvCategories.size()));
+                    organized.size()));
         }
+    }
+
+    private static String carItemId(Object item) {
+        if (item instanceof IptvParser.Channel) {
+            return ((IptvParser.Channel) item).id;
+        }
+        if (item instanceof IptvParser.Video) {
+            return ((IptvParser.Video) item).id;
+        }
+        if (item instanceof IptvParser.Series) {
+            return ((IptvParser.Series) item).providerId;
+        }
+        if (item instanceof IptvRepository.Favourite) {
+            return ((IptvRepository.Favourite) item).mediaId;
+        }
+        return null;
+    }
+
+    private static String carItemCategory(Object item) {
+        if (item instanceof IptvParser.Channel) {
+            return ((IptvParser.Channel) item).categoryId;
+        }
+        if (item instanceof IptvParser.Video) {
+            return ((IptvParser.Video) item).categoryId;
+        }
+        if (item instanceof IptvParser.Series) {
+            return ((IptvParser.Series) item).categoryId;
+        }
+        return null;
+    }
+
+    /** Applies the user's optional hide / rename / pin / grouping choices to a loaded list. */
+    private List<Object> organizeCarItems(List<?> loaded, IptvMode requested, IptvSource source) {
+        List<Object> out = new ArrayList<>();
+        if (loaded == null || loaded.isEmpty()) {
+            return out;
+        }
+        if (source == null || (requested != IptvMode.LIVE && requested != IptvMode.MOVIES
+                && requested != IptvMode.SERIES)) {
+            out.addAll(loaded);
+            return out;
+        }
+        ChannelOrganizer.Options options = LibraryPrefs.loadOptions(activity, source.id);
+        if (requested == IptvMode.LIVE) {
+            boolean allChannels = true;
+            List<IptvParser.Channel> channels = new ArrayList<>();
+            for (Object item : loaded) {
+                if (item instanceof IptvParser.Channel) {
+                    channels.add((IptvParser.Channel) item);
+                } else {
+                    allChannels = false;
+                    break;
+                }
+            }
+            if (allChannels) {
+                out.addAll(ChannelOrganizer.organizeChannels(channels, options));
+                return out;
+            }
+        }
+        iptvTitleOverrides.clear();
+        iptvTitleOverrides.putAll(options.renames);
+        for (Object item : loaded) {
+            String id = carItemId(item);
+            if (id != null && options.hiddenIds.contains(id)) {
+                continue;
+            }
+            String category = carItemCategory(item);
+            if (!options.showHidden && category != null && !category.isEmpty()
+                    && options.hiddenCategories.contains(category)) {
+                continue;
+            }
+            out.add(item);
+        }
+        if (options.pinnedIds.isEmpty() && options.customOrder.isEmpty()) {
+            return out;
+        }
+        java.util.Map<String, Object> byId = new java.util.HashMap<>();
+        for (Object item : out) {
+            String id = carItemId(item);
+            if (id != null && !byId.containsKey(id)) {
+                byId.put(id, item);
+            }
+        }
+        List<Object> ordered = new ArrayList<>();
+        java.util.Set<String> placed = new java.util.HashSet<>();
+        for (String id : options.pinnedIds) {
+            Object item = byId.get(id);
+            if (item != null && placed.add(id)) {
+                ordered.add(item);
+            }
+        }
+        for (String id : options.customOrder) {
+            if (options.pinnedIds.contains(id)) {
+                continue;
+            }
+            Object item = byId.get(id);
+            if (item != null && placed.add(id)) {
+                ordered.add(item);
+            }
+        }
+        for (Object item : out) {
+            String id = carItemId(item);
+            if (id == null || placed.add(id)) {
+                ordered.add(item);
+            }
+        }
+        return ordered;
     }
 
     private void resetIptvTitle() {
@@ -2146,8 +2263,9 @@ public final class CarMediaBrowser {
                     if (generation != iptvLoadGeneration) {
                         return;
                     }
+                    List<Object> display = organizeCarItems(loaded, requested, source);
                     iptvItemsAll.clear();
-                    iptvItemsAll.addAll(loaded);
+                    iptvItemsAll.addAll(display);
                     iptvItemsLower.clear();
                     String query = iptvSearch.getText().toString().trim()
                             .toLowerCase(Locale.getDefault());
@@ -2155,15 +2273,15 @@ public final class CarMediaBrowser {
                         iptvItemsLower.add(iptvRowTitle(item).toLowerCase(Locale.getDefault()));
                     }
                     iptvRows.clear();
-                    iptvRows.addAll(loaded);
+                    iptvRows.addAll(display);
                     iptvAdapter.notifyDataSetChanged();
-                    if (loaded.isEmpty()) {
+                    if (display.isEmpty()) {
                         iptvStatus.setText(R.string.car_no_items);
                     } else if (!query.isEmpty()) {
                         applyIptvFilter();
                     } else {
                         iptvStatus.setText(activity.getString(R.string.car_items_loaded,
-                                loaded.size()));
+                                display.size()));
                     }
                 });
             } catch (Exception error) {
@@ -2234,17 +2352,18 @@ public final class CarMediaBrowser {
     }
 
     private void applyCategorySearch(String query) {
+        List<IptvParser.Category> organized = organizedIptvCategories();
         iptvRows.clear();
         if (query.isEmpty()) {
-            iptvRows.addAll(iptvCategories);
+            iptvRows.addAll(organized);
             iptvRows.add(new IptvParser.Category("", getStringSafe(R.string.car_all_items)));
             iptvAdapter.notifyDataSetChanged();
-            iptvStatus.setText(iptvCategories.isEmpty()
+            iptvStatus.setText(organized.isEmpty()
                     ? getStringSafe(R.string.car_no_items)
-                    : activity.getString(R.string.car_categories_loaded, iptvCategories.size()));
+                    : activity.getString(R.string.car_categories_loaded, organized.size()));
             return;
         }
-        for (IptvParser.Category category : iptvCategories) {
+        for (IptvParser.Category category : organized) {
             if (category.name.toLowerCase(Locale.getDefault()).contains(query)) {
                 iptvRows.add(category);
             }
@@ -2352,8 +2471,9 @@ public final class CarMediaBrowser {
     }
 
     private void fillGlobalItems(List<?> items) {
+        List<Object> organized = organizeCarItems(items, iptvMode, currentSource);
         iptvGlobalItems.clear();
-        iptvGlobalItems.addAll(items);
+        iptvGlobalItems.addAll(organized);
         iptvGlobalLower.clear();
         for (Object item : iptvGlobalItems) {
             iptvGlobalLower.add(iptvRowTitle(item).toLowerCase(Locale.getDefault()));
@@ -2481,7 +2601,7 @@ public final class CarMediaBrowser {
             playIptv(channel.id, channel.name, iptvRowSubtitle(channel), channel.uri);
         } else if (item instanceof IptvParser.Video) {
             IptvParser.Video video = (IptvParser.Video) item;
-            playIptv(video.id, video.name, iptvRowSubtitle(video), video.uri);
+            playIptv(video.id, iptvRowTitle(video), iptvRowSubtitle(video), video.uri);
         } else if (item instanceof IptvParser.Series) {
             loadEpisodes((IptvParser.Series) item);
         } else if (item instanceof IptvParser.Episode) {
@@ -2570,10 +2690,14 @@ public final class CarMediaBrowser {
             return ((IptvParser.Channel) item).name;
         }
         if (item instanceof IptvParser.Video) {
-            return ((IptvParser.Video) item).name;
+            String override = iptvTitleOverrides.get(((IptvParser.Video) item).id);
+            return override != null && !override.isEmpty() ? override
+                    : ((IptvParser.Video) item).name;
         }
         if (item instanceof IptvParser.Series) {
-            return ((IptvParser.Series) item).name;
+            String override = iptvTitleOverrides.get(((IptvParser.Series) item).providerId);
+            return override != null && !override.isEmpty() ? override
+                    : ((IptvParser.Series) item).name;
         }
         if (item instanceof IptvParser.Episode) {
             return ((IptvParser.Episode) item).title;

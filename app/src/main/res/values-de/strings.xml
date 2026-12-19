@@ -434,4 +434,42 @@
         <item>Alle 48 Stunden</item>
         <item>Wöchentlich</item>
     </string-array>
+    <string name="iptv_organize_toggle">Liste organisieren</string>
+    <string name="iptv_organize_hide">Organisationsoptionen ausblenden</string>
+    <string name="iptv_organize_hint">Optionale Werkzeuge zur Anpassung der Senderanzeige. Original-Playlists werden nie verändert.</string>
+    <string name="iptv_org_group_duplicates">Doppelte Sender gruppieren</string>
+    <string name="iptv_org_group_duplicates_hint">Fasst Versionen wie HD, FHD und 4K desselben Senders zu einem Eintrag zusammen. Nur eindeutige Qualitätsangaben am Namensende werden erkannt. Umbenannte Sender bleiben getrennt.</string>
+    <string name="iptv_org_preferred_quality">Bevorzugte Qualität</string>
+    <string name="iptv_quality_default">Anbietervorgabe</string>
+    <string name="iptv_quality_auto">Automatisch</string>
+    <string name="iptv_quality_sd">SD</string>
+    <string name="iptv_quality_hd">HD</string>
+    <string name="iptv_quality_fhd">Full HD</string>
+    <string name="iptv_quality_uhd">4K</string>
+    <string name="iptv_org_show_hidden">Ausgeblendete Sender und Kategorien anzeigen</string>
+    <string name="iptv_org_fallback">Automatischer Qualitätswechsel (Auto)</string>
+    <string name="iptv_org_fallback_hint">Wenn ein Sender im Auto nicht startet, werden seine anderen Qualitätsversionen nacheinander versucht. Standardmäßig aus.</string>
+    <string name="iptv_org_rename_channel">Sender umbenennen</string>
+    <string name="iptv_org_hide_channel">Sender ausblenden</string>
+    <string name="iptv_org_show_channel">Sender einblenden</string>
+    <string name="iptv_org_pin_channel">Anheften / lösen</string>
+    <string name="iptv_org_rename_category">Kategorie umbenennen</string>
+    <string name="iptv_org_hide_category">Kategorie ausblenden</string>
+    <string name="iptv_org_show_category">Kategorie einblenden</string>
+    <string name="iptv_org_reset">Senderänderungen zurücksetzen</string>
+    <string name="iptv_org_rename_hint">Leer lassen, um den ursprünglichen Namen wiederherzustellen</string>
+    <string name="iptv_org_select_channel">Zuerst einen Sender auswählen</string>
+    <string name="iptv_org_select_category">Zuerst eine Kategorie auswählen (nicht Alle)</string>
+    <string name="iptv_org_channel_renamed">Sender umbenannt</string>
+    <string name="iptv_org_channel_restored">Ursprünglicher Name wiederhergestellt</string>
+    <string name="iptv_org_channel_hidden">Sender ausgeblendet</string>
+    <string name="iptv_org_channel_shown">Sender eingeblendet</string>
+    <string name="iptv_org_channel_pinned">Sender angeheftet</string>
+    <string name="iptv_org_channel_unpinned">Sender gelöst</string>
+    <string name="iptv_org_category_renamed">Kategorie umbenannt</string>
+    <string name="iptv_org_category_hidden">Kategorie ausgeblendet</string>
+    <string name="iptv_org_category_shown">Kategorie eingeblendet</string>
+    <string name="iptv_org_reset_done">Senderänderungen zurückgesetzt</string>
+    <string name="iptv_org_reset_confirm">Ursprüngliche Sendernamen, Sichtbarkeit, Anheftungen, Reihenfolge und Qualitätsauswahl pro Sender wiederherstellen? Favoriten und Downloads werden nicht gelöscht.</string>
+    <string name="quality_fallback_switched">Andere Qualitätsversion wird versucht</string>
 </resources>

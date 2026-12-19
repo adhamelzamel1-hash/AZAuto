@@ -1,9 +1,12 @@
 package org.adham.drivdeck;
 
 import android.content.Context;
+import android.os.Bundle;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+
+import java.util.ArrayList;
 
 public final class DeckItem {
     public enum Kind {
@@ -13,18 +16,27 @@ public final class DeckItem {
         YOUTUBE
     }
 
+    public static final String EXTRA_ALTERNATES = "azauto_alt_uris";
+
     public final String id;
     public final String title;
     public final String subtitle;
     public final String uri;
     public final Kind kind;
+    public final ArrayList<String> alternates;
 
     public DeckItem(String id, String title, String subtitle, String uri, Kind kind) {
+        this(id, title, subtitle, uri, kind, null);
+    }
+
+    public DeckItem(String id, String title, String subtitle, String uri, Kind kind,
+                    ArrayList<String> alternates) {
         this.id = id;
         this.title = title;
         this.subtitle = subtitle;
         this.uri = uri;
         this.kind = kind;
+        this.alternates = alternates == null ? new ArrayList<>() : new ArrayList<>(alternates);
     }
 
     public static DeckItem demo(Context context) {
@@ -37,14 +49,19 @@ public final class DeckItem {
     }
 
     public MediaItem toMediaItem() {
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(subtitle)
+                .setIsPlayable(true);
+        if (!alternates.isEmpty()) {
+            Bundle extras = new Bundle();
+            extras.putStringArrayList(EXTRA_ALTERNATES, new ArrayList<>(alternates));
+            metadata.setExtras(extras);
+        }
         return new MediaItem.Builder()
                 .setMediaId(id)
                 .setUri(uri)
-                .setMediaMetadata(new MediaMetadata.Builder()
-                        .setTitle(title)
-                        .setArtist(subtitle)
-                        .setIsPlayable(true)
-                        .build())
+                .setMediaMetadata(metadata.build())
                 .build();
     }
 }

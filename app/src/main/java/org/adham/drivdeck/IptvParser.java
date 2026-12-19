@@ -36,15 +36,24 @@ public final class IptvParser {
         public final String logo;
         public final String uri;
         public final String categoryId;
+        public final List<String> alternates;
 
         public Channel(String id, String name, String group, String logo, String uri,
                        String categoryId) {
+            this(id, name, group, logo, uri, categoryId, java.util.Collections.emptyList());
+        }
+
+        public Channel(String id, String name, String group, String logo, String uri,
+                       String categoryId, List<String> alternates) {
             this.id = id;
             this.name = name;
             this.group = group;
             this.logo = logo;
             this.uri = uri;
             this.categoryId = categoryId;
+            this.alternates = alternates == null || alternates.isEmpty()
+                    ? java.util.Collections.emptyList()
+                    : java.util.Collections.unmodifiableList(new ArrayList<>(alternates));
         }
 
         @Override

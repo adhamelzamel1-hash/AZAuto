@@ -434,4 +434,42 @@
         <item>Every 48 hours</item>
         <item>Weekly</item>
     </string-array>
+    <string name="iptv_organize_toggle">Organize list</string>
+    <string name="iptv_organize_hide">Hide organize options</string>
+    <string name="iptv_organize_hint">Optional tools to customise how channels are shown. Original playlists are never changed.</string>
+    <string name="iptv_org_group_duplicates">Group duplicate channels</string>
+    <string name="iptv_org_group_duplicates_hint">Merges versions such as HD, FHD and 4K of the same channel into one entry. Only clear quality labels at the end of a name are used. Renamed channels stay separate.</string>
+    <string name="iptv_org_preferred_quality">Preferred quality</string>
+    <string name="iptv_quality_default">Provider default</string>
+    <string name="iptv_quality_auto">Automatic</string>
+    <string name="iptv_quality_sd">SD</string>
+    <string name="iptv_quality_hd">HD</string>
+    <string name="iptv_quality_fhd">Full HD</string>
+    <string name="iptv_quality_uhd">4K</string>
+    <string name="iptv_org_show_hidden">Show hidden channels and categories</string>
+    <string name="iptv_org_fallback">Automatic quality fallback (car)</string>
+    <string name="iptv_org_fallback_hint">If a channel fails to play in the car, try its other quality versions one at a time. Off by default.</string>
+    <string name="iptv_org_rename_channel">Rename channel</string>
+    <string name="iptv_org_hide_channel">Hide channel</string>
+    <string name="iptv_org_show_channel">Show channel</string>
+    <string name="iptv_org_pin_channel">Pin / unpin</string>
+    <string name="iptv_org_rename_category">Rename category</string>
+    <string name="iptv_org_hide_category">Hide category</string>
+    <string name="iptv_org_show_category">Show category</string>
+    <string name="iptv_org_reset">Reset channel changes</string>
+    <string name="iptv_org_rename_hint">Leave empty to restore the original name</string>
+    <string name="iptv_org_select_channel">Select a channel first</string>
+    <string name="iptv_org_select_category">Select a category first (not All)</string>
+    <string name="iptv_org_channel_renamed">Channel renamed</string>
+    <string name="iptv_org_channel_restored">Original name restored</string>
+    <string name="iptv_org_channel_hidden">Channel hidden</string>
+    <string name="iptv_org_channel_shown">Channel shown</string>
+    <string name="iptv_org_channel_pinned">Channel pinned</string>
+    <string name="iptv_org_channel_unpinned">Channel unpinned</string>
+    <string name="iptv_org_category_renamed">Category renamed</string>
+    <string name="iptv_org_category_hidden">Category hidden</string>
+    <string name="iptv_org_category_shown">Category shown</string>
+    <string name="iptv_org_reset_done">Channel changes reset</string>
+    <string name="iptv_org_reset_confirm">Restore original channel names, visibility, pins, order and per-channel quality choices? Favourites and downloads are not deleted.</string>
+    <string name="quality_fallback_switched">Trying another quality version</string>
 </resources>

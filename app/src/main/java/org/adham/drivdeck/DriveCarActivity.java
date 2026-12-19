@@ -133,6 +133,11 @@ public final class DriveCarActivity extends CarActivity {
         }
 
         @Override
+        public void onPlayerError(androidx.media3.common.PlaybackException error) {
+            handler.post(DriveCarActivity.this::tryQualityFallback);
+        }
+
+        @Override
         public void onIsPlayingChanged(boolean isPlaying) {
             if (isPlaying) {
                 if (playerChromeVisible) {
@@ -147,6 +152,65 @@ public final class DriveCarActivity extends CarActivity {
             }
         }
     };
+
+    /**
+     * Opt-in quality fallback: when a stream fails, try the other quality versions of the
+     * same channel one at a time. Each replacement removes the tried URI from the remaining
+     * list, so retries are bounded and every stream goes through the single player.
+     */
+    private void tryQualityFallback() {
+        if (!LibraryPrefs.isFallbackEnabled(this)) {
+            return;
+        }
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null) {
+            return;
+        }
+        MediaItem current = controller.getCurrentMediaItem();
+        if (current == null || current.mediaMetadata == null
+                || current.mediaMetadata.extras == null) {
+            return;
+        }
+        java.util.ArrayList<String> alternates = current.mediaMetadata.extras
+                .getStringArrayList(DeckItem.EXTRA_ALTERNATES);
+        if (alternates == null || alternates.isEmpty()) {
+            return;
+        }
+        String next = alternates.get(0);
+        if (next == null || next.isEmpty()) {
+            return;
+        }
+        java.util.ArrayList<String> remaining = new java.util.ArrayList<>();
+        for (int i = 1; i < alternates.size(); i++) {
+            String value = alternates.get(i);
+            if (value != null && !value.isEmpty() && !remaining.contains(value)) {
+                remaining.add(value);
+            }
+        }
+        Bundle extras = new Bundle();
+        if (!remaining.isEmpty()) {
+            extras.putStringArrayList(DeckItem.EXTRA_ALTERNATES, remaining);
+        }
+        androidx.media3.common.MediaMetadata metadata =
+                new androidx.media3.common.MediaMetadata.Builder()
+                        .setTitle(current.mediaMetadata.title)
+                        .setArtist(current.mediaMetadata.artist)
+                        .setIsPlayable(true)
+                        .setExtras(extras)
+                        .build();
+        MediaItem replacement = current.buildUpon()
+                .setUri(next)
+                .setMediaMetadata(metadata)
+                .build();
+        int index = controller.getCurrentMediaItemIndex();
+        if (index < 0) {
+            return;
+        }
+        CarSessionState.lastCarMessage = getString(R.string.quality_fallback_switched);
+        controller.replaceMediaItem(index, replacement);
+        controller.prepare();
+        controller.play();
+    }
 
     private final Runnable refresh = new Runnable() {
         @Override
