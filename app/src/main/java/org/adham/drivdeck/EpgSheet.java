@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -190,16 +191,36 @@ public final class EpgSheet {
         if (Thread.currentThread().isInterrupted()) {
             return;
         }
-        final EpgManager.RefreshResult result = outcome;
         EpgCache.Data loaded = EpgManager.cached(activity, source.id);
-        Map<String, String> mappings = LibraryPrefs.loadEpgMappings(activity, source.id);
-        final String key = EpgMatcher.resolveEpgId(channel, loaded, mappings);
-        final List<EpgProgramme> programmes = key.isEmpty()
+        String key = EpgMatcher.resolveEpgId(channel, loaded,
+                LibraryPrefs.loadEpgMappings(activity, source.id));
+        List<EpgProgramme> programmes = key.isEmpty()
                 ? new ArrayList<EpgProgramme>() : loaded.programmesFor(key);
+        if (programmes.isEmpty() && !fetchShort && !fetchFull) {
+            // A big provider cannot keep every channel cached, so fall back to the per-channel
+            // short guide before reporting an empty schedule.
+            EpgManager.RefreshResult onDemand =
+                    EpgManager.refreshShortForChannel(activity, source, channel);
+            if (outcome == null && onDemand != null && onDemand.success) {
+                outcome = onDemand;
+            }
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            loaded = EpgManager.cached(activity, source.id);
+            key = EpgMatcher.resolveEpgId(channel, loaded,
+                    LibraryPrefs.loadEpgMappings(activity, source.id));
+            programmes = key.isEmpty()
+                    ? new ArrayList<EpgProgramme>() : loaded.programmesFor(key);
+        }
+        final EpgManager.RefreshResult result = outcome;
+        final EpgCache.Data guide = loaded;
+        final String resolvedKey = key;
+        final List<EpgProgramme> listings = programmes;
         final int total = loaded.totalProgrammes();
         final long updated = loaded.updatedAt();
         final long offset = EpgManager.offsetMillis(activity, source.id);
-        main.post(() -> apply(result, loaded, key, programmes, total, updated, offset));
+        main.post(() -> apply(result, guide, resolvedKey, listings, total, updated, offset));
     }
 
     private void apply(EpgManager.RefreshResult result, EpgCache.Data loaded, String key,
@@ -212,13 +233,22 @@ public final class EpgSheet {
         cached.clear();
         cached.addAll(programmes);
         setControlsEnabled(true);
-        if (result != null && !result.success) {
+        if (result == null) {
+            String line = EpgManager.compactLine(activity, programmes,
+                    System.currentTimeMillis(), offset);
+            statusView.setText(line.isEmpty()
+                    ? activity.getString(R.string.epg_no_data) : line);
+        } else if (!result.success) {
             statusView.setText(activity.getString(R.string.epg_refresh_failed, result.error));
         } else if (result != null && result.channels > 1) {
             statusView.setText(activity.getString(R.string.epg_refreshed, result.programmes,
                     result.channels));
         } else if (result != null) {
             statusView.setText(activity.getString(R.string.epg_short_loaded, result.programmes));
+        }
+        if (result != null && result.success && result.truncated) {
+            statusView.setText(statusView.getText() + " · " + activity.getString(
+                    R.string.epg_partial, EpgManager.MAX_FULL_PROGRAMMES));
         }
         StringBuilder info = new StringBuilder();
         info.append(updated > 0
@@ -325,6 +355,8 @@ public final class EpgSheet {
         UiKit.setEnabled(remindButton, !busy && upcoming != null);
         remindButton.setText(upcoming != null && isReminderSet(upcoming)
                 ? R.string.epg_reminder_active : R.string.epg_remind);
+        // Channels that never advertise an archive keep no greyed-out action behind.
+        catchupButton.setVisibility(EpgCatchup.supported(channel) ? View.VISIBLE : View.GONE);
         UiKit.setEnabled(catchupButton, !busy && lastCatchup(now) >= 0);
     }
 
@@ -398,17 +430,29 @@ public final class EpgSheet {
     }
 
     private void promptMapping() {
-        List<String> ids = data.channelIds();
+        List<String> ids = new ArrayList<>();
+        final Map<String, String> shown = new HashMap<>();
+        for (String id : data.channelIds()) {
+            if (!data.hasChannel(id)) {
+                // A large guide is stored only up to a limit; ids without programmes can never
+                // show a schedule, so offering them would be a dead end.
+                continue;
+            }
+            List<String> names = data.namesFor(id);
+            shown.put(id, names.isEmpty() ? id : names.get(0));
+            ids.add(id);
+        }
         if (ids.isEmpty()) {
             statusView.setText(activity.getString(R.string.epg_map_need_data));
             return;
         }
+        Collections.sort(ids, (left, right) ->
+                shown.get(left).compareToIgnoreCase(shown.get(right)));
         final String[] keys = ids.toArray(new String[0]);
         String[] labels = new String[keys.length + 1];
         labels[0] = activity.getString(R.string.epg_map_auto);
         for (int i = 0; i < keys.length; i++) {
-            List<String> names = data.namesFor(keys[i]);
-            String label = names.isEmpty() ? keys[i] : names.get(0) + " (" + keys[i] + ")";
+            String label = shown.get(keys[i]) + " (" + keys[i] + ")";
             labels[i + 1] = label.length() > 90 ? label.substring(0, 90) + "…" : label;
         }
         int checked = 0;

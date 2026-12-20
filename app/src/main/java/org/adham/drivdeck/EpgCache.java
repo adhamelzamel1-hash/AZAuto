@@ -181,6 +181,11 @@ public final class EpgCache {
             }
             return total;
         }
+
+        /** Channels that actually have stored programmes. */
+        public synchronized int channelCount() {
+            return programmes.size();
+        }
     }
 
     private EpgCache() {

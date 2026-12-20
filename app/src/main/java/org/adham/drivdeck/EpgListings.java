@@ -33,6 +33,13 @@ public final class EpgListings {
             JSONObject root = new JSONObject(json);
             JSONArray listings = root.optJSONArray("epg_listings");
             if (listings == null) {
+                // get_short_epg answers under "programs" on most Xtream panels.
+                listings = root.optJSONArray("programs");
+            }
+            if (listings == null) {
+                listings = root.optJSONArray("epg_listing");
+            }
+            if (listings == null) {
                 return result;
             }
             for (int i = 0; i < listings.length(); i++) {

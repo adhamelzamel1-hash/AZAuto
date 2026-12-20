@@ -183,7 +183,8 @@ public final class EpgSettings {
         }
         return activity.getString(R.string.epg_updated,
                 new SimpleDateFormat("EEE HH:mm", Locale.getDefault())
-                        .format(new Date(data.updatedAt())), data.totalProgrammes());
+                        .format(new Date(data.updatedAt())), data.totalProgrammes())
+                + " · " + activity.getString(R.string.epg_channels, data.channelCount());
     }
 
     private static String offsetLabel(Activity activity, int minutes) {

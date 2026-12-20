@@ -22,6 +22,13 @@ import java.util.TimeZone;
  */
 public final class EpgManager {
     public static final long AUTO_REFRESH_INTERVAL_MS = 12L * 3_600_000L;
+    /**
+     * A provider guide can list hundreds of thousands of programmes. Parsing is stopped and
+     * the import reported as partial once this many are collected, so memory and the cache
+     * file stay bounded on a phone.
+     */
+    public static final int MAX_FULL_PROGRAMMES = 60_000;
+    private static final int MAX_PROGRAMMES_PER_CHANNEL = 64;
     private static final String DIR = "epg-cache";
     private static final Map<String, EpgCache.Data> MEMORY = new HashMap<>();
     private static final Map<String, Long> STAMPS = new HashMap<>();
@@ -31,21 +38,28 @@ public final class EpgManager {
         public final boolean success;
         public final int programmes;
         public final int channels;
+        public final boolean truncated;
         public final String error;
 
-        private RefreshResult(boolean success, int programmes, int channels, String error) {
+        private RefreshResult(boolean success, int programmes, int channels, boolean truncated,
+                              String error) {
             this.success = success;
             this.programmes = programmes;
             this.channels = channels;
+            this.truncated = truncated;
             this.error = error == null ? "" : error;
         }
 
         static RefreshResult ok(int programmes, int channels) {
-            return new RefreshResult(true, programmes, channels, "");
+            return new RefreshResult(true, programmes, channels, false, "");
+        }
+
+        static RefreshResult ok(int programmes, int channels, boolean truncated) {
+            return new RefreshResult(true, programmes, channels, truncated, "");
         }
 
         public static RefreshResult fail(String error) {
-            return new RefreshResult(false, 0, 0, error);
+            return new RefreshResult(false, 0, 0, false, error);
         }
     }
 
@@ -168,6 +182,7 @@ public final class EpgManager {
         final Map<String, List<EpgProgramme>> found = new LinkedHashMap<>();
         final Map<String, List<String>> names = new LinkedHashMap<>();
         final int[] total = {0};
+        boolean capped = false;
         try (InputStream stream = new IptvNetwork().openContent(url, source)) {
             EpgXmltv.parse(stream, new EpgXmltv.Sink() {
                 @Override
@@ -177,20 +192,29 @@ public final class EpgManager {
 
                 @Override
                 public void onProgramme(EpgProgramme programme) {
+                    if (total[0] >= MAX_FULL_PROGRAMMES) {
+                        throw new IllegalStateException("programme guide cap reached");
+                    }
                     List<EpgProgramme> list = found.get(programme.channelId);
                     if (list == null) {
                         list = new ArrayList<>();
                         found.put(programme.channelId, list);
+                    }
+                    if (list.size() >= MAX_PROGRAMMES_PER_CHANNEL) {
+                        return;
                     }
                     list.add(programme);
                     total[0]++;
                 }
             }, filter, now - EpgCache.RETENTION_MS);
         } catch (Exception error) {
-            if (Thread.currentThread().isInterrupted()) {
-                return RefreshResult.fail(context.getString(R.string.epg_cancelled));
+            if (total[0] < MAX_FULL_PROGRAMMES) {
+                if (Thread.currentThread().isInterrupted()) {
+                    return RefreshResult.fail(context.getString(R.string.epg_cancelled));
+                }
+                return RefreshResult.fail(message(error));
             }
-            return RefreshResult.fail(message(error));
+            capped = true;
         }
         if (Thread.currentThread().isInterrupted()) {
             return RefreshResult.fail(context.getString(R.string.epg_cancelled));
@@ -204,7 +228,7 @@ public final class EpgManager {
             data.putChannel(entry.getKey(), entry.getValue());
         }
         store(context, source.id, data);
-        return RefreshResult.ok(total[0], found.size());
+        return RefreshResult.ok(total[0], found.size(), capped);
     }
 
     /** On-demand Xtream short EPG for one live channel, merged into the provider cache. */

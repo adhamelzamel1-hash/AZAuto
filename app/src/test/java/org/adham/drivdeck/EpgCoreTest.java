@@ -158,6 +158,22 @@ public class EpgCoreTest {
     }
 
     @Test
+    public void parsesShortEpgUnderProgramsKey() {
+        long start = T18_UTC / 1000L;
+        String json = "{\"results_count\":\"2\",\"programs\":["
+                + "{\"title\":\"Match Day\",\"description\":\"\",\"stream_id\":\"77\","
+                + "\"start_timestamp\":\"" + start + "\",\"stop_timestamp\":\"" + (start + 1800) + "\"},"
+                + "{\"title\":\"No Times\"}"
+                + "]}";
+        List<EpgProgramme> programmes = EpgListings.parse(json, "stream:77", 0);
+        assertEquals(1, programmes.size());
+        assertEquals("Match Day", programmes.get(0).title);
+        assertEquals("stream:77", programmes.get(0).channelId);
+        assertEquals(start * 1000L, programmes.get(0).startMillis);
+        assertEquals((start + 1800) * 1000L, programmes.get(0).endMillis);
+    }
+
+    @Test
     public void cacheRoundTripPrunesExpiredAndLooksUpCaseInsensitively() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory("epg-cache-test").toFile();
         File file = EpgCache.fileFor(dir, "source-1");
@@ -175,6 +191,7 @@ public class EpgCoreTest {
         EpgCache.Data restored = EpgCache.read(file, T18_UTC + 3_600_000L - 1000L);
         assertEquals(T18_UTC, restored.updatedAt());
         assertEquals(1, restored.totalProgrammes());
+        assertEquals(1, restored.channelCount());
         assertEquals("Now & Next", restored.programmesFor("cnn.de").get(0).title);
         assertEquals("Line 1\nLine 2", restored.programmesFor("CNN.DE").get(0).description);
         assertEquals(Arrays.asList("CNN HD", "CNN International"), restored.namesFor("cnn.de"));
