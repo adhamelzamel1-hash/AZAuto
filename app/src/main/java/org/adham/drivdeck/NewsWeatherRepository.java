@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -106,13 +107,129 @@ public final class NewsWeatherRepository {
 
     public List<NewsItem> loadNews(String countryIso, String countryName, String language)
             throws IOException {
-        String url = "https://news.google.com/rss/search?q="
-                + URLEncoder.encode(countryName, "UTF-8")
-                + "&hl=" + URLEncoder.encode(language, "UTF-8")
-                + "&gl=" + URLEncoder.encode(countryIso, "UTF-8")
-                + "&ceid=" + URLEncoder.encode(countryIso + ":" + language, "UTF-8");
-        String xml = get(url);
-        return parseNews(xml);
+        return loadNews(java.util.Collections.singletonList(
+                searchUrl(countryName, countryIso, language)));
+    }
+
+    /** The address the app has always used for a country's own stories. */
+    public static String searchUrl(String phrase, String countryIso, String language) {
+        return "https://news.google.com/rss/search?q=" + enc(phrase == null ? "" : phrase)
+                + "&hl=" + enc(language)
+                + "&gl=" + enc(countryIso)
+                + "&ceid=" + enc(countryIso + ":" + language);
+    }
+
+    /** UTF-8 is always there, so the only way this fails is an address that was never valid. */
+    private static String enc(String value) {
+        try {
+            return URLEncoder.encode(value, StandardCharsets.UTF_8.name());
+        } catch (java.io.UnsupportedEncodingException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    /** One feed on its own, which is what testing an address the user typed in means. */
+    public List<NewsItem> loadFeed(String url) throws IOException {
+        return parseNews(get(url));
+    }
+
+    /**
+     * Several feeds as one list, in the order they were asked for, so the first paper the user trusts
+     * keeps its place at the top. A feed that is down costs its own headlines and nothing else; only
+     * a refresh where every single one failed is reported as a failure.
+     */
+    public List<NewsItem> loadNews(List<String> urls) throws IOException {
+        List<NewsItem> items = new ArrayList<>();
+        IOException failure = null;
+        for (String url : urls) {
+            if (url == null || url.isEmpty() || items.size() >= NewsSettings.MAX_HEADLINES) {
+                continue;
+            }
+            try {
+                items.addAll(parseNews(get(url)));
+            } catch (IOException error) {
+                if (failure == null) {
+                    failure = error;
+                }
+            }
+        }
+        if (items.isEmpty() && failure != null) {
+            throw failure;
+        }
+        return items;
+    }
+
+    /**
+     * The list a screen shows: the same story once, unwanted words gone, and the words the user cares
+     * about pulled to the front while everything else keeps the order the feeds sent it in.
+     */
+    public static List<NewsItem> select(List<NewsItem> items, List<String> blocked,
+            List<String> priority, int limit) {
+        List<NewsItem> chosen = new ArrayList<>();
+        List<String> seenTitles = new ArrayList<>();
+        List<String> seenLinks = new ArrayList<>();
+        for (NewsItem item : items) {
+            if (item == null || item.title == null || item.title.trim().isEmpty()) {
+                continue;
+            }
+            String title = normalize(item.title);
+            String link = item.link == null ? "" : item.link.trim();
+            if (seenTitles.contains(title) || (!link.isEmpty() && seenLinks.contains(link))) {
+                continue;
+            }
+            if (containsAny(title, blocked)) {
+                continue;
+            }
+            seenTitles.add(title);
+            if (!link.isEmpty()) {
+                seenLinks.add(link);
+            }
+            chosen.add(item);
+            if (chosen.size() >= NewsSettings.MAX_HEADLINES) {
+                break;
+            }
+        }
+        List<NewsItem> ordered = bringForward(chosen, priority);
+        return ordered.size() > limit ? new ArrayList<>(ordered.subList(0, limit)) : ordered;
+    }
+
+    /**
+     * The stories that mention the chosen words, in the order the user typed them, and then everything
+     * else as the feeds sent it.
+     */
+    public static List<NewsItem> bringForward(List<NewsItem> items, List<String> priority) {
+        List<NewsItem> first = new ArrayList<>();
+        List<NewsItem> rest = new ArrayList<>(items);
+        if (priority == null || priority.isEmpty()) {
+            return rest;
+        }
+        for (String word : priority) {
+            for (NewsItem item : new ArrayList<>(rest)) {
+                if (containsAny(normalize(item.title), Collections.singletonList(word))) {
+                    first.add(item);
+                    rest.remove(item);
+                }
+            }
+        }
+        first.addAll(rest);
+        return first;
+    }
+
+    /** Lowercased, with the punctuation and the spacing that make two copies of one headline differ. */
+    static String normalize(String value) {
+        return value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    private static boolean containsAny(String value, List<String> words) {
+        if (words == null || words.isEmpty()) {
+            return false;
+        }
+        for (String word : words) {
+            if (!word.isEmpty() && value.contains(word)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -173,6 +290,12 @@ public final class NewsWeatherRepository {
         }
     }
 
+    /**
+     * RSS and Atom as one list, because a feed the user pastes in can be either. RSS puts its stories
+     * in an {@code item} with a text {@code link} and a {@code pubDate}; Atom uses an {@code entry}, a
+     * {@code link} whose address is an attribute, and an ISO date, with the paper's name on the whole
+     * feed instead of on each story.
+     */
     static List<NewsItem> parseNews(String xml) throws IOException {
         List<NewsItem> items = new ArrayList<>();
         try {
@@ -183,32 +306,56 @@ public final class NewsWeatherRepository {
             String link = "";
             String source = "";
             String publishedAt = "";
+            String feedTitle = "";
+            String pendingLink = "";
             int event = parser.getEventType();
             while (event != XmlPullParser.END_DOCUMENT) {
                 if (event == XmlPullParser.START_TAG) {
                     String name = parser.getName();
-                    if ("item".equals(name)) {
+                    if ("item".equals(name) || "entry".equals(name)) {
                         inItem = true;
                         title = "";
                         link = "";
                         source = "";
                         publishedAt = "";
+                        pendingLink = "";
                     } else if (inItem && "title".equals(name)) {
                         title = parser.nextText().trim();
                     } else if (inItem && "link".equals(name)) {
-                        link = parser.nextText().trim();
+                        String href = parser.getAttributeValue(null, "href");
+                        if (href != null && !href.trim().isEmpty()) {
+                            // An entry can carry several links; the one you read beats the feed's own.
+                            String rel = parser.getAttributeValue(null, "rel");
+                            if (rel == null || "alternate".equals(rel)) {
+                                link = href.trim();
+                            } else if (link.isEmpty()) {
+                                pendingLink = href.trim();
+                            }
+                        } else {
+                            link = parser.nextText().trim();
+                        }
                     } else if (inItem && "source".equals(name)) {
                         source = parser.nextText().trim();
-                    } else if (inItem && "pubDate".equals(name)) {
-                        publishedAt = parser.nextText().trim();
+                    } else if (inItem && ("pubDate".equals(name) || "published".equals(name)
+                            || "updated".equals(name) || "date".equals(name))) {
+                        if (publishedAt.isEmpty()) {
+                            publishedAt = parser.nextText().trim();
+                        }
+                    } else if (!inItem && "title".equals(name)) {
+                        feedTitle = parser.nextText().trim();
                     }
                 } else if (event == XmlPullParser.END_TAG
-                        && "item".equals(parser.getName()) && inItem) {
+                        && ("item".equals(parser.getName()) || "entry".equals(parser.getName()))
+                        && inItem) {
+                    if (link.isEmpty()) {
+                        link = pendingLink;
+                    }
                     if (!title.isEmpty() && !link.isEmpty()) {
-                        items.add(new NewsItem(title, link, source, publishedAt));
+                        items.add(new NewsItem(title, link,
+                                source.isEmpty() ? feedTitle : source, publishedAt));
                     }
                     inItem = false;
-                    if (items.size() >= 10) {
+                    if (items.size() >= NewsSettings.ITEMS_PER_FEED) {
                         break;
                     }
                 }
@@ -309,21 +456,64 @@ public final class NewsWeatherRepository {
         return "ar".equals(language) || "de".equals(language) ? language : "en";
     }
 
+    /**
+     * When a story ran, as the list says it. RSS writes "Tue, 20 Dec 2026 13:00:00 GMT" and Atom writes
+     * "2026-12-20T13:00:00-05:00", so both are tried before giving up on a date nobody can read.
+     */
     public static String formatPubDate(String value) {
-        if (value == null || value.isEmpty()) {
-            return "";
+        Date date = parsePubDate(value);
+        return date == null ? ""
+                : new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(date);
+    }
+
+    /** The moment a story ran, or null when the feed said something that is not a date. */
+    public static Date parsePubDate(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
         }
-        try {
-            SimpleDateFormat input = new SimpleDateFormat(
-                    "EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
-            Date date = input.parse(value);
-            if (date == null) {
-                return "";
+        String text = value.trim();
+        String[] patterns = {
+                "EEE, dd MMM yyyy HH:mm:ss Z",
+                "EEE, dd MMM yyyy HH:mm:ss z",
+                "yyyy-MM-dd'T'HH:mm:ssXXX",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd'T'HH:mm:ssZ",
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy-MM-dd",
+        };
+        for (String pattern : patterns) {
+            try {
+                // Lenient, because a feed that says "Sun" for a Monday is still a feed worth reading.
+                SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
+                Date parsed = format.parse(text);
+                if (parsed != null) {
+                    return parsed;
+                }
+            } catch (ParseException ignored) {
             }
-            return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(date);
-        } catch (ParseException error) {
+        }
+        return null;
+    }
+
+    /**
+     * How long ago a story ran, in the short form the strip has room for. Nothing at all when the feed
+     * did not say, because "0 min" reads like a mistake.
+     */
+    public static String ageOf(Date when, long nowMillis, Context context) {
+        if (when == null) {
             return "";
         }
+        long minutes = (nowMillis - when.getTime()) / 60_000L;
+        if (minutes < 0) {
+            minutes = 0;
+        }
+        if (minutes < 60) {
+            return context.getString(R.string.news_age_minutes, Math.max(1, minutes));
+        }
+        if (minutes < 24 * 60) {
+            return context.getString(R.string.news_age_hours, minutes / 60);
+        }
+        return context.getString(R.string.news_age_days, minutes / (24 * 60));
     }
 
     private static String get(String url) throws IOException {

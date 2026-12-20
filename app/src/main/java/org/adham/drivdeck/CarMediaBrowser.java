@@ -2,6 +2,7 @@ package org.adham.drivdeck;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
@@ -10,6 +11,7 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1076,9 +1078,10 @@ public final class CarMediaBrowser {
     }
 
     private View buildTickerCard() {
+        NewsSettings.Ticker style = NewsSettings.ticker(activity);
         LinearLayout ticker = UiKit.row(activity);
         homeTickerCard = ticker;
-        ticker.setBackground(UiKit.ripple(glassSurface(),
+        ticker.setBackground(UiKit.ripple(tickerSurface(style),
                 Theme.color(activity, R.color.deck_surface_elevated), dp(10),
                 Theme.color(activity, R.color.deck_border), dp(1)));
         ticker.setPadding(dp(8), 0, dp(8), 0);
@@ -1089,8 +1092,8 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         homeTickerClip = new FrameLayout(activity);
         homeTickerClip.setClipChildren(true);
-        homeTicker = UiKit.text(activity, "", 13,
-                Theme.color(activity, R.color.deck_text), false);
+        homeTicker = UiKit.text(activity, "", tickerSize(style),
+                tickerTextColor(style), false);
         homeTicker.setSingleLine(true);
         homeTicker.setHorizontallyScrolling(true);
         homeTicker.setPadding(dp(8), 0, 0, 0);
@@ -1115,16 +1118,47 @@ public final class CarMediaBrowser {
         return ticker;
     }
 
+    private int tickerSize(NewsSettings.Ticker style) {
+        return Math.max(9, Math.round(13 * style.textScale));
+    }
+
+    private int tickerTextColor(NewsSettings.Ticker style) {
+        switch (style.color) {
+            case NewsSettings.COLOR_ACCENT:
+                return Theme.color(activity, R.color.deck_accent);
+            case NewsSettings.COLOR_AMBER:
+                return Theme.color(activity, R.color.deck_amber);
+            case NewsSettings.COLOR_LIGHT:
+                return 0xFFFFFFFF;
+            default:
+                return Theme.color(activity, R.color.deck_text);
+        }
+    }
+
+    /** The strip's glass, thinned or thickened by the opacity the user left it on. */
+    private int tickerSurface(NewsSettings.Ticker style) {
+        int base = glassSurface();
+        int alpha = Math.round(Color.alpha(base) * style.background);
+        return withAlpha(base, Math.max(0, Math.min(255, alpha)));
+    }
+
     private String tickerHeadline() {
         if (newsItems.isEmpty()) {
             return getStringSafe(R.string.news_loading);
         }
         int index = Math.floorMod(newsTickerIndex, newsItems.size());
-        String title = newsItems.get(index).title;
+        NewsWeatherRepository.NewsItem item = newsItems.get(index);
+        String title = item.title;
         if (title == null || title.isEmpty()) {
             title = getStringSafe(R.string.news_loading);
+        } else {
+            NewsSettings.setLastShown(activity, item.link);
         }
-        return title + " \u2022 ";
+        String when = item.publishedAt == null || item.publishedAt.isEmpty() ? ""
+                : NewsWeatherRepository.ageOf(
+                        NewsWeatherRepository.parsePubDate(item.publishedAt),
+                        System.currentTimeMillis(), activity);
+        return NewsSettings.headline(title, item.source, when, NewsSettings.ticker(activity));
     }
 
     /**
@@ -1144,13 +1178,34 @@ public final class CarMediaBrowser {
             homeTicker.post(this::startNewsTicker);
             return;
         }
+        NewsSettings.Ticker style = NewsSettings.ticker(activity);
+        homeTicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, tickerSize(style));
+        homeTicker.setTextColor(tickerTextColor(style));
         homeTicker.setText(tickerHeadline());
         float textWidth = homeTicker.getPaint().measureText(homeTicker.getText().toString())
-                + homeTicker.getPaddingLeft() + dp(6);
+                + homeTicker.getPaddingLeft() + dp(6) + dp(style.spacingDp);
         FrameLayout.LayoutParams textParams =
                 (FrameLayout.LayoutParams) homeTicker.getLayoutParams();
+        if (style.rotate) {
+            // Held still and swapped: the headline gets the whole strip and loses its tail.
+            textParams.width = clipWidth;
+            homeTicker.setLayoutParams(textParams);
+            homeTicker.setEllipsize(TextUtils.TruncateAt.END);
+            tickerFrom = 0f;
+            tickerTo = 0f;
+            tickerDurationMs = Math.max(1800L, (long) (5200L / Math.max(0.25f, style.speed)));
+            homeTicker.setTranslationX(0f);
+            homeTicker.setAlpha(0f);
+            homeTicker.animate().alpha(1f).setDuration(260L).start();
+            tickerStartedAt = SystemClock.uptimeMillis();
+            tickerRunning = true;
+            homeTicker.postOnAnimation(tickerStep);
+            return;
+        }
+        homeTicker.setEllipsize(null);
         textParams.width = (int) Math.ceil(textWidth);
         homeTicker.setLayoutParams(textParams);
+        homeTicker.setAlpha(1f);
         boolean arabic = "ar".equals(Locale.getDefault().getLanguage());
         // The clip anchors the headline at its reading start, which is the right edge under
         // RTL, so the off-screen ends have to be measured from there instead of from zero.
@@ -1160,8 +1215,8 @@ public final class CarMediaBrowser {
         float offRight = clipWidth - base;
         tickerFrom = arabic ? offLeft : offRight;
         tickerTo = arabic ? offRight : offLeft;
-        tickerDurationMs = Math.max(3000L,
-                (long) (Math.abs(tickerFrom - tickerTo) / Math.max(1f, (float) dp(70)) * 1000f));
+        tickerDurationMs = Math.max(3000L, (long) (Math.abs(tickerFrom - tickerTo)
+                / Math.max(1f, (float) dp(70) * Math.max(0.25f, style.speed)) * 1000f));
         homeTicker.setTranslationX(tickerFrom);
         tickerStartedAt = SystemClock.uptimeMillis();
         tickerRunning = true;
@@ -1191,6 +1246,7 @@ public final class CarMediaBrowser {
         tickerRunning = false;
         if (homeTicker != null) {
             homeTicker.removeCallbacks(tickerStep);
+            homeTicker.animate().cancel();
         }
     }
 
@@ -1329,12 +1385,30 @@ public final class CarMediaBrowser {
         if (homeTicker == null) {
             return;
         }
-        newsTickerIndex = 0;
+        newsTickerIndex = resumeAfterLastShown();
         if (homeView != null && homeView.getVisibility() == View.VISIBLE) {
             startNewsTicker();
         } else if (newsItems.isEmpty()) {
             homeTicker.setText(R.string.news_loading);
         }
+    }
+
+    /**
+     * Where the strip picks up after a refresh: the story after the one it last finished crawling, so
+     * a driver who looked away for two minutes comes back to news they have not seen rather than to
+     * the top of the list. A headline that has since dropped out starts from the top again.
+     */
+    private int resumeAfterLastShown() {
+        String last = NewsSettings.lastShown(activity);
+        if (last.isEmpty() || newsItems.isEmpty()) {
+            return 0;
+        }
+        for (int i = 0; i < newsItems.size(); i++) {
+            if (last.equals(newsItems.get(i).link)) {
+                return (i + 1) % newsItems.size();
+            }
+        }
+        return 0;
     }
 
     private void renderHomeWeather(String head, int headColor, String city, String detail) {
@@ -3149,8 +3223,11 @@ public final class CarMediaBrowser {
                 return;
             }
             try {
-                List<NewsWeatherRepository.NewsItem> loaded =
-                        newsRepository.loadNews(countryIso, countryName, language);
+                List<NewsWeatherRepository.NewsItem> loaded = NewsWeatherRepository.select(
+                        newsRepository.loadNews(NewsSettings.feedUrls(activity,
+                                countryIso, countryName)),
+                        NewsSettings.blocked(activity), NewsSettings.priority(activity),
+                        NewsSettings.MAX_HEADLINES);
                 handler.post(() -> {
                     if (generation == newsWeatherLoadGeneration) {
                         renderNews(loaded);

@@ -49,6 +49,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
     private TextView weatherDetails;
     private TextView newsStatus;
     private LinearLayout newsContainer;
+    private Button newsReadAll;
     private WeatherSceneView weatherScene;
     private View weatherScrim;
     private LinearLayout forecastCard;
@@ -215,6 +216,23 @@ public final class NewsWeatherActivity extends LocaleActivity {
         newsContainer.setOrientation(LinearLayout.VERTICAL);
         newsContainer.setPadding(0, dp(10), 0, 0);
         newsCard.addView(newsContainer, UiKit.fullWidth(this));
+        Button newsSettings = UiKit.button(this, getString(R.string.news_settings),
+                UiKit.ButtonStyle.SECONDARY);
+        newsReadAll = UiKit.button(this, getString(R.string.news_mark_all_read),
+                UiKit.ButtonStyle.SECONDARY);
+        newsReadAll.setVisibility(View.GONE);
+        newsReadAll.setOnClickListener(v -> {
+            NewsSettings.markAllRead(this, newsItems);
+            Toast.makeText(this, R.string.news_read_done, Toast.LENGTH_SHORT).show();
+            renderNews(newsItems);
+        });
+        LinearLayout newsActions = UiKit.row(this);
+        newsActions.addView(newsReadAll, UiKit.weighted(this));
+        newsActions.addView(newsSettings, UiKit.weighted(this));
+        newsSettings.setOnClickListener(v -> NewsSettingsDialog.show(this, this::loadAll));
+        LinearLayout.LayoutParams newsActionsParams = UiKit.fullWidth(this, 46);
+        newsActionsParams.topMargin = dp(10);
+        newsCard.addView(newsActions, newsActionsParams);
         content.addView(newsCard);
 
         setContentView(screen);
@@ -365,7 +383,6 @@ public final class NewsWeatherActivity extends LocaleActivity {
         }
         final String countryIso = countryCodes.get(position);
         final String countryName = countryNames.get(position);
-        final String language = NewsWeatherStore.getNewsLanguage(this);
         newsStatus.setText(R.string.news_loading);
         executor.execute(() -> {
             if (!repository.hasInternet(NewsWeatherActivity.this)) {
@@ -378,8 +395,12 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 return;
             }
             try {
-                List<NewsWeatherRepository.NewsItem> loaded =
-                        repository.loadNews(countryIso, countryName, language);
+                List<NewsWeatherRepository.NewsItem> loaded = NewsWeatherRepository.select(
+                        repository.loadNews(NewsSettings.feedUrls(NewsWeatherActivity.this,
+                                countryIso, countryName)),
+                        NewsSettings.blocked(NewsWeatherActivity.this),
+                        NewsSettings.priority(NewsWeatherActivity.this),
+                        NewsSettings.MAX_HEADLINES);
                 handler.post(() -> {
                     if (generation == loadGeneration) {
                         renderNews(loaded);
@@ -628,17 +649,21 @@ public final class NewsWeatherActivity extends LocaleActivity {
     }
 
     private void renderNews(List<NewsWeatherRepository.NewsItem> loaded) {
+        List<NewsWeatherRepository.NewsItem> shown = new ArrayList<>(loaded);
         newsItems.clear();
-        newsItems.addAll(loaded);
+        newsItems.addAll(shown);
+        List<String> readLinks = NewsSettings.readLinks(this);
         newsContainer.removeAllViews();
-        if (loaded.isEmpty()) {
+        if (shown.isEmpty()) {
             newsStatus.setText(R.string.news_empty);
             newsStatus.setTextColor(Theme.color(this, R.color.deck_muted));
+            newsReadAll.setVisibility(View.GONE);
             return;
         }
-        newsStatus.setText(getString(R.string.news_loaded, loaded.size()));
+        newsReadAll.setVisibility(View.VISIBLE);
+        newsStatus.setText(getString(R.string.news_loaded, shown.size()));
         newsStatus.setTextColor(Theme.color(this, R.color.deck_accent));
-        for (NewsWeatherRepository.NewsItem item : loaded) {
+        for (NewsWeatherRepository.NewsItem item : shown) {
             LinearLayout row = UiKit.row(this);
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding(dp(14), dp(12), dp(14), dp(14));
@@ -667,9 +692,30 @@ public final class NewsWeatherActivity extends LocaleActivity {
             titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
             titleView.setPadding(0, dp(8), 0, 0);
             row.addView(titleView, UiKit.fullWidth(this));
+            boolean kept = NewsSettings.isSaved(this, item.link);
+            boolean read = readLinks.contains(item.link);
+            if (kept || read) {
+                TextView flag = UiKit.text(this,
+                        kept ? getString(R.string.news_saved_add)
+                                : getString(R.string.news_read_done),
+                        11, Theme.color(this, R.color.deck_accent), true);
+                flag.setPadding(0, dp(6), 0, 0);
+                row.addView(flag, UiKit.fullWidth(this));
+            }
             row.setClickable(true);
             row.setFocusable(true);
-            row.setOnClickListener(v -> openArticle(item.link));
+            row.setOnClickListener(v -> {
+                NewsSettings.markRead(this, item.link);
+                openArticle(item.link);
+            });
+            row.setOnLongClickListener(v -> {
+                Toast.makeText(this, NewsSettings.toggleSaved(this, item.title, item.link,
+                                item.source)
+                        ? R.string.news_saved_add : R.string.news_saved_remove,
+                        Toast.LENGTH_SHORT).show();
+                renderNews(shown);
+                return true;
+            });
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             params.bottomMargin = dp(8);

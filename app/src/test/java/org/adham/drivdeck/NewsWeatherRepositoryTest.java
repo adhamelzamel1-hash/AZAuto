@@ -2,9 +2,14 @@ package org.adham.drivdeck;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public final class NewsWeatherRepositoryTest {
     private static final WeatherCodes.Phase DAY = WeatherCodes.Phase.DAY;
@@ -109,6 +114,99 @@ public final class NewsWeatherRepositoryTest {
         }
         json.append("]}");
         assertEquals(8, NewsWeatherRepository.parseCities(json.toString()).size());
+    }
+
+    @Test
+    public void theSameStoryFromTwoFeedsIsOneStoryOnTheScreen() {
+        List<NewsWeatherRepository.NewsItem> items = Arrays.asList(
+                item("Cairo wins the derby", "https://a.example/1", "A"),
+                item("cairo WINS the Derby!", "https://b.example/2", "B"),
+                item("Cairo wins the derby", "https://a.example/1", "A"),
+                item("Rain expected tomorrow", "https://c.example/3", "C"));
+        List<NewsWeatherRepository.NewsItem> chosen = NewsWeatherRepository.select(
+                items, Collections.<String>emptyList(), Collections.<String>emptyList(), 10);
+        assertEquals(2, chosen.size());
+        assertEquals("Cairo wins the derby", chosen.get(0).title);
+        assertEquals("Rain expected tomorrow", chosen.get(1).title);
+    }
+
+    @Test
+    public void aHeadlineWithoutWordsOrAnAddressIsNoHeadline() {
+        List<NewsWeatherRepository.NewsItem> items = Arrays.asList(
+                item("   ", "https://a.example/1", "A"),
+                item(null, "https://a.example/2", "A"),
+                item("Weather warning", "", "A"));
+        List<NewsWeatherRepository.NewsItem> chosen = NewsWeatherRepository.select(
+                items, Collections.<String>emptyList(), Collections.<String>emptyList(), 10);
+        assertEquals(1, chosen.size());
+        assertEquals("Weather warning", chosen.get(0).title);
+    }
+
+    @Test
+    public void unwantedWordsKeepAStoryOffTheScreenAndChosenWordsPutItFirst() {
+        List<NewsWeatherRepository.NewsItem> items = Arrays.asList(
+                item("City derby ends in a draw", "https://a/1", "A"),
+                item("New engine recall issued", "https://a/2", "B"),
+                item("Celebrity divorce again", "https://a/3", "C"),
+                item("Interest rates held", "https://a/4", "D"));
+        List<NewsWeatherRepository.NewsItem> blocked = NewsWeatherRepository.select(items,
+                NewsSettings.keywords("divorce"), Collections.<String>emptyList(), 10);
+        assertEquals(3, blocked.size());
+        for (NewsWeatherRepository.NewsItem item : blocked) {
+            assertFalse(item.title.contains("divorce"));
+        }
+
+        List<NewsWeatherRepository.NewsItem> ordered = NewsWeatherRepository.select(items,
+                Collections.<String>emptyList(), NewsSettings.keywords("rates, recall"), 10);
+        assertEquals("Interest rates held", ordered.get(0).title);
+        assertEquals("New engine recall issued", ordered.get(1).title);
+        assertEquals("City derby ends in a draw", ordered.get(2).title);
+    }
+
+    @Test
+    public void aShortListKeepsTheFrontOfTheOrderRatherThanTheWholeFeed() {
+        List<NewsWeatherRepository.NewsItem> items = Arrays.asList(
+                item("One", "https://a/1", "A"),
+                item("Two", "https://a/2", "B"),
+                item("Three", "https://a/3", "C"));
+        assertEquals(2, NewsWeatherRepository.select(items,
+                Collections.<String>emptyList(), Collections.<String>emptyList(), 2).size());
+        assertEquals(3, NewsWeatherRepository.select(items,
+                Collections.<String>emptyList(), Collections.<String>emptyList(), 9).size());
+    }
+
+    @Test
+    public void aSearchAddressCarriesThePhraseTheCountryAndTheLanguageAskedFor() {
+        assertEquals("https://news.google.com/rss/search?q=Saudi+Arabia"
+                        + "&hl=en&gl=US&ceid=US%3Aen",
+                NewsWeatherRepository.searchUrl("Saudi Arabia", "US", "en"));
+        assertTrue(NewsWeatherRepository.searchUrl("", "EG", "ar")
+                .startsWith("https://news.google.com/rss/search?q=&hl=ar&gl=EG"));
+    }
+
+    @Test
+    public void bothKindsOfFeedDateCanBeReadAndNeitherInventsOne() {
+        assertEquals(2026, year(NewsWeatherRepository.parsePubDate(
+                "Tue, 20 Dec 2026 13:00:00 GMT")));
+        assertEquals(2026, year(NewsWeatherRepository.parsePubDate(
+                "2026-12-20T13:00:00-05:00")));
+        assertEquals(2026, year(NewsWeatherRepository.parsePubDate(
+                "2026-12-20T13:00:00Z")));
+        assertEquals(2026, year(NewsWeatherRepository.parsePubDate("2026-12-20")));
+        assertNull(NewsWeatherRepository.parsePubDate("not a date"));
+        assertNull(NewsWeatherRepository.parsePubDate(null));
+        assertTrue(NewsWeatherRepository.formatPubDate("2026-12-20T13:00:00-05:00")
+                .startsWith("2026-12-2"));
+    }
+
+    private static int year(java.util.Date date) {
+        java.util.Calendar calendar = java.util.Calendar.getInstance();
+        calendar.setTime(date);
+        return calendar.get(java.util.Calendar.YEAR);
+    }
+
+    private static NewsWeatherRepository.NewsItem item(String title, String link, String source) {
+        return new NewsWeatherRepository.NewsItem(title, link, source, "");
     }
 
     @Test
