@@ -311,6 +311,86 @@
     <string name="compass_sw">SW</string>
     <string name="compass_w">W</string>
     <string name="compass_nw">NW</string>
+    <string name="weather_settings">Weather settings</string>
+    <string name="weather_settings_title">Weather settings</string>
+    <string name="weather_settings_reset">Restore defaults</string>
+    <string name="weather_temperature">Temperature</string>
+    <string name="weather_units">Units</string>
+    <string name="weather_units_celsius">Celsius</string>
+    <string name="weather_units_fahrenheit">Fahrenheit</string>
+    <string name="weather_feels_like">Lead with the feels-like temperature</string>
+    <string name="weather_place">Weather place</string>
+    <string name="weather_place_city">Weather for %1$s</string>
+    <string name="weather_location_saved">Using the last place your phone knew.</string>
+    <string name="weather_auto_location">Use the phone location</string>
+    <string name="weather_city_hint">Type a city name</string>
+    <string name="weather_city_search">Search cities</string>
+    <string name="weather_city_searching">Searching…</string>
+    <string name="weather_city_none">No city found with that name.</string>
+    <string name="weather_city_use">Tap to use this city</string>
+    <string name="weather_city_using">Using this city</string>
+    <string name="weather_city_remove">Forget this city?</string>
+    <string name="weather_refresh_note">The card keeps this reading until then, without asking again.</string>
+    <string name="weather_battery_saver">Battery saving</string>
+    <string name="weather_battery_note">Fewer requests: the reading is kept longer and the sand-dust check is skipped.</string>
+    <string name="weather_sky">Sky</string>
+    <string name="weather_auto_day_night">Follow the sun automatically</string>
+    <string name="weather_sun_transitions">Sunrise and sunset colours</string>
+    <string name="weather_scene">Animated scene</string>
+    <string name="weather_scene_auto">Automatic</string>
+    <string name="weather_scene_sunny">Sunny</string>
+    <string name="weather_scene_clouds">Drifting clouds</string>
+    <string name="weather_scene_cloudy_night">Cloudy night</string>
+    <string name="weather_scene_night">Clear night</string>
+    <string name="weather_background">Background</string>
+    <string name="weather_background_weather">Weather photo and animation</string>
+    <string name="weather_background_static">Still photo</string>
+    <string name="weather_background_animated">Animation only</string>
+    <string name="weather_look">Appearance</string>
+    <string name="weather_animation_speed">Animation speed</string>
+    <string name="weather_animation_density">Animation density</string>
+    <string name="weather_background_brightness">Background brightness</string>
+    <string name="weather_overlay_opacity">Overlay opacity</string>
+    <string name="weather_percent">%1$d%%</string>
+    <string name="weather_show_forecast">Show the hours and the week</string>
+    <string name="weather_hourly">Next hours</string>
+    <string name="weather_daily">Next days</string>
+    <string name="weather_today">Today</string>
+    <string name="weather_rain_chance">%1$d%% rain</string>
+    <string name="weather_every_15">Every 15 minutes</string>
+    <string name="weather_every_30">Every 30 minutes</string>
+    <string name="weather_every_hour">Every hour</string>
+    <string name="weather_every_3_hours">Every 3 hours</string>
+    <string name="weather_every_6_hours">Every 6 hours</string>
+    <string-array name="weather_units_entries">
+        <item>@string/weather_units_celsius</item>
+        <item>@string/weather_units_fahrenheit</item>
+    </string-array>
+    <string-array name="weather_refresh_intervals">
+        <item>@string/weather_every_15</item>
+        <item>@string/weather_every_30</item>
+        <item>@string/weather_every_hour</item>
+        <item>@string/weather_every_3_hours</item>
+        <item>@string/weather_every_6_hours</item>
+    </string-array>
+    <string-array name="weather_scenes">
+        <item>@string/weather_scene_auto</item>
+        <item>@string/weather_scene_sunny</item>
+        <item>@string/weather_scene_clouds</item>
+        <item>@string/weather_scene_cloudy_night</item>
+        <item>@string/weather_scene_night</item>
+        <item>@string/weather_fog</item>
+        <item>@string/weather_dust</item>
+        <item>@string/weather_light_rain</item>
+        <item>@string/weather_heavy_rain</item>
+        <item>@string/weather_snow</item>
+        <item>@string/weather_thunderstorm</item>
+    </string-array>
+    <string-array name="weather_backgrounds">
+        <item>@string/weather_background_weather</item>
+        <item>@string/weather_background_static</item>
+        <item>@string/weather_background_animated</item>
+    </string-array>
     <string name="car_news_weather_note">Headlines for your selected country and weather from this phone.</string>
     <string name="car_news_weather_settings">Country and location settings</string>
     <string name="refresh">Refresh</string>

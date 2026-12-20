@@ -878,6 +878,7 @@ public final class CarMediaBrowser {
                 : new int[]{0x14F3F6FA, 0x40F3F6FA}));
         backdrop.addView(scrim, frameParams());
         double[] savedPlace = NewsWeatherStore.getLastLocation(activity);
+        homeScene.apply(WeatherSettings.presentation(activity));
         homeScene.setWeather(0, !Theme.isDark(activity), 0,
                 savedPlace == null ? Double.NaN : savedPlace[0],
                 savedPlace == null ? Double.NaN : savedPlace[1]);
@@ -3170,6 +3171,15 @@ public final class CarMediaBrowser {
     private void loadWeather(final int generation) {
         String countryName = NewsWeatherStore.getCountryName(activity,
                 NewsWeatherStore.getCountryIso(activity));
+        WeatherSettings.City city = WeatherSettings.activeCity(activity);
+        double[] place = city != null ? new double[]{city.latitude, city.longitude}
+                : !WeatherSettings.automaticLocation(activity)
+                        ? NewsWeatherStore.getLastLocation(activity) : null;
+        if (place != null) {
+            // A place the phone already knows costs the car neither a permission nor a fix.
+            fetchWeather(generation, place[0], place[1]);
+            return;
+        }
         if (!PhoneLocation.hasPermission(activity)) {
             newsWeatherStatus.setText(R.string.weather_location_permission);
             newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
@@ -3212,6 +3222,18 @@ public final class CarMediaBrowser {
         newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
         newsWeatherDetails.setText("");
         executor.execute(() -> {
+            String place = PhoneLocation.placeName(activity, latitude, longitude);
+            final String locationLabel = place == null ? countryName : place;
+            // Asking again before the reading has aged is the one thing this screen should not do.
+            NewsWeatherRepository.Weather cached =
+                    WeatherCache.load(activity, latitude, longitude);
+            if (cached != null && !cached.isStale(System.currentTimeMillis(),
+                    WeatherSettings.cacheMinutes(activity))) {
+                final NewsWeatherRepository.Weather kept = cached;
+                handler.post(() -> renderWeather(generation, kept, null, locationLabel,
+                        latitude, longitude));
+                return;
+            }
             NewsWeatherRepository.Weather weather = null;
             String unavailable = null;
             if (!newsRepository.hasInternet(activity)) {
@@ -3226,43 +3248,44 @@ public final class CarMediaBrowser {
             }
             if (weather == null) {
                 // A reading from the last time the car had a signal is worth more than an error line.
-                weather = WeatherCache.load(activity, latitude, longitude);
+                weather = cached;
             }
             final NewsWeatherRepository.Weather reading = weather;
             final String failure = unavailable;
-            // The cache carries the moment it was written, so a reading from it needs saying so.
-            final boolean cached = reading != null && reading.savedAtMillis > 0;
-            String place = PhoneLocation.placeName(activity, latitude, longitude);
-            String locationLabel = place == null ? countryName : place;
-            handler.post(() -> {
-                if (generation != newsWeatherLoadGeneration) {
-                    return;
-                }
-                if (reading == null) {
-                    newsWeatherStatus.setText(failure);
-                    newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
-                    renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
-                            countryName, failure);
-                    return;
-                }
-                String temperature = WeatherFormat.temperature(activity, reading.temperature);
-                String details = WeatherFormat.details(activity, reading);
-                if (cached) {
-                    details = details + activity.getString(R.string.weather_detail_separator)
-                            + WeatherFormat.ageNote(activity, reading);
-                }
-                newsWeatherStatus.setText(
-                        temperature + " \u00b7 " + WeatherFormat.condition(activity, reading));
-                newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
-                newsWeatherDetails.setText(details);
-                renderHomeWeather(temperature, Theme.color(activity, R.color.deck_accent),
-                        locationLabel, details);
-                if (homeScene != null) {
-                    homeScene.setWeather(reading.code, reading.isDay, reading.dust,
-                            latitude, longitude);
-                }
-            });
+            handler.post(() -> renderWeather(generation, reading, failure, locationLabel,
+                    latitude, longitude));
         });
+    }
+
+    /** The dashboard's weather, from a live reading or the last one the phone kept. */
+    private void renderWeather(int generation, NewsWeatherRepository.Weather reading,
+            String failure, String locationLabel, double latitude, double longitude) {
+        if (generation != newsWeatherLoadGeneration) {
+            return;
+        }
+        if (reading == null) {
+            newsWeatherStatus.setText(failure);
+            newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
+            renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
+                    locationLabel, failure);
+            return;
+        }
+        String temperature = WeatherFormat.headline(activity, reading);
+        String details = WeatherFormat.details(activity, reading);
+        if (reading.savedAtMillis > 0) {
+            details = details + activity.getString(R.string.weather_detail_separator)
+                    + WeatherFormat.ageNote(activity, reading);
+        }
+        newsWeatherStatus.setText(
+                temperature + " \u00b7 " + WeatherFormat.condition(activity, reading));
+        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
+        newsWeatherDetails.setText(details);
+        renderHomeWeather(temperature, Theme.color(activity, R.color.deck_accent),
+                locationLabel, details);
+        if (homeScene != null) {
+            homeScene.apply(WeatherSettings.presentation(activity));
+            homeScene.setWeather(reading.code, reading.isDay, reading.dust, latitude, longitude);
+        }
     }
 
     private void renderNews(List<NewsWeatherRepository.NewsItem> loaded) {

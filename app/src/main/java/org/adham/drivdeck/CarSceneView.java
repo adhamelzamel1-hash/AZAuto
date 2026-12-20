@@ -114,6 +114,14 @@ public final class CarSceneView extends View {
     private float ambientY;
     private float ambientSeed;
     private float ambientDir = 1f;
+    private float effectSpeed = 1f;
+    private float effectDensity = 1f;
+    private float effectOverlay = 1f;
+    private boolean effectsDraw = true;
+    private boolean effectsAnimate = true;
+    private int forcedStyle = -1;
+    private int weatherCode;
+    private double weatherDust;
 
     /** Reads the car's speed when the scene is following it instead of cruising. */
     public interface SpeedSource {
@@ -161,14 +169,83 @@ public final class CarSceneView extends View {
         sceneLatitude = latitude;
         sceneLongitude = longitude;
         dustLevel = WeatherCodes.dustStrength(dust);
-        int next = styleFor(code, isDay, dust);
-        if (next != style) {
-            style = next;
-            epoch = SystemClock.uptimeMillis();
-            ambientKind = NOTHING;
-            scheduleAmbient();
-        }
+        weatherCode = code;
+        weatherDust = dust;
+        applyStyle();
         invalidate();
+    }
+
+    /**
+     * How the weather should be painted here, taken from the same numbers the phone card uses. The
+     * road keeps its own motion: these sliders are about the sky, not about how far the car has gone.
+     */
+    public void apply(WeatherSettings.Presentation next) {
+        if (next == null) {
+            return;
+        }
+        effectSpeed = next.speed;
+        effectDensity = next.density;
+        effectOverlay = next.overlay;
+        effectsDraw = next.particles;
+        effectsAnimate = next.animate;
+        forcedStyle = next.scene == null ? -1 : styleFor(next.scene, daytime);
+        applyStyle();
+        invalidate();
+    }
+
+    /** The sky the weather says, unless the user named one, in which case the weather waits. */
+    private void applyStyle() {
+        int next = forcedStyle >= 0 ? forcedStyle : styleFor(weatherCode, daytime, weatherDust);
+        if (next == style) {
+            return;
+        }
+        style = next;
+        epoch = SystemClock.uptimeMillis();
+        ambientKind = NOTHING;
+        scheduleAmbient();
+    }
+
+    /** The scene a hand-picked weather of the user's is drawn as. */
+    static int styleFor(WeatherCodes.Scene scene, boolean isDay) {
+        switch (scene) {
+            case SUNNY:
+                return isDay ? SUN : NIGHT;
+            case CLOUDS:
+            case CLOUDY_NIGHT:
+                return CLOUD;
+            case NIGHT:
+                return NIGHT;
+            case FOG:
+                return FOG;
+            case DUST:
+                return DUST;
+            case RAIN_LIGHT:
+            case RAIN_HEAVY:
+                return RAIN;
+            case SNOW:
+                return SNOW;
+            case THUNDER:
+                return STORM;
+            default:
+                return isDay ? SUN : NIGHT;
+        }
+    }
+
+    /** Scene seconds for the sky, with the user's speed in them and none at all when it is held still. */
+    private float weatherTime(float t) {
+        return !effectsDraw || !effectsAnimate ? 0f : t * effectSpeed;
+    }
+
+    /** How much of a weather layer is left once the user has moved the opacity. */
+    private int veil(int color) {
+        int alpha = Math.round(Color.alpha(color) * effectOverlay);
+        return Color.argb(Math.max(0, Math.min(255, alpha)),
+                Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    /** A count of falling or drifting things, thinned but never emptied by the density slider. */
+    private int scaled(int base) {
+        return Math.max(1, Math.min(base, Math.round(base * effectDensity)));
     }
 
     /** Stops the frame loop while the head unit is showing another screen. */
@@ -281,25 +358,26 @@ public final class CarSceneView extends View {
     }
 
     private void drawScene(Canvas canvas, float t) {
-        updateAmbient(t);
+        float wt = weatherTime(t);
+        updateAmbient(wt);
         canvas.save();
         canvas.clipRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
         drawSky(canvas);
-        drawClouds(canvas, t);
-        drawSkyTravellers(canvas, t);
+        drawClouds(canvas, wt);
+        drawSkyTravellers(canvas, wt);
         drawRidges(canvas);
         drawTrees(canvas);
-        drawDust(canvas, t);
-        drawFog(canvas, t);
+        drawDust(canvas, wt);
+        drawFog(canvas, wt);
         drawRoad(canvas);
         drawCar(canvas);
         if (lampsOn()) {
             drawLamps(canvas);
         }
         drawVeil(canvas);
-        drawFall(canvas, t);
+        drawFall(canvas, wt);
         drawRoadside(canvas, t);
-        drawLightning(canvas, t);
+        drawLightning(canvas, wt);
         drawSpeedSign(canvas, t);
         canvas.restore();
     }
@@ -416,9 +494,10 @@ public final class CarSceneView extends View {
         }
         boolean storm = style == STORM;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(storm ? 0x7a2a3644 : 0x45dbe9fa);
+        paint.setColor(veil(storm ? 0x7a2a3644 : 0x45dbe9fa));
         float speed = storm ? 11 : 4;
-        for (int j = 0; j < 12; j++) {
+        int bands = scaled(12);
+        for (int j = 0; j < bands; j++) {
             float x = (j * 71 + t * speed) % 570 - 55;
             float y = 24 + j % 4 * 13;
             canvas.drawOval(x - 45, y - 10, x + 45, y + 10, paint);
@@ -447,7 +526,7 @@ public final class CarSceneView extends View {
         switch (kind) {
             case BIRDS:
                 ambientSpan = 9f;
-                ambientCount = 3 + ambientRandom.nextInt(3);
+                ambientCount = scaled(3 + ambientRandom.nextInt(3));
                 ambientY = 30 + ambientRandom.nextInt(34);
                 break;
             case PLANE:
@@ -457,7 +536,7 @@ public final class CarSceneView extends View {
                 break;
             case LEAF:
                 ambientSpan = 5f;
-                ambientCount = 1 + ambientRandom.nextInt(2);
+                ambientCount = scaled(1 + ambientRandom.nextInt(2));
                 ambientY = 196 + ambientRandom.nextInt(14);
                 break;
             case BUTTERFLY:
@@ -687,10 +766,11 @@ public final class CarSceneView extends View {
             return;
         }
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(argb(0x33 + (int) (0x33 * dustLevel), 0xc9985d));
+        paint.setColor(veil(argb(0x33 + (int) (0x33 * dustLevel), 0xc9985d)));
         canvas.drawRect(0, 0, STAGE_WIDTH, 164, paint);
-        paint.setColor(argb(0x66, 0xefce9a));
-        for (int j = 0; j < 28; j++) {
+        paint.setColor(veil(argb(0x66, 0xefce9a)));
+        int streaks = scaled(28);
+        for (int j = 0; j < streaks; j++) {
             float x = (j * 83 + t * (55 + 45 * dustLevel)) % 510 - 25;
             float y = 15 + (j * 37) % 145;
             canvas.drawOval(x, y, x + 18 + (j % 3) * 7, y + 2, paint);
@@ -702,10 +782,11 @@ public final class CarSceneView extends View {
             return;
         }
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(argb(0x59, 0xcbd6dd));
+        paint.setColor(veil(argb(0x59, 0xcbd6dd)));
         canvas.drawRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT, paint);
-        paint.setColor(argb(0x77, 0xe6eef3));
-        for (int j = 0; j < 7; j++) {
+        paint.setColor(veil(argb(0x77, 0xe6eef3)));
+        int bands = scaled(7);
+        for (int j = 0; j < bands; j++) {
             float x = (j * 137 + t * (7 + j * 3)) % 640 - 90;
             float y = 92 + j * 17;
             canvas.drawOval(x, y, x + 190, y + 13, paint);
@@ -716,10 +797,10 @@ public final class CarSceneView extends View {
     private void drawVeil(Canvas canvas) {
         paint.setStyle(Paint.Style.FILL);
         if (style == DUST && dustLevel > 0.05f) {
-            paint.setColor(argb((int) (0x1a + 0x26 * dustLevel), 0xd8a86a));
+            paint.setColor(veil(argb((int) (0x1a + 0x26 * dustLevel), 0xd8a86a)));
             canvas.drawRect(0, 150, STAGE_WIDTH, STAGE_HEIGHT, paint);
         } else if (style == FOG) {
-            paint.setColor(argb(0x40, 0xdfe7ec));
+            paint.setColor(veil(argb(0x40, 0xdfe7ec)));
             canvas.drawRect(0, 150, STAGE_WIDTH, STAGE_HEIGHT, paint);
         }
     }
@@ -965,10 +1046,11 @@ public final class CarSceneView extends View {
         }
         boolean snow = style == SNOW;
         paint.setStyle(snow ? Paint.Style.FILL : Paint.Style.STROKE);
-        paint.setColor(snow ? 0xa0e5f5ff : 0x80d5e8f5);
+        paint.setColor(veil(snow ? 0xa0e5f5ff : 0x80d5e8f5));
         float speed = style == STORM ? 330 : style == RAIN ? 255 : 42;
         float slant = style == STORM ? 10 : 4;
-        for (int i = 1; i <= 75; i++) {
+        int drops = scaled(75);
+        for (int i = 1; i <= drops; i++) {
             float x = (i * 103 + t * (style == STORM ? 62 : 23)) % STAGE_WIDTH;
             float y = (i * 37 + t * speed) % 230;
             if (snow) {
@@ -990,7 +1072,7 @@ public final class CarSceneView extends View {
             return;
         }
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(argb((int) (120 * glow), 0xe8f4ff));
+        paint.setColor(veil(argb((int) (120 * glow), 0xe8f4ff)));
         canvas.drawRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT, paint);
     }
 

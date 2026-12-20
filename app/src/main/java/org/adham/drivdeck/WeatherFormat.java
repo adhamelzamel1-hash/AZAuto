@@ -8,8 +8,16 @@ public final class WeatherFormat {
     private WeatherFormat() {
     }
 
+    /** A temperature in the unit the user reads, with the degree sign the cards already carry. */
     public static String temperature(Context context, double celsius) {
-        return String.format(Locale.getDefault(), "%.0f°", celsius);
+        return String.format(Locale.getDefault(), "%.0f°",
+                WeatherSettings.convert(celsius, WeatherSettings.fahrenheit(context)));
+    }
+
+    /** The number a card leads with: the air, or what it feels like when that is what was asked. */
+    public static String headline(Context context, NewsWeatherRepository.Weather weather) {
+        return temperature(context,
+                WeatherSettings.feelsLike(context) ? weather.feelsLike : weather.temperature);
     }
 
     public static String condition(Context context, NewsWeatherRepository.Weather weather) {
@@ -18,7 +26,8 @@ public final class WeatherFormat {
 
     public static String details(Context context, NewsWeatherRepository.Weather weather) {
         return context.getString(R.string.weather_details,
-                weather.feelsLike, weather.humidity, weather.windSpeed);
+                WeatherSettings.convert(weather.feelsLike, WeatherSettings.fahrenheit(context)),
+                weather.humidity, weather.windSpeed);
     }
 
     /** How old a cached reading is, in the fewest words that say it. */

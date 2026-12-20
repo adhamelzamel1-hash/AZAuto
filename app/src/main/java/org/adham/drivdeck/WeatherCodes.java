@@ -128,6 +128,35 @@ public final class WeatherCodes {
     }
 
     /**
+     * The photo a hand-picked scene deserves, for the case where the user asked for a weather the
+     * sky is not having. It stays inside the same eight photos, so a chosen scene cannot show art
+     * that the automatic card would never have used.
+     */
+    public static int photoFor(Scene scene, boolean daylight) {
+        switch (scene) {
+            case SUNNY:
+                return daylight ? R.drawable.weather_sunny : R.drawable.weather_clear_night;
+            case CLOUDS:
+                return R.drawable.weather_partly_cloudy;
+            case CLOUDY_NIGHT:
+            case NIGHT:
+                return R.drawable.weather_clear_night;
+            case FOG:
+            case DUST:
+                return R.drawable.weather_fog;
+            case RAIN_LIGHT:
+            case RAIN_HEAVY:
+                return R.drawable.weather_rain;
+            case SNOW:
+                return R.drawable.weather_snow;
+            case THUNDER:
+                return R.drawable.weather_thunder;
+            default:
+                return R.drawable.weather_overcast;
+        }
+    }
+
+    /**
      * Which animated scene a condition needs. Light rain falls slower and straighter than dense
      * rain, and dust is the only thing that outranks the code: a sand storm arrives under a sky the
      * WMO table still calls clear.
@@ -188,6 +217,25 @@ public final class WeatherCodes {
         }
         Phase phase = phaseFor(minutesOfDay, sunriseMinutes, sunsetMinutes);
         return phase == Phase.NIGHT ? Phase.DAY : phase;
+    }
+
+    /**
+     * The sky with no photo under it: the two ends of the day keep their warmth and a night stays
+     * dark enough for the stars the scene will add.
+     */
+    public static int[] skyColors(Phase phase) {
+        switch (phase) {
+            case SUNRISE:
+                return new int[]{0xFFFFC98A, 0xFFF6E9D6};
+            case SUNSET:
+                return new int[]{0xFFE88C55, 0xFF33436C};
+            case MORNING:
+                return new int[]{0xFFA9CFEF, 0xFFF1EADA};
+            case NIGHT:
+                return new int[]{0xFF0A1224, 0xFF1C2A46};
+            default:
+                return new int[]{0xFF8FC4F0, 0xFFE0EEFB};
+        }
     }
 
     /** How far the sky is into the sand: zero where it starts, one when it fills the view. */

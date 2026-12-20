@@ -6,6 +6,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.util.Xml;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 
@@ -27,6 +28,8 @@ import java.util.Locale;
 public final class NewsWeatherRepository {
     private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
     private static final int TIMEOUT_MS = 12_000;
+    /** How many places a city search keeps, which is more than anybody compares. */
+    private static final int MAX_CITIES = 8;
 
     public static final class NewsItem {
         public final String title;
@@ -126,7 +129,10 @@ public final class NewsWeatherRepository {
             boolean withDetail) throws IOException {
         String url = forecastUrl(latitude, longitude, withDetail);
         String json = get(url);
-        Weather weather = parseWeather(json, loadDust(latitude, longitude));
+        // The dust figure lives at another address, so battery saving is the moment to let it go.
+        double dust = context != null && WeatherSettings.batterySaving(context)
+                ? 0 : loadDust(latitude, longitude);
+        Weather weather = parseWeather(json, dust);
         if (context != null) {
             WeatherCache.save(context, latitude, longitude, json, weather.dust);
         }
@@ -239,6 +245,68 @@ public final class NewsWeatherRepository {
         } catch (Exception error) {
             throw new IOException(error);
         }
+    }
+
+    /**
+     * Places the user can pick instead of the phone's own position, so weather works on a head unit
+     * that has no location of its own. The names come back in the language the phone is showing.
+     */
+    public List<WeatherSettings.City> searchCities(String query) throws IOException {
+        if (query == null || query.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        String language = localeLanguage();
+        String url = "https://geocoding-api.open-meteo.com/v1/search?name="
+                + URLEncoder.encode(query.trim(), "UTF-8")
+                + "&count=8&language=" + language + "&format=json";
+        return parseCities(get(url));
+    }
+
+    /**
+     * The geocoder's answer as cities: the place, then the region and country that tell apart the
+     * dozen towns called Cairo. An unreadable answer is simply no places.
+     */
+    static List<WeatherSettings.City> parseCities(String json) {
+        List<WeatherSettings.City> cities = new ArrayList<>();
+        try {
+            JSONArray results = new JSONObject(json).optJSONArray("results");
+            if (results == null) {
+                return cities;
+            }
+            for (int i = 0; i < results.length() && cities.size() < MAX_CITIES; i++) {
+                JSONObject place = results.optJSONObject(i);
+                if (place == null) {
+                    continue;
+                }
+                String name = place.optString("name", "").trim();
+                if (name.isEmpty()) {
+                    continue;
+                }
+                double latitude = place.optDouble("latitude", Double.NaN);
+                double longitude = place.optDouble("longitude", Double.NaN);
+                if (Double.isNaN(latitude) || Double.isNaN(longitude)
+                        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+                    continue;
+                }
+                StringBuilder label = new StringBuilder(name);
+                String region = place.optString("admin1", "").trim();
+                String country = place.optString("country", "").trim();
+                if (!region.isEmpty()) {
+                    label.append(", ").append(region);
+                } else if (!country.isEmpty()) {
+                    label.append(", ").append(country);
+                }
+                cities.add(new WeatherSettings.City(label.toString(), latitude, longitude));
+            }
+        } catch (Exception ignored) {
+        }
+        return cities;
+    }
+
+    /** A language the geocoder answers in, from the one the app is showing. */
+    static String localeLanguage() {
+        String language = Locale.getDefault().getLanguage();
+        return "ar".equals(language) || "de".equals(language) ? language : "en";
     }
 
     public static String formatPubDate(String value) {

@@ -51,6 +51,8 @@ public final class NewsWeatherActivity extends LocaleActivity {
     private LinearLayout newsContainer;
     private WeatherSceneView weatherScene;
     private View weatherScrim;
+    private LinearLayout forecastCard;
+    private LinearLayout forecastContainer;
     private boolean weatherSceneShown;
     private boolean countriesReady;
     private int loadGeneration;
@@ -144,6 +146,13 @@ public final class NewsWeatherActivity extends LocaleActivity {
         refresh.setOnClickListener(v -> loadAll());
         locationButtons.addView(refresh, UiKit.weighted(this));
         locationCard.addView(locationButtons, UiKit.fullWidth(this));
+        Button weatherSettings = UiKit.button(this, getString(R.string.weather_settings),
+                UiKit.ButtonStyle.SECONDARY);
+        LinearLayout.LayoutParams settingsParams = UiKit.fullWidth(this, 46);
+        settingsParams.topMargin = dp(8);
+        weatherSettings.setOnClickListener(v ->
+                WeatherSettings.show(this, this::loadAll));
+        locationCard.addView(weatherSettings, settingsParams);
         content.addView(locationCard);
 
         FrameLayout weatherCard = new FrameLayout(this);
@@ -190,6 +199,13 @@ public final class NewsWeatherActivity extends LocaleActivity {
         weatherCard.addView(weatherBorder, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         content.addView(weatherCard);
+
+        forecastCard = UiKit.card(this);
+        forecastCard.setVisibility(View.GONE);
+        forecastContainer = new LinearLayout(this);
+        forecastContainer.setOrientation(LinearLayout.VERTICAL);
+        forecastCard.addView(forecastContainer, UiKit.fullWidth(this));
+        content.addView(forecastCard);
 
         LinearLayout newsCard = UiKit.card(this);
         newsCard.addView(UiKit.section(this, getString(R.string.news_weather_title)));
@@ -382,6 +398,18 @@ public final class NewsWeatherActivity extends LocaleActivity {
     }
 
     private void loadWeather(final int generation) {
+        WeatherSettings.City city = WeatherSettings.activeCity(this);
+        double[] place = chosenPlace(city);
+        if (place != null) {
+            // A city the user picked needs neither a permission nor a satellite.
+            allowLocationButton.setVisibility(View.GONE);
+            locationStatus.setText(city != null
+                    ? getString(R.string.weather_place_city, city.name)
+                    : getString(R.string.weather_location_saved));
+            locationStatus.setTextColor(Theme.color(this, R.color.deck_accent));
+            fetchWeather(generation, place[0], place[1]);
+            return;
+        }
         if (!PhoneLocation.hasPermission(this)) {
             allowLocationButton.setVisibility(View.VISIBLE);
             locationStatus.setText(R.string.weather_location_permission);
@@ -419,12 +447,34 @@ public final class NewsWeatherActivity extends LocaleActivity {
         });
     }
 
+    /**
+     * Where the weather should be read from: a saved city, or the last place the phone knew once the
+     * user stopped asking for the live one. Null means the phone still has to be asked.
+     */
+    private double[] chosenPlace(WeatherSettings.City city) {
+        if (city != null) {
+            return new double[]{city.latitude, city.longitude};
+        }
+        return WeatherSettings.automaticLocation(this)
+                ? null : NewsWeatherStore.getLastLocation(this);
+    }
+
     private void fetchWeather(final int generation, double latitude, double longitude) {
         weatherTemperature.setText("—");
         weatherCondition.setText(R.string.weather_loading);
         weatherCondition.setTextColor(getColor(R.color.deck_text));
         weatherDetails.setText("");
+        renderForecast(null);
         executor.execute(() -> {
+            // A reading the user has not yet asked to renew costs no request and no location fix.
+            NewsWeatherRepository.Weather cached =
+                    WeatherCache.load(NewsWeatherActivity.this, latitude, longitude);
+            if (cached != null && !cached.isStale(System.currentTimeMillis(),
+                    WeatherSettings.cacheMinutes(NewsWeatherActivity.this))) {
+                final NewsWeatherRepository.Weather kept = cached;
+                handler.post(() -> renderWeather(generation, kept, null));
+                return;
+            }
             NewsWeatherRepository.Weather weather = null;
             String unavailable = null;
             if (!repository.hasInternet(NewsWeatherActivity.this)) {
@@ -439,42 +489,137 @@ public final class NewsWeatherActivity extends LocaleActivity {
             }
             if (weather == null) {
                 // The last reading the phone managed to get is better than a screenful of failure.
-                weather = WeatherCache.load(NewsWeatherActivity.this, latitude, longitude);
+                weather = cached;
             }
             final NewsWeatherRepository.Weather reading = weather;
             final String failure = unavailable;
-            handler.post(() -> {
-                if (generation != loadGeneration) {
-                    return;
-                }
-                if (reading == null) {
-                    weatherCondition.setText(failure);
-                    weatherCondition.setTextColor(getColor(R.color.deck_danger));
-                    return;
-                }
-                weatherTemperature.setText(WeatherFormat.temperature(
-                        NewsWeatherActivity.this, reading.temperature));
-                weatherCondition.setText(WeatherFormat.condition(
-                        NewsWeatherActivity.this, reading));
-                weatherCondition.setTextColor(getColor(R.color.deck_text));
-                weatherDetails.setText(WeatherFormat.summary(
-                        NewsWeatherActivity.this, reading));
-                showWeatherScene(reading);
-            });
+            handler.post(() -> renderWeather(generation, reading, failure));
         });
     }
 
+    private void renderWeather(int generation, NewsWeatherRepository.Weather reading,
+            String failure) {
+        if (generation != loadGeneration) {
+            return;
+        }
+        if (reading == null) {
+            weatherCondition.setText(failure);
+            weatherCondition.setTextColor(getColor(R.color.deck_danger));
+            return;
+        }
+        weatherTemperature.setText(WeatherFormat.headline(NewsWeatherActivity.this, reading));
+        weatherCondition.setText(WeatherFormat.condition(NewsWeatherActivity.this, reading));
+        weatherCondition.setTextColor(getColor(R.color.deck_text));
+        weatherDetails.setText(WeatherFormat.summary(NewsWeatherActivity.this, reading));
+        showWeatherScene(reading);
+        renderForecast(reading.report);
+    }
+
+    /**
+     * The card's sky: the weather decides what falls unless the user picked a scene, and the photo
+     * follows whichever of the two is in charge. The scrim above it carries the same opacity the
+     * overlay slider was left on.
+     */
     private void showWeatherScene(NewsWeatherRepository.Weather weather) {
         WeatherReport report = weather.report == null ? WeatherReport.NONE : weather.report;
         int minutes = report.minutesOfDay >= 0 ? report.minutesOfDay : localMinutesOfDay();
-        WeatherCodes.Phase phase = WeatherCodes.phaseFor(minutes,
-                report.sunriseMinutes, report.sunsetMinutes, weather.isDay);
-        weatherScene.setScene(WeatherCodes.backgroundRes(weather.code, phase, weather.dust),
-                WeatherCodes.sceneFor(weather.code, phase, weather.dust), phase, weather.dust);
+        WeatherCodes.Phase phase = WeatherSettings.phaseOf(minutes,
+                report.sunriseMinutes, report.sunsetMinutes, weather.isDay,
+                WeatherSettings.followSun(this), WeatherSettings.sunTransitions(this));
+        WeatherSettings.Presentation presentation = WeatherSettings.presentation(this);
+        WeatherCodes.Scene scene = presentation.scene != null ? presentation.scene
+                : WeatherCodes.sceneFor(weather.code, phase, weather.dust);
+        int photo = presentation.scene != null
+                ? WeatherCodes.photoFor(presentation.scene, phase != WeatherCodes.Phase.NIGHT)
+                : WeatherCodes.backgroundRes(weather.code, phase, weather.dust);
+        weatherScene.apply(presentation);
+        weatherScene.setScene(photo, scene, phase, weather.dust);
+        weatherScrim.setAlpha(Math.min(1f, presentation.overlay));
         if (!weatherSceneShown) {
             weatherSceneShown = true;
-            weatherScrim.animate().alpha(1f).setDuration(650).start();
+            weatherScrim.animate().alpha(weatherScrim.getAlpha()).setDuration(650).start();
         }
+    }
+
+    /**
+     * The rest of today as a row of hours, then the week as a line each. Only the phone shows this;
+     * a dashboard in a car is no place for a table.
+     */
+    private void renderForecast(WeatherReport report) {
+        if (forecastCard == null) {
+            return;
+        }
+        forecastContainer.removeAllViews();
+        boolean show = report != null && report.hasDetail()
+                && WeatherSettings.showForecast(this);
+        forecastCard.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) {
+            return;
+        }
+        forecastContainer.addView(sectionTitle(getString(R.string.weather_hourly)));
+        LinearLayout hours = UiKit.row(this);
+        int hourCount = Math.min(report.hours.size(), WeatherSettings.MAX_FORECAST_HOURS);
+        for (int i = 0; i < hourCount; i++) {
+            hours.addView(forecastCell(report.hours.get(i)), new LinearLayout.LayoutParams(
+                    dp(66), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        android.widget.HorizontalScrollView scroll =
+                new android.widget.HorizontalScrollView(this);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.addView(hours, new android.widget.HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        forecastContainer.addView(scroll, UiKit.fullWidth(this));
+        if (!report.days.isEmpty()) {
+            forecastContainer.addView(sectionTitle(getString(R.string.weather_daily)));
+            for (WeatherReport.Day day : report.days) {
+                forecastContainer.addView(dayLine(day), UiKit.fullWidth(this));
+            }
+        }
+    }
+
+    private View forecastCell(WeatherReport.Hour hour) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        cell.setPadding(0, dp(6), 0, dp(6));
+        cell.addView(UiKit.muted(this, WeatherFormat.clock(hour.minutesOfDay)),
+                UiKit.fullWidth(this));
+        TextView value = UiKit.text(this,
+                WeatherFormat.temperature(this, hour.temperature), 15,
+                Theme.color(this, R.color.deck_text), true);
+        value.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        cell.addView(value, UiKit.fullWidth(this));
+        cell.addView(UiKit.muted(this, hour.rainChance > 0
+                        ? getString(R.string.weather_rain_chance, hour.rainChance)
+                        : getString(WeatherCodes.descriptionRes(hour.code, 0))),
+                UiKit.fullWidth(this));
+        return cell;
+    }
+
+    /** One day: the name, its two temperatures, and what the weather is expected to do. */
+    private View dayLine(WeatherReport.Day day) {
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(7), 0, dp(7));
+        String name = day.today ? getString(R.string.weather_today)
+                : day.dayName(Locale.getDefault());
+        TextView label = UiKit.body(this, name);
+        line.addView(label, UiKit.weighted(this));
+        TextView code = UiKit.muted(this, getString(WeatherCodes.descriptionRes(day.code, 0)));
+        line.addView(code, UiKit.weighted(this));
+        TextView span = UiKit.text(this,
+                WeatherFormat.temperature(this, day.minTemperature) + " / "
+                        + WeatherFormat.temperature(this, day.maxTemperature),
+                14, Theme.color(this, R.color.deck_text), false);
+        line.addView(span, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return line;
+    }
+
+    private TextView sectionTitle(String value) {
+        TextView view = UiKit.section(this, value);
+        view.setPadding(0, dp(12), 0, dp(2));
+        return view;
     }
 
     private int localMinutesOfDay() {

@@ -109,6 +109,31 @@ public final class WeatherCodesTest {
         assertFalse(WeatherCodes.heavyRain(53));
     }
 
+    @Test
+    public void everySceneHasAPhotoOfItsOwnEvenAtNight() {
+        assertEquals(R.drawable.weather_sunny, WeatherCodes.photoFor(Scene.SUNNY, true));
+        assertEquals(R.drawable.weather_clear_night, WeatherCodes.photoFor(Scene.SUNNY, false));
+        assertEquals(R.drawable.weather_clear_night, WeatherCodes.photoFor(Scene.NIGHT, true));
+        assertEquals(R.drawable.weather_partly_cloudy, WeatherCodes.photoFor(Scene.CLOUDS, false));
+        assertEquals(R.drawable.weather_fog, WeatherCodes.photoFor(Scene.DUST, true));
+        assertEquals(R.drawable.weather_rain, WeatherCodes.photoFor(Scene.RAIN_HEAVY, false));
+        assertEquals(R.drawable.weather_snow, WeatherCodes.photoFor(Scene.SNOW, true));
+        assertEquals(R.drawable.weather_thunder, WeatherCodes.photoFor(Scene.THUNDER, false));
+    }
+
+    @Test
+    public void theSkyHasTwoColoursForEveryMomentOfTheDay() {
+        assertEquals(2, WeatherCodes.skyColors(Phase.SUNRISE).length);
+        assertEquals(2, WeatherCodes.skyColors(Phase.SUNSET).length);
+        assertEquals(2, WeatherCodes.skyColors(Phase.MORNING).length);
+        assertEquals(2, WeatherCodes.skyColors(Phase.NIGHT).length);
+        assertEquals(2, WeatherCodes.skyColors(Phase.DAY).length);
+        assertEquals(0xFF0A1224, WeatherCodes.skyColors(Phase.NIGHT)[0]);
+        assertEquals(0xFF8FC4F0, WeatherCodes.skyColors(Phase.DAY)[0]);
+        assertFalse(WeatherCodes.skyColors(Phase.SUNRISE)[0]
+                == WeatherCodes.skyColors(Phase.SUNSET)[0]);
+    }
+
     private static Scene scene(int code, boolean isDay) {
         return WeatherCodes.sceneFor(code, isDay ? Phase.DAY : Phase.NIGHT, 0);
     }
