@@ -91,7 +91,6 @@
     <string name="car_tile_iptv">Live-TV, Filme und Serien</string>
     <string name="car_tile_local">Videos auf diesem Smartphone</string>
     <string name="car_tile_youtube">Neueste YouTube-Videos</string>
-    <string name="car_tile_news">Schlagzeilen und Wetter</string>
     <string name="car_tile_demo">Wiedergabe testen</string>
     <string name="car_tile_updates">Nach neuer Version suchen</string>
     <string name="car_rail_vod">Filme &amp; Serien</string>
@@ -439,7 +438,6 @@
     <string name="weather_every_hour">Stündlich</string>
     <string name="weather_every_3_hours">Alle 3 Stunden</string>
     <string name="weather_every_6_hours">Alle 6 Stunden</string>
-    <string name="car_news_weather_note">Schlagzeilen für das gewählte Land und Wetter von diesem Smartphone.</string>
     <string name="car_news_weather_settings">Länder- und Standorteinstellungen</string>
     <string name="refresh">Aktualisieren</string>
     <string name="updates_open">Updates</string>

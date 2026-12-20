@@ -91,7 +91,6 @@
     <string name="car_tile_iptv">Live TV, movies and series</string>
     <string name="car_tile_local">Videos saved on this phone</string>
     <string name="car_tile_youtube">Recent YouTube videos</string>
-    <string name="car_tile_news">Headlines and weather</string>
     <string name="car_tile_demo">Check that playback works</string>
     <string name="car_tile_updates">Check for a new version</string>
     <string name="car_rail_vod">Movies &amp; Series</string>
@@ -468,7 +467,6 @@
         <item>@string/weather_background_static</item>
         <item>@string/weather_background_animated</item>
     </string-array>
-    <string name="car_news_weather_note">Headlines for your selected country and weather from this phone.</string>
     <string name="car_news_weather_settings">Country and location settings</string>
     <string name="refresh">Refresh</string>
     <string name="updates_open">Updates</string>

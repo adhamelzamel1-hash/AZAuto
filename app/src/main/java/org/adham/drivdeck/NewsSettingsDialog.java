@@ -86,7 +86,8 @@ public final class NewsSettingsDialog {
             remember(rows, enabled);
             renderRows(activity, sourceHolder, rows, order, enabled, feeds);
         };
-        redraw.run();
+        // The first paint has no rows to read back, so remembering them would clear the ticks.
+        renderRows(activity, sourceHolder, rows, order, enabled, feeds);
         Button addFeed = UiKit.button(activity, activity.getString(R.string.news_add_feed),
                 UiKit.ButtonStyle.SECONDARY);
         LinearLayout.LayoutParams addParams = UiKit.fullWidth(activity, 46);
