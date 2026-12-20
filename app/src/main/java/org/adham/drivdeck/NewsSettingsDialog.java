@@ -271,6 +271,8 @@ public final class NewsSettingsDialog {
             line.setGravity(Gravity.CENTER_VERTICAL);
             line.setPadding(0, UiKit.dp(activity, 2), 0, UiKit.dp(activity, 2));
             row.toggle = UiKit.checkBox(activity, row.label);
+            row.toggle.setMaxLines(1);
+            row.toggle.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.toggle.setChecked(!key.startsWith(NewsSettings.FEED_PREFIX)
                     ? enabled.contains(key) : true);
             line.addView(row.toggle, UiKit.weighted(activity));
