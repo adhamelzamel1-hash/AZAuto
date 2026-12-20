@@ -7,6 +7,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -50,6 +52,9 @@ public final class NewsWeatherActivity extends LocaleActivity {
     private TextView newsStatus;
     private LinearLayout newsContainer;
     private Button newsReadAll;
+    private Button newsSpeak;
+    private TextToSpeech speech;
+    private boolean speaking;
     private WeatherSceneView weatherScene;
     private View weatherScrim;
     private LinearLayout forecastCard;
@@ -226,8 +231,13 @@ public final class NewsWeatherActivity extends LocaleActivity {
             Toast.makeText(this, R.string.news_read_done, Toast.LENGTH_SHORT).show();
             renderNews(newsItems);
         });
+        newsSpeak = UiKit.button(this, getString(R.string.news_speak),
+                UiKit.ButtonStyle.SECONDARY);
+        newsSpeak.setVisibility(View.GONE);
+        newsSpeak.setOnClickListener(v -> toggleSpeech());
         LinearLayout newsActions = UiKit.row(this);
         newsActions.addView(newsReadAll, UiKit.weighted(this));
+        newsActions.addView(newsSpeak, UiKit.weighted(this));
         newsActions.addView(newsSettings, UiKit.weighted(this));
         newsSettings.setOnClickListener(v -> NewsSettingsDialog.show(this, this::loadAll));
         LinearLayout.LayoutParams newsActionsParams = UiKit.fullWidth(this, 46);
@@ -271,15 +281,105 @@ public final class NewsWeatherActivity extends LocaleActivity {
 
     @Override
     protected void onPause() {
+        stopSpeech();
         handler.removeCallbacks(refreshNewsWeather);
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (speech != null) {
+            speech.shutdown();
+            speech = null;
+        }
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
         super.onDestroy();
+    }
+
+    /**
+     * Reads the headlines, or stops. The engine is built the first time somebody asks because most
+     * journeys never will, and it goes away with the screen so nothing keeps talking in a pocket.
+     */
+    private void toggleSpeech() {
+        if (speaking) {
+            stopSpeech();
+            return;
+        }
+        final String headlines = NewsSettings.spoken(newsItems);
+        if (headlines.isEmpty()) {
+            Toast.makeText(this, R.string.news_speak_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (speech != null) {
+            speakNow(headlines);
+            return;
+        }
+        newsSpeak.setEnabled(false);
+        speech = new TextToSpeech(this, status -> newsSpeak.post(() -> {
+            newsSpeak.setEnabled(true);
+            if (status != TextToSpeech.SUCCESS) {
+                speech = null;
+                Toast.makeText(this, R.string.news_speak_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            speech.setUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override
+                public void onStart(String utteranceId) {
+                }
+
+                @Override
+                public void onDone(String utteranceId) {
+                    speaking = false;
+                    newsSpeak.post(() -> newsSpeak.setText(R.string.news_speak));
+                }
+
+                @Override
+                @Deprecated
+                public void onError(String utteranceId) {
+                    onDone(utteranceId);
+                }
+            });
+            speakNow(headlines);
+        }));
+    }
+
+    private void speakNow(String headlines) {
+        if (speech == null || headlines == null || headlines.isEmpty()) {
+            return;
+        }
+        int state = speech.setLanguage(speechLocale(headlines));
+        if (state == TextToSpeech.LANG_MISSING_DATA || state == TextToSpeech.LANG_NOT_SUPPORTED) {
+            speech.setLanguage(Locale.getDefault());
+        }
+        speaking = true;
+        newsSpeak.setText(R.string.news_speak_stop);
+        speech.speak(headlines, TextToSpeech.QUEUE_FLUSH, null, "azauto-news");
+    }
+
+    private void stopSpeech() {
+        speaking = false;
+        if (speech != null) {
+            speech.stop();
+        }
+        if (newsSpeak != null) {
+            newsSpeak.setText(R.string.news_speak);
+        }
+    }
+
+    /** Arabic when the page is mostly Arabic, so the voice does not read it as English. */
+    private static Locale speechLocale(String text) {
+        int arabic = 0;
+        int other = 0;
+        for (int index = 0; index < text.length(); index++) {
+            char c = text.charAt(index);
+            if (c >= '؀' && c <= 'ۿ') {
+                arabic++;
+            } else if (Character.isLetter(c)) {
+                other++;
+            }
+        }
+        return arabic > other ? new Locale("ar") : Locale.getDefault();
     }
 
     private ArrayAdapter<String> createLabelAdapter(List<String> labels) {
@@ -658,9 +758,11 @@ public final class NewsWeatherActivity extends LocaleActivity {
             newsStatus.setText(R.string.news_empty);
             newsStatus.setTextColor(Theme.color(this, R.color.deck_muted));
             newsReadAll.setVisibility(View.GONE);
+            newsSpeak.setVisibility(View.GONE);
             return;
         }
         newsReadAll.setVisibility(View.VISIBLE);
+        newsSpeak.setVisibility(View.VISIBLE);
         newsStatus.setText(getString(R.string.news_loaded, shown.size()));
         newsStatus.setTextColor(Theme.color(this, R.color.deck_accent));
         for (NewsWeatherRepository.NewsItem item : shown) {

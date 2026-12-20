@@ -316,6 +316,10 @@
     <string name="news_saved_remove">أُزيل من المحفوظ</string>
     <string name="news_mark_all_read">تعليم الكل كمقروء</string>
     <string name="news_read_done">تم التعليم كمقروء</string>
+    <string name="news_speak">استماع</string>
+    <string name="news_speak_stop">إيقاف</string>
+    <string name="news_speak_unavailable">لا يوجد صوت متاح على هذا الهاتف.</string>
+    <string name="news_speak_empty">لا توجد عناوين للقراءة بعد.</string>
     <string name="news_age_minutes">قبل %1$d دقيقة</string>
     <string name="news_age_hours">قبل %1$d ساعة</string>
     <string name="news_age_days">قبل %1$d يوم</string>

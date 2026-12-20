@@ -316,6 +316,10 @@
     <string name="news_saved_remove">Removed from saved</string>
     <string name="news_mark_all_read">Mark all as read</string>
     <string name="news_read_done">Marked as read</string>
+    <string name="news_speak">Listen</string>
+    <string name="news_speak_stop">Stop</string>
+    <string name="news_speak_unavailable">No voice is available on this phone.</string>
+    <string name="news_speak_empty">Nothing to read yet.</string>
     <string name="news_age_minutes">%1$d min ago</string>
     <string name="news_age_hours">%1$d h ago</string>
     <string name="news_age_days">%1$d d ago</string>

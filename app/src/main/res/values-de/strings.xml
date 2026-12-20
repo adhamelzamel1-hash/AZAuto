@@ -316,6 +316,10 @@
     <string name="news_saved_remove">Aus den gespeicherten entfernt</string>
     <string name="news_mark_all_read">Alle als gelesen markieren</string>
     <string name="news_read_done">Als gelesen markiert</string>
+    <string name="news_speak">Vorlesen</string>
+    <string name="news_speak_stop">Stopp</string>
+    <string name="news_speak_unavailable">Auf diesem Smartphone ist keine Stimme verfügbar.</string>
+    <string name="news_speak_empty">Noch keine Schlagzeilen zum Vorlesen.</string>
     <string name="news_age_minutes">vor %1$d Min</string>
     <string name="news_age_hours">vor %1$d Std</string>
     <string name="news_age_days">vor %1$d Tagen</string>

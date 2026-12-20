@@ -59,6 +59,8 @@ public final class NewsSettings {
     public static final int MAX_SAVED = 30;
     /** Read headlines remembered so a long trip does not repeat itself. */
     private static final int MAX_READ = 200;
+    /** Roughly a minute of speech, which is as long as a headline list should be read for. */
+    public static final int MAX_SPOKEN_CHARS = 900;
 
     private static final String PREFS = "azauto_news_v1";
     private static final String KEY_CATEGORIES = "categories";
@@ -214,6 +216,29 @@ public final class NewsSettings {
         }
         text.append(separatorText(ticker.separator));
         return text.toString();
+    }
+
+    /**
+     * The screen read out loud: plain sentences, no paper names or timestamps, and short enough that
+     * somebody can hear the news without being stuck in a traffic jam listening to it.
+     */
+    public static String spoken(List<NewsWeatherRepository.NewsItem> items) {
+        StringBuilder speech = new StringBuilder();
+        for (int index = 0; index < items.size(); index++) {
+            String title = items.get(index).title == null
+                    ? "" : items.get(index).title.trim();
+            if (title.isEmpty()) {
+                continue;
+            }
+            if (speech.length() > 0) {
+                speech.append(". ");
+            }
+            speech.append(title);
+            if (speech.length() >= MAX_SPOKEN_CHARS) {
+                break;
+            }
+        }
+        return speech.toString();
     }
 
     /**

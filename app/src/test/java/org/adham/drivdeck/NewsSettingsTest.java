@@ -242,6 +242,30 @@ public final class NewsSettingsTest {
                 .savedAtMillis);
     }
 
+    @Test
+    public void theVoiceSaysTheHeadlinesAndNoneOfTheBookkeeping() {
+        List<NewsWeatherRepository.NewsItem> items = Arrays.asList(
+                new NewsWeatherRepository.NewsItem("Rates held", "https://a/1", "Sky News", "14:00"),
+                new NewsWeatherRepository.NewsItem("   ", "https://a/2", "B", "15:00"),
+                new NewsWeatherRepository.NewsItem("Derby ends in a draw", "https://a/3", "C", ""));
+        assertEquals("Rates held. Derby ends in a draw", NewsSettings.spoken(items));
+        assertEquals("", NewsSettings.spoken(
+                Collections.<NewsWeatherRepository.NewsItem>emptyList()));
+    }
+
+    @Test
+    public void readingStopsBeforeItBecomesABulletin() {
+        List<NewsWeatherRepository.NewsItem> items = new java.util.ArrayList<>();
+        for (int index = 0; index < 60; index++) {
+            items.add(new NewsWeatherRepository.NewsItem("Headline number " + index,
+                    "https://a/" + index, "A", "14:00"));
+        }
+        String spoken = NewsSettings.spoken(items);
+        assertTrue(spoken.startsWith("Headline number 0. Headline number 1."));
+        assertTrue(spoken.length() < NewsSettings.MAX_SPOKEN_CHARS + 40);
+        assertFalse(spoken.contains("Headline number 59"));
+    }
+
     private static NewsSettings.Category category(String id) {
         for (NewsSettings.Category category : NewsSettings.CATEGORIES) {
             if (category.id.equals(id)) {
