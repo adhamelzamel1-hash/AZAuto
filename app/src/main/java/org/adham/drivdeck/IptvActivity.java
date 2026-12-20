@@ -46,7 +46,7 @@ import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class IptvActivity extends LocaleActivity {
+public final class IptvActivity extends LocaleActivity implements EpgSheet.Host {
     private enum Mode {
         LIVE,
         MOVIES,
@@ -142,6 +142,10 @@ public final class IptvActivity extends LocaleActivity {
     private IptvParser.Channel selectedChannel;
     private IptvRepository.Favourite selectedFavourite;
     private IptvRepository.DownloadItem selectedDownload;
+    private Button guideButton;
+    private Button epgSettingsButton;
+    private TextView epgSelection;
+    private int epgLookupGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -372,6 +376,23 @@ public final class IptvActivity extends LocaleActivity {
         selectionStatus = UiKit.muted(this, "");
         selectionStatus.setPadding(0, dp(10), 0, dp(6));
         browserCard.addView(selectionStatus, UiKit.fullWidth(this));
+
+        epgSelection = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_accent), false);
+        epgSelection.setPadding(0, 0, 0, dp(8));
+        epgSelection.setVisibility(View.GONE);
+        browserCard.addView(epgSelection, UiKit.fullWidth(this));
+
+        LinearLayout epgRow = UiKit.row(this);
+        guideButton = UiKit.button(this, getString(R.string.epg_title),
+                UiKit.ButtonStyle.SECONDARY);
+        guideButton.setOnClickListener(v -> showEpgGuide());
+        epgSettingsButton = UiKit.button(this, getString(R.string.epg_settings),
+                UiKit.ButtonStyle.SECONDARY);
+        epgSettingsButton.setOnClickListener(v ->
+                EpgSettings.show(this, selectedSource(), () -> updateEpgViews()));
+        epgRow.addView(guideButton, UiKit.weighted(this));
+        epgRow.addView(epgSettingsButton, UiKit.weighted(this));
+        browserCard.addView(epgRow, UiKit.fullWidth(this));
 
         downloadSelectedButton = UiKit.button(this, getString(R.string.iptv_download_selected),
                 UiKit.ButtonStyle.SECONDARY);
@@ -1207,6 +1228,86 @@ public final class IptvActivity extends LocaleActivity {
         });
     }
 
+    /** Opens the programme guide for the selected live channel. */
+    private void showEpgGuide() {
+        IptvSource source = selectedSource();
+        if (source == null) {
+            status.setText(R.string.epg_select_source);
+            return;
+        }
+        if (mode != Mode.LIVE || selectedChannel == null) {
+            status.setText(R.string.epg_select_channel);
+            return;
+        }
+        EpgSheet.show(this, source, selectedChannel, this);
+    }
+
+    @Override
+    public List<IptvParser.Channel> liveChannels() {
+        return new ArrayList<>(allChannels);
+    }
+
+    @Override
+    public void epgChanged() {
+        updateEpgViews();
+    }
+
+    @Override
+    public void playCatchup(IptvSource from, IptvParser.Channel channel, EpgProgramme programme) {
+        String url;
+        try {
+            url = EpgCatchup.url(from, channel, programme, System.currentTimeMillis(),
+                    EpgManager.offsetMillis(this, from.id),
+                    EpgManager.providerZone(this, from.id));
+        } catch (Exception error) {
+            status.setText(getString(R.string.epg_catchup_failed, safeError(error)));
+            return;
+        }
+        if (url == null || url.isEmpty()) {
+            status.setText(R.string.epg_catchup_unavailable);
+            return;
+        }
+        status.setText(getString(R.string.epg_catchup_starting, programme.title));
+        playChannel(new IptvParser.Channel(channel.id, channel.name, channel.group, channel.logo,
+                url, channel.categoryId, new ArrayList<String>(), channel.epgId,
+                channel.streamId, 0, "", ""));
+    }
+
+    /** Compact now/next line for the selected channel; lookups stay off the main thread. */
+    private void updateEpgViews() {
+        if (guideButton == null) {
+            return;
+        }
+        IptvSource source = selectedSource();
+        boolean guideable = mode == Mode.LIVE && selectedChannel != null && source != null;
+        UiKit.setEnabled(guideButton, guideable);
+        UiKit.setEnabled(epgSettingsButton, source != null);
+        final int generation = ++epgLookupGeneration;
+        if (!guideable) {
+            epgSelection.setText("");
+            epgSelection.setVisibility(View.GONE);
+            return;
+        }
+        final IptvParser.Channel channel = selectedChannel;
+        final String sourceId = source.id;
+        executor.execute(() -> {
+            EpgCache.Data data = EpgManager.cached(this, sourceId);
+            String key = EpgMatcher.resolveEpgId(channel, data,
+                    LibraryPrefs.loadEpgMappings(this, sourceId));
+            List<EpgProgramme> programmes = key.isEmpty() ? new ArrayList<EpgProgramme>()
+                    : data.programmesFor(key);
+            final String line = EpgManager.compactLine(this, programmes,
+                    System.currentTimeMillis(), EpgManager.offsetMillis(this, sourceId));
+            handler.post(() -> {
+                if (generation != epgLookupGeneration || selectedChannel != channel) {
+                    return;
+                }
+                epgSelection.setText(line);
+                epgSelection.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+            });
+        });
+    }
+
     private void setProviderStatus(CharSequence text) {
         if (providerStatus == null) {
             return;
@@ -1669,6 +1770,7 @@ public final class IptvActivity extends LocaleActivity {
             downloadSelectedButton.setVisibility(android.view.View.GONE);
             deleteDownloadButton.setVisibility(android.view.View.GONE);
             updateOrganizeButtons();
+            updateEpgViews();
             return;
         }
         if (selectedChannel == null) {
@@ -1681,6 +1783,7 @@ public final class IptvActivity extends LocaleActivity {
             UiKit.setEnabled(playSelectedButton, false);
             UiKit.setEnabled(favouriteButton, false);
             updateOrganizeButtons();
+            updateEpgViews();
             return;
         }
         selectionStatus.setText(getString(R.string.iptv_selected, selectedChannel.name));

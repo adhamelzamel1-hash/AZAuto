@@ -1,5 +1,6 @@
 package org.adham.drivdeck;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,6 +33,49 @@ public final class IptvNetwork {
         } finally {
             connection.disconnect();
         }
+    }
+
+    /** Opens a response body as a stream and transparently decompresses gzip. */
+    public InputStream openContent(String url, IptvSource source) throws IOException {
+        final HttpURLConnection connection = open(url, source);
+        try {
+            InputStream raw = connection.getInputStream();
+            BufferedInputStream buffered = new BufferedInputStream(raw, 64 * 1024);
+            buffered.mark(2);
+            int first = buffered.read();
+            int second = buffered.read();
+            buffered.reset();
+            final InputStream content = (first == 0x1f && second == 0x8b)
+                    ? new java.util.zip.GZIPInputStream(buffered, 64 * 1024) : buffered;
+            return new java.io.FilterInputStream(content) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        connection.disconnect();
+                    }
+                }
+            };
+        } catch (IOException error) {
+            connection.disconnect();
+            throw error;
+        }
+    }
+
+    /** Xtream on-demand short EPG for one live channel (stream id). */
+    public String fetchShortEpg(IptvSource source, String streamId, int limit) throws Exception {
+        return fetch(xtreamUrl(source, "get_short_epg", null, null)
+                + "&stream_id=" + URLEncoder.encode(streamId, "UTF-8")
+                + "&limit=" + Math.max(1, limit), source);
+    }
+
+    /** Xtream full XMLTV guide URL; credential-bearing, never log or display it. */
+    public static String xtreamXmltvUrl(IptvSource source) throws Exception {
+        String base = source.url.endsWith("/")
+                ? source.url.substring(0, source.url.length() - 1) : source.url;
+        return base + "/xmltv.php?username=" + URLEncoder.encode(source.username, "UTF-8")
+                + "&password=" + URLEncoder.encode(source.password, "UTF-8");
     }
 
     public List<IptvParser.Category> loadCategories(IptvSource source) throws Exception {

@@ -15,6 +15,7 @@ public final class IptvRepository {
     private static final String KEY = "iptv_sources_v1";
     private static final String FAVOURITES_KEY = "iptv_favourites_v1";
     private static final String DOWNLOADS_KEY = "iptv_downloads_v1";
+    private static final String EPG_URLS_KEY = "iptv_epg_urls_v1";
     private final SharedPreferences preferences;
     private final SecureStore secureStore = new SecureStore();
 
@@ -74,6 +75,43 @@ public final class IptvRepository {
         }
         String encrypted = secureStore.encrypt(array.toString());
         preferences.edit().putString(FAVOURITES_KEY, encrypted).apply();
+    }
+
+    /** Optional custom XMLTV URL per provider; encrypted because it may embed a token. */
+    public synchronized String loadEpgUrl(String sourceId) {
+        if (sourceId == null) {
+            return "";
+        }
+        String encrypted = preferences.getString(EPG_URLS_KEY, null);
+        if (encrypted == null) {
+            return "";
+        }
+        try {
+            return new JSONObject(secureStore.decrypt(encrypted)).optString(sourceId, "");
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    public synchronized void saveEpgUrl(String sourceId, String url) throws Exception {
+        if (sourceId == null) {
+            return;
+        }
+        JSONObject map = new JSONObject();
+        String encrypted = preferences.getString(EPG_URLS_KEY, null);
+        if (encrypted != null) {
+            try {
+                map = new JSONObject(secureStore.decrypt(encrypted));
+            } catch (Exception ignored) {
+            }
+        }
+        String value = url == null ? "" : url.trim();
+        if (value.isEmpty()) {
+            map.remove(sourceId);
+        } else {
+            map.put(sourceId, value);
+        }
+        preferences.edit().putString(EPG_URLS_KEY, secureStore.encrypt(map.toString())).apply();
     }
 
     public synchronized List<DownloadItem> loadDownloads() {

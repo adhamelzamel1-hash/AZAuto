@@ -199,6 +199,8 @@ public final class ProviderMaintenance {
                 }
             }
         }
+        EpgReminders.rescheduleAll(context);
+        EpgManager.runAutoRefreshBlocking(context);
     }
 
     private static void notifyExpiring(Context context, String name, int days, int id) {

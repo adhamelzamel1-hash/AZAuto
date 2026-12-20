@@ -37,6 +37,16 @@ public final class IptvParser {
         public final String uri;
         public final String categoryId;
         public final List<String> alternates;
+        /** Playlist tvg-id or Xtream epg_channel_id; empty when the provider gives none. */
+        public final String epgId;
+        /** Xtream live stream id; empty for M3U and non-live items. */
+        public final String streamId;
+        /** Catch-up archive length in days; 0 when catch-up is not advertised. */
+        public final int catchupDays;
+        /** M3U catchup-source template; empty when none. */
+        public final String catchupSource;
+        /** "xtream", an M3U catchup type such as "append", or "". */
+        public final String catchupType;
 
         public Channel(String id, String name, String group, String logo, String uri,
                        String categoryId) {
@@ -45,6 +55,12 @@ public final class IptvParser {
 
         public Channel(String id, String name, String group, String logo, String uri,
                        String categoryId, List<String> alternates) {
+            this(id, name, group, logo, uri, categoryId, alternates, "", "", 0, "", "");
+        }
+
+        public Channel(String id, String name, String group, String logo, String uri,
+                       String categoryId, List<String> alternates, String epgId, String streamId,
+                       int catchupDays, String catchupSource, String catchupType) {
             this.id = id;
             this.name = name;
             this.group = group;
@@ -54,6 +70,18 @@ public final class IptvParser {
             this.alternates = alternates == null || alternates.isEmpty()
                     ? java.util.Collections.emptyList()
                     : java.util.Collections.unmodifiableList(new ArrayList<>(alternates));
+            this.epgId = epgId == null ? "" : epgId;
+            this.streamId = streamId == null ? "" : streamId;
+            this.catchupDays = Math.max(0, catchupDays);
+            this.catchupSource = catchupSource == null ? "" : catchupSource;
+            this.catchupType = catchupType == null ? "" : catchupType;
+        }
+
+        /** Copy with a new display name or alternates, keeping EPG and catch-up metadata. */
+        public Channel withOverrides(String newName, List<String> newAlternates) {
+            return new Channel(id, newName == null ? name : newName, group, logo, uri,
+                    categoryId, newAlternates, epgId, streamId, catchupDays, catchupSource,
+                    catchupType);
         }
 
         @Override
@@ -150,6 +178,9 @@ public final class IptvParser {
         String group = "";
         String logo = "";
         String tvgId = "";
+        int catchupDays = 0;
+        String catchupSource = "";
+        String catchupType = "";
         for (String rawLine : lines) {
             String line = rawLine.trim();
             if (line.startsWith("#EXTINF:")) {
@@ -157,7 +188,10 @@ public final class IptvParser {
                 name = line.substring(line.lastIndexOf(',') + 1).trim();
                 group = attributes.getOrDefault("group-title", "");
                 logo = attributes.getOrDefault("tvg-logo", "");
-                tvgId = attributes.getOrDefault("tvg-id", "");
+                tvgId = attributes.getOrDefault("tvg-id", "").trim();
+                catchupSource = attributes.getOrDefault("catchup-source", "").trim();
+                catchupType = attributes.getOrDefault("catchup", "").trim();
+                catchupDays = parseInt(attributes.get("catchup-days"));
             } else if (!line.isEmpty() && !line.startsWith("#")) {
                 if (name == null) {
                     name = line;
@@ -165,11 +199,16 @@ public final class IptvParser {
                 String resolved = resolveUrl(playlistUrl, line);
                 validateStreamUrl(resolved, allowHttp);
                 String id = stableId(sourceId, tvgId + "|" + name + "|" + resolved);
-                channels.add(new Channel(id, name, group, logo, resolved, group));
+                channels.add(new Channel(id, name, group, logo, resolved, group,
+                        java.util.Collections.<String>emptyList(), tvgId, "",
+                        catchupDays, catchupSource, catchupType));
                 name = null;
                 group = "";
                 logo = "";
                 tvgId = "";
+                catchupDays = 0;
+                catchupSource = "";
+                catchupType = "";
             }
         }
         return channels;
@@ -201,8 +240,13 @@ public final class IptvParser {
             String categoryId = object.optString("category_id", "");
             String logo = object.optString("stream_icon", "");
             String id = stableId(source.id, "live|" + streamId);
+            int catchupDays = "1".equals(object.optString("tv_archive", "").trim())
+                    ? Math.max(0, parseInt(object.opt("tv_archive_duration"))) : 0;
             channels.add(new Channel(id, name, "", logo,
-                    source.liveUrl(streamId), categoryId));
+                    source.liveUrl(streamId), categoryId,
+                    java.util.Collections.<String>emptyList(),
+                    object.optString("epg_channel_id", "").trim(), streamId, catchupDays, "",
+                    catchupDays > 0 ? EpgCatchup.TYPE_XTREAM : ""));
         }
         return channels;
     }
@@ -266,10 +310,13 @@ public final class IptvParser {
             if (streamId.isEmpty()) {
                 continue;
             }
+            int catchupDays = xtreamCatchupDays(row);
             channels.add(new Channel(stableId(source.id, "live|" + streamId),
                     rowValue(row, "name", "Channel " + streamId), "",
                     rowValue(row, "stream_icon"), source.liveUrl(streamId),
-                    rowValue(row, "category_id")));
+                    rowValue(row, "category_id"), java.util.Collections.<String>emptyList(),
+                    rowValue(row, "epg_channel_id").trim(), streamId, catchupDays, "",
+                    catchupDays > 0 ? EpgCatchup.TYPE_XTREAM : ""));
             if (counter != null && ++count % 250 == 0) {
                 counter.onItem(count);
                 counter.onSnapshot(channels);
@@ -374,6 +421,15 @@ public final class IptvParser {
         return value == null || value.isEmpty() ? fallback : value;
     }
 
+    /** Xtream advertises catch-up per channel with tv_archive and tv_archive_duration (days). */
+    private static int xtreamCatchupDays(Map<String, String> row) {
+        String archive = rowValue(row, "tv_archive").trim();
+        if (!archive.equals("1") && !archive.equalsIgnoreCase("true")) {
+            return 0;
+        }
+        return Math.max(0, parseInt(rowValue(row, "tv_archive_duration")));
+    }
+
     public static List<Episode> parseXtreamEpisodes(String content, IptvSource source,
                                                     String seriesId) throws Exception {
         List<Episode> episodes = new ArrayList<>();
@@ -444,7 +500,7 @@ public final class IptvParser {
         while (matcher.find()) {
             String key = matcher.group(1) != null ? matcher.group(1) : matcher.group(3);
             String value = matcher.group(2) != null ? matcher.group(2) : matcher.group(4);
-            attributes.put(key, value);
+            attributes.put(key.toLowerCase(java.util.Locale.US), value);
         }
         return attributes;
     }

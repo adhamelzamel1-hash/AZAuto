@@ -135,8 +135,7 @@ public final class ChannelOrganizer {
             }
             String rename = options.renames.get(channel.id);
             if (rename != null && !rename.trim().isEmpty()) {
-                visible.add(new IptvParser.Channel(channel.id, rename.trim(), channel.group,
-                        channel.logo, channel.uri, channel.categoryId, channel.alternates));
+                visible.add(channel.withOverrides(rename.trim(), channel.alternates));
             } else {
                 visible.add(channel);
             }
@@ -208,8 +207,7 @@ public final class ChannelOrganizer {
                 }
             }
             IptvParser.Channel chosen = primary.channel;
-            IptvParser.Channel replacement = new IptvParser.Channel(chosen.id, chosen.name,
-                    chosen.group, chosen.logo, chosen.uri, chosen.categoryId, alternates);
+            IptvParser.Channel replacement = chosen.withOverrides(chosen.name, alternates);
             int position = Integer.MAX_VALUE;
             for (Variant member : group) {
                 consumed[member.index] = true;

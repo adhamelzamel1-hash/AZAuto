@@ -23,6 +23,7 @@ public final class LibraryPrefs {
     private static final String KEY_SOURCES = "sources";
     private static final String KEY_FALLBACK = "quality_fallback";
     private static final String KEY_FAV_GROUPS = "fav_groups";
+    private static final String KEY_EPG_REMINDERS = "epg_reminders";
 
     private LibraryPrefs() {
     }
@@ -272,6 +273,140 @@ public final class LibraryPrefs {
 
     public static List<String> favouriteGroupKeys(Context context, String groupId) {
         return FavouriteGroups.keysOf(loadFavouriteGroups(context), groupId);
+    }
+
+    /** Manual EPG time offset in minutes for a provider; 0 means no correction. */
+    public static int getEpgOffsetMinutes(Context context, String id) {
+        return source(context, id).optInt("epgOffset", 0);
+    }
+
+    public static void setEpgOffsetMinutes(Context context, String id, int minutes) {
+        JSONObject data = source(context, id);
+        try {
+            if (minutes == 0) {
+                data.remove("epgOffset");
+            } else {
+                data.put("epgOffset", Math.max(-780, Math.min(780, minutes)));
+            }
+        } catch (Exception ignored) {
+        }
+        store(context, id, data);
+    }
+
+    public static boolean isEpgAutoRefresh(Context context, String id) {
+        return source(context, id).optBoolean("epgAutoRefresh", false);
+    }
+
+    public static void setEpgAutoRefresh(Context context, String id, boolean enabled) {
+        JSONObject data = source(context, id);
+        try {
+            if (enabled) {
+                data.put("epgAutoRefresh", true);
+            } else {
+                data.remove("epgAutoRefresh");
+            }
+        } catch (Exception ignored) {
+        }
+        store(context, id, data);
+    }
+
+    /** Manual channel id to EPG channel id mapping; identifiers only. */
+    public static Map<String, String> loadEpgMappings(Context context, String id) {
+        return readMap(source(context, id), "epgMap");
+    }
+
+    public static void setEpgMapping(Context context, String id, String channelId, String epgId) {
+        mutateMap(context, id, "epgMap", channelId, epgId);
+    }
+
+    /** Programme reminder; stores names and times only, never stream URLs. */
+    public static final class EpgReminder {
+        public final String sourceId;
+        public final String channelId;
+        public final String channelName;
+        public final String title;
+        public final long startMillis;
+        public final long endMillis;
+
+        public EpgReminder(String sourceId, String channelId, String channelName, String title,
+                           long startMillis, long endMillis) {
+            this.sourceId = sourceId == null ? "" : sourceId;
+            this.channelId = channelId == null ? "" : channelId;
+            this.channelName = channelName == null ? "" : channelName;
+            this.title = title == null ? "" : title;
+            this.startMillis = startMillis;
+            this.endMillis = endMillis;
+        }
+
+        public String key() {
+            return sourceId + "|" + channelId + "|" + startMillis;
+        }
+    }
+
+    public static List<EpgReminder> loadEpgReminders(Context context) {
+        List<EpgReminder> reminders = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(prefs(context).getString(KEY_EPG_REMINDERS, "[]"));
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject item = array.optJSONObject(i);
+                if (item == null) {
+                    continue;
+                }
+                EpgReminder reminder = new EpgReminder(item.optString("sourceId", ""),
+                        item.optString("channelId", ""), item.optString("channelName", ""),
+                        item.optString("title", ""), item.optLong("start", 0),
+                        item.optLong("end", 0));
+                if (!reminder.title.isEmpty() && reminder.startMillis > 0) {
+                    reminders.add(reminder);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return reminders;
+    }
+
+    public static void saveEpgReminders(Context context, List<EpgReminder> reminders) {
+        JSONArray array = new JSONArray();
+        if (reminders != null) {
+            for (EpgReminder reminder : reminders) {
+                if (reminder == null) {
+                    continue;
+                }
+                try {
+                    array.put(new JSONObject()
+                            .put("sourceId", reminder.sourceId)
+                            .put("channelId", reminder.channelId)
+                            .put("channelName", reminder.channelName)
+                            .put("title", reminder.title)
+                            .put("start", reminder.startMillis)
+                            .put("end", reminder.endMillis));
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        prefs(context).edit().putString(KEY_EPG_REMINDERS, array.toString()).apply();
+    }
+
+    public static void removeEpgReminder(Context context, String key) {
+        List<EpgReminder> reminders = loadEpgReminders(context);
+        List<EpgReminder> kept = new ArrayList<>();
+        for (EpgReminder reminder : reminders) {
+            if (!reminder.key().equals(key)) {
+                kept.add(reminder);
+            }
+        }
+        saveEpgReminders(context, kept);
+    }
+
+    /** Drops reminders of a deleted provider. */
+    public static void clearEpgReminders(Context context, String sourceId) {
+        List<EpgReminder> kept = new ArrayList<>();
+        for (EpgReminder reminder : loadEpgReminders(context)) {
+            if (!reminder.sourceId.equals(sourceId)) {
+                kept.add(reminder);
+            }
+        }
+        saveEpgReminders(context, kept);
     }
 
     private static void mutateSet(Context context, String id, String key, String value,

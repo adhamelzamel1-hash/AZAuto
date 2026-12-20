@@ -36,8 +36,10 @@ import android.webkit.WebViewClient;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -217,6 +219,8 @@ public final class CarMediaBrowser {
     private final java.util.Map<String, String> iptvTitleOverrides = new java.util.HashMap<>();
     private String iptvCategoriesKey = "";
     private final List<Object> iptvItemsAll = new ArrayList<>();
+    /** channelId -> compact "now / next" guide line, prepared while the list loads. */
+    private final Map<String, String> iptvEpgLines = new HashMap<>();
     private final List<String> iptvItemsLower = new ArrayList<>();
     private LinearLayout iptvSearchRow;
     private EditText iptvSearch;
@@ -2290,10 +2294,14 @@ public final class CarMediaBrowser {
                     default:
                         break;
                 }
+                final Map<String, String> guideLines = requested == IptvMode.LIVE
+                        ? buildGuideLines(loaded, source) : new HashMap<>();
                 handler.post(() -> {
                     if (generation != iptvLoadGeneration) {
                         return;
                     }
+                    iptvEpgLines.clear();
+                    iptvEpgLines.putAll(guideLines);
                     List<Object> display = organizeCarItems(loaded, requested, source);
                     iptvItemsAll.clear();
                     iptvItemsAll.addAll(display);
@@ -2743,6 +2751,47 @@ public final class CarMediaBrowser {
         return "";
     }
 
+    /** Compact now/next text per live channel, prepared while the list loads. */
+    private Map<String, String> buildGuideLines(List<Object> items, IptvSource source) {
+        Map<String, String> lines = new HashMap<>();
+        if (source == null || items == null) {
+            return lines;
+        }
+        EpgCache.Data data = EpgManager.cached(activity, source.id);
+        List<IptvParser.Channel> channels = new ArrayList<>();
+        for (Object item : items) {
+            if (item instanceof IptvParser.Channel) {
+                channels.add((IptvParser.Channel) item);
+            }
+        }
+        if (data.totalProgrammes() <= 0 || channels.isEmpty()) {
+            return lines;
+        }
+        Map<String, String> keys = EpgMatcher.resolveIndex(channels, data,
+                LibraryPrefs.loadEpgMappings(activity, source.id));
+        if (keys.isEmpty()) {
+            return lines;
+        }
+        long offset = EpgManager.offsetMillis(activity, source.id);
+        long now = System.currentTimeMillis();
+        Map<String, String> linesPerKey = new HashMap<>();
+        for (IptvParser.Channel channel : channels) {
+            String key = keys.get(channel.id);
+            if (key == null) {
+                continue;
+            }
+            String line = linesPerKey.get(key);
+            if (line == null) {
+                line = EpgManager.compactLine(activity, data.programmesFor(key), now, offset);
+                linesPerKey.put(key, line);
+            }
+            if (!line.isEmpty()) {
+                lines.put(channel.id, line);
+            }
+        }
+        return lines;
+    }
+
     private String iptvRowSubtitle(Object item) {
         if (item instanceof IptvSource) {
             IptvSource source = (IptvSource) item;
@@ -2750,9 +2799,12 @@ public final class CarMediaBrowser {
             return types[source.type.ordinal()];
         }
         if (item instanceof IptvParser.Channel) {
-            String group = ((IptvParser.Channel) item).group;
-            return group == null || group.isEmpty()
+            IptvParser.Channel channel = (IptvParser.Channel) item;
+            String group = channel.group;
+            String base = group == null || group.isEmpty()
                     ? activity.getString(R.string.iptv_live) : group;
+            String guide = iptvMode == IptvMode.LIVE ? iptvEpgLines.get(channel.id) : null;
+            return guide == null || guide.isEmpty() ? base : base + " · " + guide;
         }
         if (item instanceof IptvParser.Video) {
             return mediaDetail(((IptvParser.Video) item).genre,

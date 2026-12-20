@@ -65,6 +65,12 @@ public final class IptvSource {
                 + safeExtension(extension);
     }
 
+    /** Xtream timeshift (catch-up) stream for a finished programme. */
+    public String timeshiftUrl(String streamId, long durationMinutes, String startText) {
+        return baseUrl() + "/timeshift/" + userPath() + "/" + Math.max(1L, durationMinutes) + "/"
+                + startText + "/" + encodedPath(streamId) + ".ts";
+    }
+
     private String userPath() {
         try {
             return encodePath(username) + "/" + encodePath(password);
