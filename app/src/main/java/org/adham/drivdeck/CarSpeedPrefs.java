@@ -55,4 +55,11 @@ public final class CarSpeedPrefs {
     static double kmh(float metresPerSecond) {
         return metresPerSecond * 3.6;
     }
+
+    /** A parked receiver still drifts a kilometre or two an hour; that is not a car rolling. */
+    static final double STOP_KMH = 2.0;
+
+    static double withDeadband(double kmh) {
+        return kmh < STOP_KMH ? 0 : kmh;
+    }
 }

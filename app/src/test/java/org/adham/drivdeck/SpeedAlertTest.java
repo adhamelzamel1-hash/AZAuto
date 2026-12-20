@@ -80,4 +80,13 @@ public class SpeedAlertTest {
         assertEquals(0.0, CarSpeedPrefs.kmh(0f), 0.001);
         assertEquals(100.08, CarSpeedPrefs.kmh(27.8f), 0.1);
     }
+
+    @Test
+    public void aParkedReadingCountsAsStopped() {
+        // A receiver sitting still still drifts a kilometre or two an hour.
+        assertEquals(0.0, CarSpeedPrefs.withDeadband(0.0), 0.001);
+        assertEquals(0.0, CarSpeedPrefs.withDeadband(1.0), 0.001);
+        assertEquals(0.0, CarSpeedPrefs.withDeadband(CarSpeedPrefs.STOP_KMH - 0.1), 0.001);
+        assertEquals(4.5, CarSpeedPrefs.withDeadband(4.5), 0.001);
+    }
 }
