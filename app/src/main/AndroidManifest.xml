@@ -108,6 +108,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".StorageActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".RemoteActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 
 /** Last valid M3U playlist per provider, kept so refresh failures never empty the list. */
 public final class PlaylistCache {
-    private static final String DIR = "playlist-cache";
+    private static final String DIR = StorageAudit.CHANNELS_DIR;
 
     private PlaylistCache() {
     }

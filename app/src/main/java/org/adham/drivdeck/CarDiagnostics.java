@@ -11,7 +11,7 @@ import java.util.Locale;
 
 final class CarDiagnostics {
     private static final String TAG = "AzAutoCar";
-    private static final String FILE_NAME = "car-launch.log";
+    private static final String FILE_NAME = StorageAudit.LOG_FILE;
     private static final long MAX_BYTES = 256 * 1024;
 
     private CarDiagnostics() {

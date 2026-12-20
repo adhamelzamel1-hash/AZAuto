@@ -31,7 +31,8 @@ public final class AzApkProvider extends ContentProvider {
     }
 
     static File directory(Context context, boolean repair) {
-        return new File(context.getCacheDir(), repair ? "repair" : "updates");
+        return new File(context.getCacheDir(),
+                repair ? StorageAudit.REPAIR_DIR : StorageAudit.UPDATES_DIR);
     }
 
     @Override

@@ -29,7 +29,7 @@ public final class EpgManager {
      */
     public static final int MAX_FULL_PROGRAMMES = 60_000;
     private static final int MAX_PROGRAMMES_PER_CHANNEL = 64;
-    private static final String DIR = "epg-cache";
+    private static final String DIR = StorageAudit.GUIDE_DIR;
     private static final Map<String, EpgCache.Data> MEMORY = new HashMap<>();
     private static final Map<String, Long> STAMPS = new HashMap<>();
     private static final Object LOCK = new Object();

@@ -327,6 +327,14 @@ public final class MainActivity extends LocaleActivity {
         appRow.addView(updates, UiKit.weighted(this));
         content.addView(appRow, UiKit.fullWidth(this));
 
+        Button storage = UiKit.button(this, getString(R.string.storage_open),
+                UiKit.ButtonStyle.SECONDARY);
+        storage.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, StorageActivity.class)));
+        LinearLayout.LayoutParams storageParams = UiKit.fullWidth(this);
+        storageParams.topMargin = dp(12);
+        content.addView(storage, storageParams);
+
         TextView creator = UiKit.muted(this, getString(R.string.created_by));
         creator.setTextSize(11);
         creator.setGravity(android.view.Gravity.CENTER);
