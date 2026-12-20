@@ -1812,6 +1812,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         deleteDownloadButton.setVisibility(downloadsMode && selectedDownload != null
                 ? android.view.View.VISIBLE : android.view.View.GONE);
         updateOrganizeButtons();
+        updateEpgViews();
     }
 
     private void clearSelection() {

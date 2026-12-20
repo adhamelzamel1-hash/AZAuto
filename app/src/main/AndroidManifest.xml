@@ -93,6 +93,21 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".CarClockActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".CarHomeCardsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".CarHomeLayoutActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".RemoteActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

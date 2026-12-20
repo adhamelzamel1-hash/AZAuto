@@ -1,21 +1,19 @@
 package org.adham.drivdeck;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.LinearInterpolator;
+import android.content.SharedPreferences;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckedTextView;
@@ -116,7 +114,16 @@ public final class CarMediaBrowser {
 
     private final Context activity;
     private final Callback callback;
+    private final SharedPreferences clockPrefs;
+    private final SharedPreferences cardPrefs;
+    private final SharedPreferences layoutPrefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final SharedPreferences.OnSharedPreferenceChangeListener clockStyle =
+            (source, key) -> handler.post(this::applyClockStyle);
+    private final SharedPreferences.OnSharedPreferenceChangeListener cardsChanged =
+            (source, key) -> handler.post(this::applyHomeCards);
+    private final SharedPreferences.OnSharedPreferenceChangeListener layoutChanged =
+            (source, key) -> handler.post(this::applyHomeLayout);
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final IptvRepository repository;
     private final NewsWeatherRepository newsRepository;
@@ -154,22 +161,28 @@ public final class CarMediaBrowser {
     private TextView homeWeatherPill;
     private TextView homeTicker;
     private FrameLayout homeTickerClip;
-    private ObjectAnimator newsTickerAnimator;
+    private LinearLayout homeTopStrip;
+    private LinearLayout homeTickerCard;
+    private CarHomeStage homeStage;
+    private LinearLayout heroTopRow;
     private int newsTickerIndex;
+    private boolean tickerRunning;
+    private float tickerFrom;
+    private float tickerTo;
+    private long tickerDurationMs;
+    private long tickerStartedAt;
 
     private TextView heroBadge;
     private TextView heroCategory;
+    private LinearLayout heroCategoryRow;
     private TextView heroTitle;
     private TextView heroSubtitle;
     private TextView heroTime;
-    private Button heroPlay;
     private ProgressBar heroProgress;
     private LinearLayout heroHistory;
-    private WeatherSceneView homeScene;
+    private CarSceneView homeScene;
     private CarClockView clockView;
-    private TextView clockModeChip;
-    private TextView clockFaceChip;
-    private TextView clockThemeChip;
+    private View clockCard;
     private boolean nowHasMedia;
     private boolean nowPlaying;
     private float nowFraction;
@@ -206,6 +219,11 @@ public final class CarMediaBrowser {
     private WebChromeClient.CustomViewCallback youtubeFullscreenCallback;
     private boolean youtubeSiteMode = true;
     private EditText youtubeTextBuffer;
+    private int youtubeFullscreenTries;
+    private int youtubeWatchTicks;
+    private String youtubeFullscreenUrl;
+    private final Runnable youtubeFullscreenTry = this::tryYouTubeFullscreen;
+    private final Runnable youtubePlayWatch = this::checkYouTubePlaying;
     private TextView newsWeatherStatus;
     private TextView newsWeatherDetails;
     private TextView newsStatus;
@@ -258,6 +276,47 @@ public final class CarMediaBrowser {
         newsRepository = new NewsWeatherRepository();
         youtubeHistory = new YouTubeHistory(activity);
         mediaHistory = new MediaHistory(activity);
+        clockPrefs = activity.getSharedPreferences("car_clock", Context.MODE_PRIVATE);
+        clockPrefs.registerOnSharedPreferenceChangeListener(clockStyle);
+        cardPrefs = activity.getSharedPreferences(CarHomeCards.PREFS, Context.MODE_PRIVATE);
+        cardPrefs.registerOnSharedPreferenceChangeListener(cardsChanged);
+        layoutPrefs = activity.getSharedPreferences(CarHomeLayout.PREFS, Context.MODE_PRIVATE);
+        layoutPrefs.registerOnSharedPreferenceChangeListener(layoutChanged);
+    }
+
+    /** The clock is styled from the phone menu. Hiding it leaves its column standing so the
+     *  cards keep the width they have with the clock shown, and the scene fills the space. */
+    private void applyClockStyle() {
+        if (clockCard != null) {
+            clockCard.setVisibility(CarClockView.style(activity) == CarClockView.STYLE_HIDDEN
+                    ? View.INVISIBLE : View.VISIBLE);
+        }
+    }
+
+    /** Switches a home card off the screen the moment the phone menu changes it. */
+    private void applyHomeCards() {
+        if (homeWeatherPill != null) {
+            homeWeatherPill.setVisibility(
+                    CarHomeCards.shown(activity, CarHomeCards.WEATHER)
+                            ? View.VISIBLE : View.GONE);
+        }
+        if (homeTickerCard != null) {
+            homeTickerCard.setVisibility(
+                    CarHomeCards.shown(activity, CarHomeCards.NEWS)
+                            ? View.VISIBLE : View.GONE);
+        }
+        if (homeTopStrip != null) {
+            homeTopStrip.setVisibility(
+                    CarHomeCards.shown(activity, CarHomeCards.WEATHER)
+                            || CarHomeCards.shown(activity, CarHomeCards.NEWS)
+                            ? View.VISIBLE : View.GONE);
+        }
+        if (CarHomeCards.shown(activity, CarHomeCards.NEWS)) {
+            startNewsTicker();
+        } else {
+            stopNewsTicker();
+        }
+        renderHero();
     }
 
     public View createView() {
@@ -458,15 +517,16 @@ public final class CarMediaBrowser {
         if (heroTitle == null) {
             return;
         }
-        if (!nowHasMedia) {
+        boolean showHero = CarHomeCards.shown(activity, CarHomeCards.HERO);
+        if (heroTopRow != null) {
+            heroTopRow.setVisibility(showHero ? View.VISIBLE : View.GONE);
+        }
+        if (!nowHasMedia || !showHero) {
             heroBadge.setVisibility(View.GONE);
-            heroCategory.setText(getStringSafe(R.string.car_home_title).toUpperCase(
-                    Locale.getDefault()));
-            heroTitle.setText(R.string.car_ready_title);
-            heroSubtitle.setText(R.string.car_ready_subtitle);
+            // The home shows only the history rows over the scene; the "ready" copy used to
+            // live inside the hero card and has no frame to sit in now.
+            setHeroMediaVisible(false);
             heroTime.setText("");
-            heroProgress.setProgress(0);
-            heroPlay.setText("\u25B6");
             renderHeroHistory();
         } else {
             if (heroHistory != null) {
@@ -474,6 +534,7 @@ public final class CarMediaBrowser {
                 heroHistory.setVisibility(View.GONE);
             }
             heroBadge.setVisibility(View.VISIBLE);
+            setHeroMediaVisible(true);
             heroBadge.setText(nowState);
             heroCategory.setText(getStringSafe(R.string.car_now_playing).toUpperCase(
                     Locale.getDefault()));
@@ -481,7 +542,22 @@ public final class CarMediaBrowser {
             heroSubtitle.setText(nowSubtitle);
             heroTime.setText(nowTime);
             heroProgress.setProgress(Math.round(nowFraction * 1000));
-            heroPlay.setText(nowPlaying ? "\u275A\u275A" : "\u25B6");
+        }
+    }
+
+    private void setHeroMediaVisible(boolean visible) {
+        int state = visible ? View.VISIBLE : View.GONE;
+        if (heroCategoryRow != null) {
+            heroCategoryRow.setVisibility(state);
+        }
+        if (heroTitle != null) {
+            heroTitle.setVisibility(state);
+        }
+        if (heroSubtitle != null) {
+            heroSubtitle.setVisibility(state);
+        }
+        if (heroProgress != null) {
+            heroProgress.setVisibility(state);
         }
     }
 
@@ -503,6 +579,12 @@ public final class CarMediaBrowser {
             } else if (recent.size() < (continuing.isEmpty() ? 4 : 2)) {
                 recent.add(entry);
             }
+        }
+        if (!CarHomeCards.shown(activity, CarHomeCards.CONTINUE)) {
+            continuing.clear();
+        }
+        if (!CarHomeCards.shown(activity, CarHomeCards.RECENT)) {
+            recent.clear();
         }
         if (continuing.isEmpty() && recent.isEmpty()) {
             heroHistory.setVisibility(View.GONE);
@@ -713,6 +795,9 @@ public final class CarMediaBrowser {
     }
 
     public void onDestroy() {
+        clockPrefs.unregisterOnSharedPreferenceChangeListener(clockStyle);
+        cardPrefs.unregisterOnSharedPreferenceChangeListener(cardsChanged);
+        layoutPrefs.unregisterOnSharedPreferenceChangeListener(layoutChanged);
         handler.removeCallbacksAndMessages(null);
         stopNewsTicker();
         executor.shutdownNow();
@@ -727,15 +812,23 @@ public final class CarMediaBrowser {
 
     private View createHomeView() {
         FrameLayout backdrop = new FrameLayout(activity);
-        homeScene = new WeatherSceneView(activity);
+        homeScene = new CarSceneView(activity);
         backdrop.addView(homeScene, frameParams());
         View scrim = new View(activity);
+        // Light enough that the moving road and the car stay sharp; the cards carry their own
+        // surfaces, so only the text edges need help from the darker bottom of the gradient.
         scrim.setBackground(UiKit.gradient(Theme.isDark(activity)
-                ? new int[]{0x66040A14, 0x99040A14}
-                : new int[]{0x66F3F6FA, 0x8CF3F6FA}));
+                ? new int[]{0x14040A14, 0x4D040A14}
+                : new int[]{0x14F3F6FA, 0x40F3F6FA}));
         backdrop.addView(scrim, frameParams());
-        boolean dayScene = !Theme.isDark(activity);
-        homeScene.setScene(WeatherCodes.backgroundRes(0, dayScene), 0, dayScene);
+        double[] savedPlace = NewsWeatherStore.getLastLocation(activity);
+        homeScene.setWeather(0, !Theme.isDark(activity), 0,
+                savedPlace == null ? Double.NaN : savedPlace[0]);
+
+        if (CarHomeLayout.enabled(activity)) {
+            backdrop.addView(buildHomeStage(), frameParams());
+            return backdrop;
+        }
 
         LinearLayout home = new LinearLayout(activity);
         home.setOrientation(LinearLayout.VERTICAL);
@@ -747,18 +840,70 @@ public final class CarMediaBrowser {
         LinearLayout mainRow = new LinearLayout(activity);
         mainRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 1.55f);
+                ViewGroup.LayoutParams.MATCH_PARENT, 1.05f);
         heroParams.setMargins(0, dp(3), 0, 0);
         mainRow.addView(buildHero(), heroParams);
+        clockCard = buildClockCard();
         LinearLayout.LayoutParams clockParams = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         clockParams.setMargins(dp(3), dp(3), 0, 0);
-        mainRow.addView(buildClockCard(), clockParams);
+        mainRow.addView(clockCard, clockParams);
+        applyClockStyle();
+        applyHomeCards();
         home.addView(mainRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         backdrop.addView(home, frameParams());
         return backdrop;
+    }
+
+    /** The arrangement the user drew in the phone editor, built from the same cards. */
+    private View buildHomeStage() {
+        CarHomeStage stage = new CarHomeStage(activity);
+        homeStage = stage;
+        stage.setPadding(dp(6), dp(6), dp(6), dp(6));
+        stage.setGap(dp(3));
+        stage.addBlock(CarHomeLayout.WEATHER, buildWeatherPill());
+        stage.addBlock(CarHomeLayout.TICKER, buildTickerCard());
+        stage.addBlock(CarHomeLayout.HERO, buildHero());
+        clockCard = buildClockCard();
+        stage.addBlock(CarHomeLayout.CLOCK, clockCard);
+        applyHomeLayout();
+        applyClockStyle();
+        applyHomeCards();
+        return stage;
+    }
+
+    /** Follows the phone editor: rectangles live, switching the arrangement rebuilds the screen. */
+    private void applyHomeLayout() {
+        boolean arranged = homeStage != null;
+        if (CarHomeLayout.enabled(activity) != arranged) {
+            rebuildHomeView();
+            return;
+        }
+        if (!arranged) {
+            return;
+        }
+        Map<String, int[]> rects = new HashMap<>();
+        for (String key : CarHomeLayout.BLOCKS) {
+            rects.put(key, CarHomeLayout.rect(activity, key));
+        }
+        homeStage.setRects(rects);
+    }
+
+    private void rebuildHomeView() {
+        if (content == null || homeView == null) {
+            return;
+        }
+        int index = content.indexOfChild(homeView);
+        int visibility = homeView.getVisibility();
+        stopNewsTicker();
+        content.removeView(homeView);
+        homeStage = null;
+        homeTopStrip = null;
+        homeView = createHomeView();
+        homeView.setVisibility(visibility);
+        content.addView(homeView, Math.max(0, index), frameParams());
     }
 
     private LinearLayout buildRail() {
@@ -846,8 +991,18 @@ public final class CarMediaBrowser {
 
     private View buildTopStrip() {
         LinearLayout strip = UiKit.row(activity);
+        homeTopStrip = strip;
+        strip.addView(buildWeatherPill(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams tickerParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        tickerParams.setMargins(dp(4), 0, dp(4), 0);
+        strip.addView(buildTickerCard(), tickerParams);
+        return strip;
+    }
 
-        homeWeatherPill = UiKit.text(activity, "\u2014", 13,
+    private View buildWeatherPill() {
+        homeWeatherPill = UiKit.text(activity, "—", 13,
                 Theme.color(activity, R.color.deck_accent), true);
         homeWeatherPill.setSingleLine(true);
         homeWeatherPill.setEllipsize(TextUtils.TruncateAt.END);
@@ -857,10 +1012,12 @@ public final class CarMediaBrowser {
                 Theme.color(activity, R.color.deck_surface_elevated), dp(10),
                 Theme.color(activity, R.color.deck_border), dp(1)));
         homeWeatherPill.setOnClickListener(v -> showNews());
-        strip.addView(homeWeatherPill, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return homeWeatherPill;
+    }
 
+    private View buildTickerCard() {
         LinearLayout ticker = UiKit.row(activity);
+        homeTickerCard = ticker;
         ticker.setBackground(UiKit.ripple(glassSurface(),
                 Theme.color(activity, R.color.deck_surface_elevated), dp(10),
                 Theme.color(activity, R.color.deck_border), dp(1)));
@@ -895,11 +1052,7 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         clipParams.setMargins(dp(6), dp(3), 0, dp(3));
         ticker.addView(homeTickerClip, clipParams);
-        LinearLayout.LayoutParams tickerParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        tickerParams.setMargins(dp(4), 0, dp(4), 0);
-        strip.addView(ticker, tickerParams);
-        return strip;
+        return ticker;
     }
 
     private String tickerHeadline() {
@@ -914,6 +1067,11 @@ public final class CarMediaBrowser {
         return title + " \u2022 ";
     }
 
+    /**
+     * Crawls one headline across the clip. This follows the frame clock instead of an
+     * ObjectAnimator because a head unit with the animator scale switched off collapses every
+     * animator to zero length, which used to run the whole feed in a few milliseconds.
+     */
     private void startNewsTicker() {
         stopNewsTicker();
         if (homeTicker == null || homeTickerClip == null || homeView == null
@@ -934,47 +1092,50 @@ public final class CarMediaBrowser {
         textParams.width = (int) Math.ceil(textWidth);
         homeTicker.setLayoutParams(textParams);
         boolean arabic = "ar".equals(Locale.getDefault().getLanguage());
-        float startX = arabic ? -textWidth : clipWidth;
-        float endX = arabic ? clipWidth : -textWidth;
-        long duration = Math.max(3000L,
-                (long) (Math.abs(startX - endX) / Math.max(1f, (float) dp(50)) * 1000f));
-        homeTicker.setTranslationX(startX);
-        ObjectAnimator animator = ObjectAnimator.ofFloat(
-                homeTicker, View.TRANSLATION_X, startX, endX);
-        newsTickerAnimator = animator;
-        animator.setDuration(duration);
-        animator.setInterpolator(new LinearInterpolator());
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (newsTickerAnimator != animation) {
-                    return;
-                }
-                newsTickerIndex++;
-                startNewsTicker();
-            }
-        });
-        animator.start();
+        // The clip anchors the headline at its reading start, which is the right edge under
+        // RTL, so the off-screen ends have to be measured from there instead of from zero.
+        float base = homeTicker.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                ? clipWidth - textWidth : 0f;
+        float offLeft = -base - textWidth;
+        float offRight = clipWidth - base;
+        tickerFrom = arabic ? offLeft : offRight;
+        tickerTo = arabic ? offRight : offLeft;
+        tickerDurationMs = Math.max(3000L,
+                (long) (Math.abs(tickerFrom - tickerTo) / Math.max(1f, (float) dp(70)) * 1000f));
+        homeTicker.setTranslationX(tickerFrom);
+        tickerStartedAt = SystemClock.uptimeMillis();
+        tickerRunning = true;
+        homeTicker.postOnAnimation(tickerStep);
     }
 
-    private void stopNewsTicker() {
-        if (newsTickerAnimator == null) {
-            return;
+    private final Runnable tickerStep = new Runnable() {
+        @Override
+        public void run() {
+            if (!tickerRunning || homeTicker == null) {
+                return;
+            }
+            float progress = (SystemClock.uptimeMillis() - tickerStartedAt)
+                    / (float) Math.max(1L, tickerDurationMs);
+            if (progress >= 1f) {
+                tickerRunning = false;
+                newsTickerIndex++;
+                startNewsTicker();
+                return;
+            }
+            homeTicker.setTranslationX(tickerFrom + (tickerTo - tickerFrom) * progress);
+            homeTicker.postOnAnimation(tickerStep);
         }
-        ObjectAnimator running = newsTickerAnimator;
-        newsTickerAnimator = null;
-        running.cancel();
+    };
+
+    private void stopNewsTicker() {
+        tickerRunning = false;
+        if (homeTicker != null) {
+            homeTicker.removeCallbacks(tickerStep);
+        }
     }
 
     private View buildHero() {
         FrameLayout hero = new FrameLayout(activity);
-        GradientDrawable background = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0x14040A14, 0x2E040A14});
-        background.setCornerRadius(dp(16));
-        background.setStroke(dp(1), activity.getColor(R.color.deck_border));
-        hero.setBackground(background);
-        hero.setClipToOutline(true);
         hero.setClickable(true);
         hero.setOnClickListener(v -> {
             if (nowHasMedia) {
@@ -984,18 +1145,16 @@ public final class CarMediaBrowser {
             }
         });
 
-        View heroScrim = new View(activity);
-        heroScrim.setBackground(UiKit.gradient(new int[]{0x33040A14, 0x9E040A14}));
-        hero.addView(heroScrim, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
         LinearLayout info = new LinearLayout(activity);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(12), dp(8), dp(84), dp(8));
+        // The circle used to float here; the whole card is the control, so the text can
+        // stretch the full width of the column.
+        info.setPadding(dp(12), dp(8), dp(12), dp(8));
         hero.addView(info, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout top = UiKit.row(activity);
+        heroTopRow = top;
         heroBadge = UiKit.text(activity, "", 10,
                 activity.getColor(R.color.deck_accent_dark), true);
         heroBadge.setSingleLine(true);
@@ -1028,6 +1187,7 @@ public final class CarMediaBrowser {
         heroCategory.setSingleLine(true);
         heroCategory.setLetterSpacing(0.1f);
         LinearLayout categoryRow = UiKit.row(activity);
+        heroCategoryRow = categoryRow;
         ImageView heroMark = new ImageView(activity);
         heroMark.setImageResource(R.drawable.brand_mark);
         LinearLayout.LayoutParams heroMarkParams =
@@ -1063,30 +1223,6 @@ public final class CarMediaBrowser {
         progressParams.topMargin = dp(5);
         info.addView(heroProgress, progressParams);
 
-        heroPlay = UiKit.button(activity, "\u25B6", UiKit.ButtonStyle.PRIMARY);
-        UiKit.sp(heroPlay, 18);
-        heroPlay.setPadding(0, 0, 0, 0);
-        heroPlay.setBackground(UiKit.ripple(activity.getColor(R.color.deck_accent),
-                Theme.isDark(activity) ? 0xFF7DE9FF : 0xFF075985, dp(28), 0, 0));
-        heroPlay.setTextColor(activity.getColor(R.color.deck_accent_dark));
-        heroPlay.setOnClickListener(v -> {
-            if (nowHasMedia) {
-                callback.togglePlayback();
-            } else {
-                showIptv();
-            }
-        });
-        FrameLayout.LayoutParams playParams = new FrameLayout.LayoutParams(dp(56), dp(56),
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        playParams.setMargins(0, 0, dp(14), 0);
-        hero.addView(heroPlay, playParams);
-
-        View heroBorder = new View(activity);
-        heroBorder.setBackground(UiKit.shape(0x00000000, dp(16),
-                activity.getColor(R.color.deck_border), dp(1)));
-        hero.addView(heroBorder, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
         renderHero();
         return hero;
     }
@@ -1095,63 +1231,9 @@ public final class CarMediaBrowser {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         clockView = new CarClockView(activity);
-        clockView.setListener(this::refreshClockChips);
         card.addView(clockView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        LinearLayout controls = UiKit.row(activity);
-        clockModeChip = clockChip();
-        clockFaceChip = clockChip();
-        clockThemeChip = clockChip();
-        clockModeChip.setOnClickListener(v -> {
-            clockView.toggleMode();
-            refreshClockChips();
-        });
-        clockFaceChip.setOnClickListener(v -> {
-            clockView.nextFace();
-            refreshClockChips();
-        });
-        clockThemeChip.setOnClickListener(v -> {
-            clockView.nextTheme();
-            refreshClockChips();
-        });
-        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, dp(36), 1f);
-        chipParams.setMargins(0, 0, dp(2), 0);
-        controls.addView(clockModeChip, chipParams);
-        LinearLayout.LayoutParams faceParams = new LinearLayout.LayoutParams(0, dp(36), 1.2f);
-        faceParams.setMargins(0, 0, dp(2), 0);
-        controls.addView(clockFaceChip, faceParams);
-        controls.addView(clockThemeChip, new LinearLayout.LayoutParams(0, dp(36), 1f));
-        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
-        controlsParams.topMargin = dp(3);
-        card.addView(controls, controlsParams);
-        refreshClockChips();
         return card;
-    }
-
-    private TextView clockChip() {
-        TextView chip = UiKit.text(activity, "", 10,
-                Theme.color(activity, R.color.deck_accent), true);
-        chip.setGravity(Gravity.CENTER);
-        chip.setSingleLine(true);
-        chip.setEllipsize(TextUtils.TruncateAt.END);
-        chip.setPadding(dp(3), 0, dp(3), 0);
-        chip.setClickable(true);
-        chip.setFocusable(true);
-        chip.setBackground(UiKit.ripple(glassSurface(),
-                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
-                Theme.color(activity, R.color.deck_border), dp(1)));
-        return chip;
-    }
-
-    private void refreshClockChips() {
-        if (clockView == null || clockModeChip == null) {
-            return;
-        }
-        clockModeChip.setText(clockView.modeLabel());
-        clockFaceChip.setText(clockView.faceName());
-        clockThemeChip.setText(clockView.themeName());
     }
 
     private int glassSurface() {
@@ -1461,9 +1543,11 @@ public final class CarMediaBrowser {
         youtubeSiteWeb.setBackgroundColor(Theme.color(activity, R.color.deck_background));
         setupYouTubeSite(youtubeSiteWeb);
         youtubeSiteWeb.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
-                    && carKeyboard != null && carKeyboard.isActive()) {
-                carKeyboard.hide();
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                if (carKeyboard != null && carKeyboard.isActive()) {
+                    carKeyboard.hide();
+                }
+                watchYouTubePlay();
             }
             return false;
         });
@@ -1563,6 +1647,12 @@ public final class CarMediaBrowser {
                 handler.post(CarMediaBrowser.this::onYouTubeTextFocus);
             }
         }, "AzCarText");
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void onPlay() {
+                handler.post(CarMediaBrowser.this::onYouTubeVideoPlay);
+            }
+        }, "AzCarMedia");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -1584,6 +1674,7 @@ public final class CarMediaBrowser {
                     youtubeStatus.setText("");
                 }
                 view.evaluateJavascript(YOUTUBE_TEXT_HOOK, null);
+                view.evaluateJavascript(YOUTUBE_PLAY_HOOK, null);
                 CookieManager.getInstance().flush();
             }
 
@@ -1617,6 +1708,107 @@ public final class CarMediaBrowser {
                     + "if(type==='checkbox'||type==='radio')return;"
                     + "window.__azFocusEl=t;"
                     + "try{AzCarText.onFocus();}catch(x){}},true);})();";
+
+    /**
+     * YouTube starts a video inside its own player, so the moment worth reacting to is the play
+     * event rather than the tap. The event does not bubble, hence the capture-phase listener.
+     */
+    private static final String YOUTUBE_PLAY_HOOK =
+            "(function(){if(window.__azPlayHook)return;window.__azPlayHook=1;"
+                    + "document.addEventListener('play',function(e){"
+                    + "var t=e.target;if(!t||t.tagName!=='VIDEO')return;"
+                    + "try{AzCarMedia.onPlay();}catch(x){}},true);})();";
+
+    /**
+     * Asks the player container, not the bare video element, to go fullscreen so the site keeps
+     * drawing its own controls inside the overlay. Reports what it found for the retry loop.
+     */
+    private static final String YOUTUBE_FULLSCREEN_JS =
+            "(function(){var v=document.querySelector('video');"
+                    + "if(!v)return 'novideo';"
+                    + "if(document.fullscreenElement)return 'already';"
+                    + "var host=null;"
+                    + "try{host=v.closest('.html5-video-player,#movie_player,ytm-player');"
+                    + "}catch(x){}"
+                    + "var target=host||v.parentElement||v;"
+                    + "if(target.requestFullscreen){"
+                    + "var p=target.requestFullscreen();if(p&&p.catch){p.catch(function(){});}"
+                    + "return 'sent '+(target.tagName||'')+(target.id?'#'+target.id:'');}"
+                    + "if(v.webkitEnterFullscreen){v.webkitEnterFullscreen();return 'sent legacy';}"
+                    + "return 'unsupported';})()";
+
+    private static final String YOUTUBE_PLAYING_JS =
+            "(function(){var v=document.querySelector('video');"
+                    + "if(!v)return 'none';"
+                    + "if(document.fullscreenElement)return 'full';"
+                    + "return (!v.paused&&!v.ended&&v.readyState>1)?'playing':'idle';})()";
+
+    /** A video was chosen on the car YouTube tab: fill the head unit with it when asked to. */
+    private void onYouTubeVideoPlay() {
+        if (youtubeSiteWeb == null || youtubeFullscreenView != null
+                || !CarYouTubePrefs.autoFullscreen(activity)) {
+            return;
+        }
+        String url = youtubeSiteWeb.getUrl();
+        if (url != null && url.equals(youtubeFullscreenUrl)) {
+            return;
+        }
+        youtubeFullscreenTries = 0;
+        youtubeSiteWeb.removeCallbacks(youtubeFullscreenTry);
+        tryYouTubeFullscreen();
+    }
+
+    /**
+     * YouTube builds its player inside a shadow tree, and a play event does not escape one, so the
+     * tap is used as the "a video was chosen" signal and playback is watched for a few seconds.
+     */
+    private void watchYouTubePlay() {
+        if (youtubeSiteWeb == null || !CarYouTubePrefs.autoFullscreen(activity)
+                || youtubeFullscreenView != null) {
+            return;
+        }
+        youtubeWatchTicks = 0;
+        youtubeSiteWeb.removeCallbacks(youtubePlayWatch);
+        youtubeSiteWeb.postDelayed(youtubePlayWatch, 500L);
+    }
+
+    private void checkYouTubePlaying() {
+        if (youtubeSiteWeb == null || !youtubeSiteMode
+                || !CarYouTubePrefs.autoFullscreen(activity) || youtubeFullscreenView != null) {
+            return;
+        }
+        youtubeSiteWeb.evaluateJavascript(YOUTUBE_PLAYING_JS, result -> {
+            String state = result == null ? "" : result.replace("\"", "");
+            if (!state.equals("full") && youtubeWatchTicks++ < 12 && youtubeSiteWeb != null) {
+                youtubeSiteWeb.postDelayed(youtubePlayWatch, 500L);
+            }
+            if (state.equals("playing")) {
+                onYouTubeVideoPlay();
+            }
+        });
+    }
+
+    private void tryYouTubeFullscreen() {
+        if (youtubeSiteWeb == null || youtubeFullscreenView != null
+                || !CarYouTubePrefs.autoFullscreen(activity)) {
+            return;
+        }
+        youtubeSiteWeb.evaluateJavascript(YOUTUBE_FULLSCREEN_JS, this::onFullscreenAttempt);
+    }
+
+    /** The watch page builds its player a beat after playback starts, so a miss is retried. */
+    private void onFullscreenAttempt(String result) {
+        String outcome = result == null ? "" : result.replace("\"", "");
+        CarDiagnostics.log(activity, "YT-FS " + outcome);
+        if (youtubeSiteWeb == null || outcome.startsWith("sent")
+                || outcome.startsWith("already") || outcome.equals("unsupported")) {
+            return;
+        }
+        if (++youtubeFullscreenTries > 5) {
+            return;
+        }
+        youtubeSiteWeb.postDelayed(youtubeFullscreenTry, 400L * youtubeFullscreenTries);
+    }
 
     private void onYouTubeTextFocus() {
         if (youtubeTextBuffer == null) {
@@ -1726,6 +1918,7 @@ public final class CarMediaBrowser {
         }
         youtubeFullscreenCallback = callback;
         youtubeFullscreenView = view;
+        youtubeFullscreenUrl = youtubeSiteWeb == null ? null : youtubeSiteWeb.getUrl();
         youtubeFullscreenOverlay = new FrameLayout(activity);
         youtubeFullscreenOverlay.setBackgroundColor(0xFF000000);
         youtubeFullscreenOverlay.addView(view, frameParams());
@@ -1741,6 +1934,12 @@ public final class CarMediaBrowser {
     }
 
     private void hideYouTubeFullscreen() {
+        if (youtubeSiteWeb != null) {
+            youtubeSiteWeb.removeCallbacks(youtubeFullscreenTry);
+            youtubeSiteWeb.removeCallbacks(youtubePlayWatch);
+        }
+        youtubeFullscreenTries = 0;
+        youtubeFullscreenUrl = null;
         if (youtubeFullscreenOverlay == null) {
             return;
         }
@@ -2982,9 +3181,8 @@ public final class CarMediaBrowser {
                         renderHomeWeather(temperature, Theme.color(activity, R.color.deck_accent),
                                 locationLabel, details);
                         if (homeScene != null) {
-                            homeScene.setScene(
-                                    WeatherCodes.backgroundRes(weather.code, weather.isDay),
-                                    weather.code, weather.isDay);
+                            homeScene.setWeather(weather.code, weather.isDay, weather.dust,
+                                    latitude);
                         }
                     }
                 });

@@ -49,15 +49,18 @@ public final class NewsWeatherRepository {
         public final int code;
         public final double windSpeed;
         public final boolean isDay;
+        /** Airborne sand load in µg/m³, or zero when the air-quality feed had nothing. */
+        public final double dust;
 
         Weather(double temperature, double feelsLike, int humidity, int code,
-                double windSpeed, boolean isDay) {
+                double windSpeed, boolean isDay, double dust) {
             this.temperature = temperature;
             this.feelsLike = feelsLike;
             this.humidity = humidity;
             this.code = code;
             this.windSpeed = windSpeed;
             this.isDay = isDay;
+            this.dust = dust;
         }
     }
 
@@ -93,7 +96,24 @@ public final class NewsWeatherRepository {
                 + "&longitude=" + String.format(Locale.US, "%.6f", longitude)
                 + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
                 + "weather_code,wind_speed_10m,is_day&timezone=auto";
-        return parseWeather(get(url));
+        return parseWeather(get(url), loadDust(latitude, longitude));
+    }
+
+    /**
+     * Sand storms carry no WMO code, so the air-quality feed is the only way to see them.
+     * A missing or failing reading must not cost the caller its weather.
+     */
+    private static double loadDust(double latitude, double longitude) {
+        try {
+            String url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude="
+                    + String.format(Locale.US, "%.6f", latitude)
+                    + "&longitude=" + String.format(Locale.US, "%.6f", longitude)
+                    + "&current=pm10,dust&timezone=auto";
+            JSONObject current = new JSONObject(get(url)).getJSONObject("current");
+            return Math.max(current.optDouble("pm10", 0), current.optDouble("dust", 0));
+        } catch (Exception error) {
+            return 0;
+        }
     }
 
     static List<NewsItem> parseNews(String xml) throws IOException {
@@ -147,6 +167,10 @@ public final class NewsWeatherRepository {
     }
 
     static Weather parseWeather(String json) throws IOException {
+        return parseWeather(json, 0);
+    }
+
+    static Weather parseWeather(String json, double dust) throws IOException {
         try {
             JSONObject current = new JSONObject(json).getJSONObject("current");
             return new Weather(
@@ -155,7 +179,8 @@ public final class NewsWeatherRepository {
                     current.getInt("relative_humidity_2m"),
                     current.getInt("weather_code"),
                     current.getDouble("wind_speed_10m"),
-                    current.optInt("is_day", 1) == 1);
+                    current.optInt("is_day", 1) == 1,
+                    dust);
         } catch (Exception error) {
             throw new IOException(error);
         }

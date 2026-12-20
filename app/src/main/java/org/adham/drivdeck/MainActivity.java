@@ -253,6 +253,15 @@ public final class MainActivity extends LocaleActivity {
         autoParams.topMargin = dp(4);
         hero.addView(autoStart, autoParams);
 
+        CheckBox fullScreen = UiKit.checkBox(this,
+                getString(R.string.car_yt_fullscreen_label));
+        fullScreen.setChecked(CarYouTubePrefs.autoFullscreen(this));
+        fullScreen.setOnCheckedChangeListener((view, checked) ->
+                CarYouTubePrefs.setAutoFullscreen(this, checked));
+        LinearLayout.LayoutParams fullParams = UiKit.fullWidth(this);
+        fullParams.topMargin = dp(2);
+        hero.addView(fullScreen, fullParams);
+
         content.addView(UiKit.section(this, getString(R.string.sources)));
 
         LinearLayout sourcesOne = UiKit.row(this);
@@ -299,12 +308,22 @@ public final class MainActivity extends LocaleActivity {
                 Theme.color(this, R.color.deck_accent));
         theme.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, ThemeActivity.class)));
+        LinearLayout clock = UiKit.tileColumn(this, "⏱", getString(R.string.clock_open),
+                Theme.color(this, R.color.deck_accent));
+        clock.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, CarClockActivity.class)));
+        LinearLayout cards = UiKit.tileColumn(this, "▤", getString(R.string.home_cards_open),
+                Theme.color(this, R.color.deck_accent));
+        cards.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, CarHomeCardsActivity.class)));
         LinearLayout updates = UiKit.tileColumn(this, "↻", getString(R.string.updates_open),
                 Theme.color(this, R.color.deck_amber));
         updates.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, UpdateActivity.class)));
         appRow.addView(language, UiKit.weighted(this));
         appRow.addView(theme, UiKit.weighted(this));
+        appRow.addView(clock, UiKit.weighted(this));
+        appRow.addView(cards, UiKit.weighted(this));
         appRow.addView(updates, UiKit.weighted(this));
         content.addView(appRow, UiKit.fullWidth(this));
 
