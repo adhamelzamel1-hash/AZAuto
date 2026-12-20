@@ -19,8 +19,9 @@ public final class CarMotion implements CarSceneView.SpeedSource {
 
     private final Context context;
     private final LocationListener fix = this::onFix;
+    /** Each provider keeps its own last fix, so a mirror cannot be measured against another's. */
+    private final java.util.HashMap<String, Location> lastByProvider = new java.util.HashMap<>();
     private LocationManager manager;
-    private Location previous;
     private double lastKmh;
     private long lastFixAt;
     private boolean running;
@@ -67,7 +68,7 @@ public final class CarMotion implements CarSceneView.SpeedSource {
             }
         }
         manager = null;
-        previous = null;
+        lastByProvider.clear();
         running = false;
         lastKmh = 0;
         lastFixAt = 0;
@@ -87,23 +88,29 @@ public final class CarMotion implements CarSceneView.SpeedSource {
     }
 
     private void onFix(Location location) {
-        lastKmh = speedOf(location);
-        previous = location;
+        String provider = location.getProvider() == null ? "" : location.getProvider();
+        Location before = lastByProvider.get(provider);
+        lastByProvider.put(provider, location);
+        if (before == null || before.getTime() == location.getTime()) {
+            return;
+        }
+        double kmh = speedOf(before, location);
+        if (Double.isNaN(kmh)) {
+            return;
+        }
+        lastKmh = kmh;
         lastFixAt = SystemClock.elapsedRealtime();
     }
 
-    /** The receiver reports speed directly; a fix without it is measured from the last position. */
-    private double speedOf(Location location) {
-        if (location.hasSpeed()) {
-            return CarSpeedPrefs.kmh(location.getSpeed());
-        }
-        if (previous == null) {
-            return 0;
+    /** The receiver reports speed directly; a fix without it is measured from the same provider. */
+    private static double speedOf(Location before, Location after) {
+        if (after.hasSpeed()) {
+            return CarSpeedPrefs.kmh(after.getSpeed());
         }
         float[] metres = new float[1];
-        Location.distanceBetween(previous.getLatitude(), previous.getLongitude(),
-                location.getLatitude(), location.getLongitude(), metres);
-        long seconds = location.getTime() - previous.getTime();
-        return seconds <= 0 ? 0 : metres[0] * 3600.0 / seconds;
+        Location.distanceBetween(before.getLatitude(), before.getLongitude(),
+                after.getLatitude(), after.getLongitude(), metres);
+        long millis = after.getTime() - before.getTime();
+        return millis <= 0 ? Double.NaN : metres[0] * 3600.0 / millis;
     }
 }

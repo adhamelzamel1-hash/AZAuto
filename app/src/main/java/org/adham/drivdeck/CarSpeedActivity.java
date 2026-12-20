@@ -60,17 +60,17 @@ public final class CarSpeedActivity extends LocaleActivity {
         root.addView(note, UiKit.fullWidth(this));
 
         LinearLayout card = UiKit.card(this);
-        liveChip = toggle(getString(R.string.speed_live),
-                () -> CarSpeedPrefs.live(this), on -> CarSpeedPrefs.setLive(this, on));
-        card.addView(liveChip, UiKit.fullWidth(this));
+        addToggle(card, getString(R.string.speed_live),
+                () -> CarSpeedPrefs.live(this), on -> CarSpeedPrefs.setLive(this, on),
+                chip -> liveChip = chip);
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
         card.addView(speedRow(), UiKit.fullWidth(this));
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
         card.addView(limitRow(), UiKit.fullWidth(this));
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
-        beepChip = toggle(getString(R.string.speed_beep),
-                () -> CarSpeedPrefs.beep(this), on -> CarSpeedPrefs.setBeep(this, on));
-        card.addView(beepChip, UiKit.fullWidth(this));
+        addToggle(card, getString(R.string.speed_beep),
+                () -> CarSpeedPrefs.beep(this), on -> CarSpeedPrefs.setBeep(this, on),
+                chip -> beepChip = chip);
         root.addView(card, UiKit.fullWidth(this));
 
         permission = UiKit.button(this, getString(R.string.speed_permission),
@@ -140,9 +140,14 @@ public final class CarSpeedActivity extends LocaleActivity {
                 fixed ? R.color.deck_accent : R.color.deck_muted));
     }
 
-    /** The name on the left and a chip on the right that flips a switch when tapped. */
-    private TextView toggle(String label, java.util.function.BooleanSupplier current,
-                            java.util.function.Consumer<Boolean> set) {
+    /**
+     * Adds a name on the left and a chip on the right that flips a switch when tapped. The chip is
+     * handed to {@code keep} because it lives inside the row, not in the card directly.
+     */
+    private void addToggle(LinearLayout parent, String label,
+                           java.util.function.BooleanSupplier current,
+                           java.util.function.Consumer<Boolean> set,
+                           java.util.function.Consumer<TextView> keep) {
         LinearLayout line = UiKit.row(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
@@ -160,7 +165,8 @@ public final class CarSpeedActivity extends LocaleActivity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         chipParams.setMarginStart(UiKit.dp(this, 10));
         line.addView(chip, chipParams);
-        return chip;
+        keep.accept(chip);
+        parent.addView(line, UiKit.fullWidth(this));
     }
 
     private View speedRow() {
