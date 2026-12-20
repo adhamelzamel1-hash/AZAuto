@@ -9,13 +9,15 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class CarHomeLayoutTest {
+    private static final int SIGN = CarHomeLayout.indexFor(CarHomeLayout.SIGN);
+
     @Test
     public void defaultsTileTheWholeGrid() {
         int area = 0;
-        for (int i = 0; i < CarHomeLayout.BLOCKS.length; i++) {
+        for (int i = 0; i < CarHomeLayout.CARDS.length; i++) {
             int[] rect = CarHomeLayout.defaultRect(i);
             area += rect[2] * rect[3];
-            for (int j = i + 1; j < CarHomeLayout.BLOCKS.length; j++) {
+            for (int j = i + 1; j < CarHomeLayout.CARDS.length; j++) {
                 assertFalse("blocks " + i + " and " + j + " overlap",
                         CarHomeLayout.collides(rect, CarHomeLayout.defaultRect(j)));
             }
@@ -132,7 +134,7 @@ public class CarHomeLayoutTest {
     public void aDefaultBoardFillsTheGrid() {
         int area = 0;
         int[][] board = new int[CarHomeLayout.BLOCKS.length][];
-        for (int i = 0; i < board.length; i++) {
+        for (int i = 0; i < CarHomeLayout.CARDS.length; i++) {
             board[i] = CarHomeLayout.defaultRect(i);
             area += board[i][2] * board[i][3];
         }
@@ -187,12 +189,70 @@ public class CarHomeLayoutTest {
         int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
         int[][] next = CarHomeLayout.stretch(hero, defaultBoard(),
                 -4, -2, CarHomeLayout.DRAG_GROW);
-        for (int i = 0; i < next.length; i++) {
-            for (int j = i + 1; j < next.length; j++) {
-                assertFalse("blocks " + i + " and " + j + " overlap",
-                        CarHomeLayout.collides(next[i], next[j]));
-            }
-        }
+        assertCardsDoNotOverlap(next);
+    }
+
+    @Test
+    public void theSignFloatsAboveTheCardsItCrosses() {
+        assertTrue("the sign is meant to sit over the ticker",
+                CarHomeLayout.collides(CarHomeLayout.defaultRect(SIGN),
+                        CarHomeLayout.defaultRect(CarHomeLayout.indexFor(CarHomeLayout.TICKER))));
+        assertArrayEquals(new int[]{13, 4, 2, 4},
+                CarHomeLayout.slide(SIGN, defaultBoard(), -8, 4)[SIGN]);
+    }
+
+    @Test
+    public void aHiddenCardHandsItsCellsToTheRest() {
+        int[][] board = defaultBoard();
+        board[CarHomeLayout.indexFor(CarHomeLayout.WEATHER)] = null;
+        int ticker = CarHomeLayout.indexFor(CarHomeLayout.TICKER);
+        assertArrayEquals(new int[]{0, 0, 19, 1},
+                CarHomeLayout.slide(ticker, board, -5, 0)[ticker]);
+    }
+
+    @Test
+    public void aBlockedMoveTradesPlacesWithTheCardItLandsOn() {
+        int clock = CarHomeLayout.indexFor(CarHomeLayout.CLOCK);
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        int[][] next = CarHomeLayout.slide(clock, defaultBoard(), -14, 0);
+        assertArrayEquals(CarHomeLayout.defaultRect(hero), next[clock]);
+        assertArrayEquals(CarHomeLayout.defaultRect(clock), next[hero]);
+        assertCardsDoNotOverlap(next);
+        assertEquals(CarHomeLayout.COLS * CarHomeLayout.ROWS, tiledArea(next));
+    }
+
+    @Test
+    public void aCardRefusesATradeIntoTooSmallASlot() {
+        int weather = CarHomeLayout.indexFor(CarHomeLayout.WEATHER);
+        assertNull("the ticker needs more columns than the strip can give back",
+                CarHomeLayout.slide(weather, defaultBoard(), 14, 0));
+    }
+
+    @Test
+    public void aCardComingBackTakesItsOwnPlaceAgain() {
+        int weather = CarHomeLayout.indexFor(CarHomeLayout.WEATHER);
+        int[][] board = defaultBoard();
+        board[weather] = null;
+        assertArrayEquals(CarHomeLayout.defaultRect(weather),
+                CarHomeLayout.firstFit(weather, board, CarHomeLayout.defaultRect(weather)));
+    }
+
+    @Test
+    public void aCardComingBackShrinksToWhatIsLeft() {
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        int[][] board = {new int[]{0, 0, 18, 2}, null, null, null, null};
+        assertArrayEquals(new int[]{18, 0, 6, 11},
+                CarHomeLayout.firstFit(hero, board, new int[]{0, 0, 13, 11}));
+    }
+
+    @Test
+    public void aFullBoardKeepsTheCardHidden() {
+        int weather = CarHomeLayout.indexFor(CarHomeLayout.WEATHER);
+        int[][] board = {null, new int[]{0, 0, 24, 1},
+                CarHomeLayout.defaultRect(CarHomeLayout.indexFor(CarHomeLayout.HERO)),
+                CarHomeLayout.defaultRect(CarHomeLayout.indexFor(CarHomeLayout.CLOCK)),
+                CarHomeLayout.defaultRect(SIGN)};
+        assertNull(CarHomeLayout.firstFit(weather, board, CarHomeLayout.defaultRect(weather)));
     }
 
     @Test
@@ -205,11 +265,39 @@ public class CarHomeLayoutTest {
         assertArrayEquals(new int[]{0, 3, 13, 9}, moved[hero]);
     }
 
+    @Test
+    public void theSignSlotStaysBadgeSized() {
+        assertArrayEquals(new int[]{0, 0, 6, 6},
+                CarHomeLayout.clamp(SIGN, new int[]{0, 0, 24, 12}));
+        int[][] board = defaultBoard();
+        board[SIGN] = new int[]{0, 0, 2, 4};
+        assertArrayEquals(new int[]{0, 0, 6, 4},
+                CarHomeLayout.stretch(SIGN, board, 10, 0, CarHomeLayout.DRAG_WIDTH)[SIGN]);
+    }
+
     private static int[][] defaultBoard() {
         int[][] board = new int[CarHomeLayout.BLOCKS.length][];
         for (int i = 0; i < board.length; i++) {
             board[i] = CarHomeLayout.defaultRect(i);
         }
         return board;
+    }
+
+    /** The cards tile the grid; the sign is allowed to lie across them. */
+    private static void assertCardsDoNotOverlap(int[][] board) {
+        for (int i = 0; i < CarHomeLayout.CARDS.length; i++) {
+            for (int j = i + 1; j < CarHomeLayout.CARDS.length; j++) {
+                assertFalse("cards " + i + " and " + j + " overlap",
+                        CarHomeLayout.collides(board[i], board[j]));
+            }
+        }
+    }
+
+    private static int tiledArea(int[][] board) {
+        int area = 0;
+        for (int i = 0; i < CarHomeLayout.CARDS.length; i++) {
+            area += board[i] == null ? 0 : board[i][2] * board[i][3];
+        }
+        return area;
     }
 }

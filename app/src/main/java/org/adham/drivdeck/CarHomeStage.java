@@ -115,21 +115,8 @@ public final class CarHomeStage extends ViewGroup {
      * side of the screen on both ends and the arrangement is never flipped here.
      */
     private void frame(int[] rect, int width, int height) {
-        int innerW = width - getPaddingLeft() - getPaddingRight();
-        int innerH = height - getPaddingTop() - getPaddingBottom();
-        int cellW = innerW / CarHomeLayout.COLS;
-        int cellH = innerH / CarHomeLayout.ROWS;
-        int extraW = innerW - cellW * CarHomeLayout.COLS;
-        int extraH = innerH - cellH * CarHomeLayout.ROWS;
-        int x = rect[0];
-        int start = getPaddingLeft() + x * cellW + Math.min(x, extraW);
-        int end = getPaddingLeft() + (x + rect[2]) * cellW + Math.min(x + rect[2], extraW);
-        int top = getPaddingTop() + rect[1] * cellH + Math.min(rect[1], extraH);
-        int bottom = getPaddingTop() + (rect[1] + rect[3]) * cellH
-                + Math.min(rect[1] + rect[3], extraH);
-        scratch[0] = start;
-        scratch[1] = top;
-        scratch[2] = end;
-        scratch[3] = bottom;
+        CarHomeLayout.box(rect, width - getPaddingLeft() - getPaddingRight(),
+                height - getPaddingTop() - getPaddingBottom(),
+                getPaddingLeft(), getPaddingTop(), scratch);
     }
 }

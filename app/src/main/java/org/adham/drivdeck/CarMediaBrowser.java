@@ -943,10 +943,11 @@ public final class CarMediaBrowser {
             return;
         }
         Map<String, int[]> rects = new HashMap<>();
-        for (String key : CarHomeLayout.BLOCKS) {
+        for (String key : CarHomeLayout.CARDS) {
             rects.put(key, CarHomeLayout.rect(activity, key));
         }
         homeStage.setRects(rects);
+        homeScene.setSignSlot(CarHomeLayout.rect(activity, CarHomeLayout.SIGN), dp(6));
     }
 
     private void rebuildHomeView() {

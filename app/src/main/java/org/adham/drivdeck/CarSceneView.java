@@ -72,6 +72,8 @@ public final class CarSceneView extends View {
     private static final int SIGN_X = 424;
     private static final int SIGN_Y = 34;
     private static final int SIGN_RADIUS = 21;
+    /** The sign may be moved and resized from the arrangement editor, but never over the road. */
+    private static final float SIGN_MAX_RADIUS = 48f;
 
     /** Passing surprises, so the stage is never the same drive twice. */
     private static final int NOTHING = 0;
@@ -139,6 +141,14 @@ public final class CarSceneView extends View {
     private boolean overLimit;
     private double sceneLongitude = Double.NaN;
     private final SpeedAlert alert = new SpeedAlert();
+    /** The arrangement editor's slot for the sign, plus the padding that grid is drawn with. */
+    private int[] signSlot;
+    private int signInset;
+    private float stageScale = 1f;
+    private float stageDx;
+    private float stageDy;
+    private final int[] signBox = new int[4];
+    private final float[] signAt = new float[3];
 
     public CarSceneView(Context context) {
         super(context);
@@ -203,6 +213,17 @@ public final class CarSceneView extends View {
         invalidate();
     }
 
+    /** Where the arranged home wants the sign, in grid cells, or null for the place it has always had. */
+    void setSignSlot(int[] rect, int inset) {
+        int[] next = rect == null ? null : rect.clone();
+        if (java.util.Arrays.equals(next, signSlot) && inset == signInset) {
+            return;
+        }
+        signSlot = next;
+        signInset = inset;
+        invalidate();
+    }
+
     static int styleFor(int code, boolean isDay, double dust) {
         if (dust >= DUST_ONSET) {
             return DUST;
@@ -229,8 +250,10 @@ public final class CarSceneView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float scale = Math.min(getWidth() / STAGE_WIDTH, getHeight() / STAGE_HEIGHT);
-        canvas.translate((getWidth() - STAGE_WIDTH * scale) / 2f,
-                (getHeight() - STAGE_HEIGHT * scale) / 2f);
+        stageScale = scale;
+        stageDx = (getWidth() - STAGE_WIDTH * scale) / 2f;
+        stageDy = (getHeight() - STAGE_HEIGHT * scale) / 2f;
+        canvas.translate(stageDx, stageDy);
         canvas.scale(scale, scale);
         advance();
         drawScene(canvas, animate ? (SystemClock.uptimeMillis() - epoch) * 0.001f : 0f);
@@ -742,46 +765,82 @@ public final class CarSceneView extends View {
 
     /**
      * The limit plate and the speed the car is doing. Crossing the limit turns the sign red and
-     * makes it breathe, which reads at a glance without covering the road ahead.
+     * makes it breathe, which reads at a glance without covering the road ahead. The arrangement
+     * editor can move it and size it; left alone it stays exactly where it has always been drawn.
      */
     private void drawSpeedSign(Canvas canvas, float t) {
         if (!live || (speedLimit <= 0 && !showSpeed)) {
             return;
         }
+        float cx = SIGN_X;
+        float cy = SIGN_Y;
+        float r = SIGN_RADIUS;
+        if (signStageBox(signAt)) {
+            cx = signAt[0];
+            cy = signAt[1];
+            r = signAt[2];
+            float s = r / SIGN_RADIUS;
+            // The km/h plate hangs under the sign, so the sign stops short of the bottom edge.
+            cy = Math.min(cy, STAGE_HEIGHT - r
+                    - (showSpeed && speedLimit > 0 ? 26f * s : 0f));
+        }
+        float s = r / SIGN_RADIUS;
         boolean red = overLimit;
         if (speedLimit > 0) {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(red ? argb(0xff, 0xd8382c) : 0xfff6f7fa);
-            canvas.drawCircle(SIGN_X, SIGN_Y, SIGN_RADIUS, paint);
+            canvas.drawCircle(cx, cy, r, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(red ? 3f : 5f);
+            paint.setStrokeWidth((red ? 3f : 5f) * s);
             paint.setColor(red ? 0xffffffff : 0xffd0342a);
-            canvas.drawCircle(SIGN_X, SIGN_Y, SIGN_RADIUS - (red ? 1.5f : 2.5f), paint);
+            canvas.drawCircle(cx, cy, r - (red ? 1.5f : 2.5f) * s, paint);
             if (red) {
                 float pulse = 0.35f + 0.65f * Math.abs((float) Math.sin(t * 4.5f));
-                paint.setStrokeWidth(2f);
+                paint.setStrokeWidth(2f * s);
                 paint.setColor(argb((int) (180 * pulse), 0xff6a5a));
-                canvas.drawCircle(SIGN_X, SIGN_Y, SIGN_RADIUS + 4f + 3f * pulse, paint);
+                canvas.drawCircle(cx, cy, r + (4f + 3f * pulse) * s, paint);
             }
             paint.setStyle(Paint.Style.FILL);
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(15f);
+            paint.setTextSize(15f * s);
             paint.setColor(red ? 0xffffffff : 0xff16202e);
-            canvas.drawText(String.valueOf(speedLimit), SIGN_X, SIGN_Y + 5.4f, paint);
+            canvas.drawText(String.valueOf(speedLimit), cx, cy + 5.4f * s, paint);
         }
         if (!showSpeed) {
             return;
         }
         String label = Math.round(shownKmh) + " km/h";
         paint.setStyle(Paint.Style.FILL);
-        paint.setTextSize(13f);
+        paint.setTextSize(13f * s);
         paint.setTextAlign(Paint.Align.CENTER);
-        float half = paint.measureText(label) / 2 + 7;
-        float plateY = speedLimit > 0 ? SIGN_Y + SIGN_RADIUS + 13 : SIGN_Y;
+        float half = paint.measureText(label) / 2 + 7f * s;
+        float plateY = speedLimit > 0 ? cy + r + 13f * s : cy;
         paint.setColor(argb(red ? 0xe6 : 0xb3, 0x0b1524));
-        canvas.drawRoundRect(SIGN_X - half, plateY - 10, SIGN_X + half, plateY + 10, 8f, 8f, paint);
+        canvas.drawRoundRect(cx - half, plateY - 10f * s, cx + half, plateY + 10f * s,
+                8f * s, 8f * s, paint);
         paint.setColor(red ? 0xffffd7d2 : 0xffe8f0fb);
-        canvas.drawText(label, SIGN_X, plateY + 4.6f, paint);
+        canvas.drawText(label, cx, plateY + 4.6f * s, paint);
+    }
+
+    /**
+     * The sign's slot in stage units: the grid box the editor drew, mapped through the same
+     * letterbox the sky uses. False while there is no arrangement to follow.
+     */
+    private boolean signStageBox(float[] out) {
+        if (signSlot == null || getWidth() <= 0 || getHeight() <= 0) {
+            return false;
+        }
+        CarHomeLayout.box(signSlot, getWidth() - signInset * 2, getHeight() - signInset * 2,
+                signInset, signInset, signBox);
+        float radius = Math.min(signBox[2] - signBox[0], signBox[3] - signBox[1])
+                / 2f / stageScale;
+        if (radius <= 0f) {
+            return false;
+        }
+        out[0] = ((signBox[0] + signBox[2]) / 2f - stageDx) / stageScale;
+        out[1] = ((signBox[1] + signBox[3]) / 2f - stageDy) / stageScale;
+        out[2] = Math.min(SIGN_MAX_RADIUS, radius);
+        return true;
     }
 
     private void drawRoad(Canvas canvas) {

@@ -19,8 +19,12 @@ public final class CarHomeLayout {
     public static final String HERO = "hero";
     public static final String TICKER = "ticker";
     public static final String WEATHER = "weather";
+    /** The limit sign, which floats over the sky instead of taking cells of its own. */
+    public static final String SIGN = "sign";
     /** The order the editor walks when nothing is selected yet. */
-    public static final String[] BLOCKS = {WEATHER, TICKER, HERO, CLOCK};
+    public static final String[] BLOCKS = {WEATHER, TICKER, HERO, CLOCK, SIGN};
+    /** The blocks that tile the grid. Everything else only borrows space from them. */
+    public static final String[] CARDS = {WEATHER, TICKER, HERO, CLOCK};
 
     /** {x, y, w, h} in grid cells, matching the stacked layout the app shipped with. */
     private static final int[][] DEFAULT_RECTS = {
@@ -28,6 +32,7 @@ public final class CarHomeLayout {
             {5, 0, 19, 1},
             {0, 1, 13, 11},
             {13, 1, 11, 11},
+            {21, 0, 2, 4},
     };
     /** {min width, min height} per block, so nothing can be shrunk past its content. */
     private static final int[][] MIN_SIZE = {
@@ -35,9 +40,17 @@ public final class CarHomeLayout {
             {6, 1},
             {6, 4},
             {4, 3},
+            {1, 2},
     };
+    /** The sign is a badge over the cards, so its slot stops being useful past this size. */
+    private static final int[] SIGN_MAX_SIZE = {6, 6};
 
     private CarHomeLayout() {
+    }
+
+    /** The sign may rest on a card: it blocks nothing, and nothing gives way for it. */
+    static boolean floating(int index) {
+        return BLOCKS[index].equals(SIGN);
     }
 
     public static int indexFor(String key) {
@@ -153,16 +166,51 @@ public final class CarHomeLayout {
     }
 
     /**
-     * Slides a block across the board. Null when the neighbour it would land on is still there.
+     * Slides a block across the board. A tiled board has no free cells to slide into, so a move
+     * that lands on a neighbour trades the two rectangles instead, which keeps every block the
+     * size it was and the board overlap-free. Null when neither move is possible.
      */
     static int[][] slide(int index, int[][] board, int dx, int dy) {
         int[][] next = copyOf(board);
-        int[] moved = dragged(index, next[index], dx, dy, DRAG_MOVE, others(next, index));
-        if (moved == null) {
+        int[] block = next[index];
+        if (block == null) {
             return null;
         }
-        next[index] = moved;
+        int[] moved = dragged(index, block, dx, dy, DRAG_MOVE, others(next, index));
+        if (moved != null) {
+            next[index] = moved;
+            return next;
+        }
+        int[] target = clamp(index, new int[]{block[0] + dx, block[1] + dy, block[2], block[3]});
+        int hit = covering(next, index, target);
+        if (hit < 0) {
+            return null;
+        }
+        int[] other = next[hit];
+        if (other[2] < MIN_SIZE[index][0] || other[3] < MIN_SIZE[index][1]
+                || block[2] < MIN_SIZE[hit][0] || block[3] < MIN_SIZE[hit][1]) {
+            return null;
+        }
+        next[hit] = block;
+        next[index] = other;
         return next;
+    }
+
+    /** The neighbour the dragged block is sitting on, judged by where its centre lands. */
+    private static int covering(int[][] board, int index, int[] rect) {
+        int x = rect[0] + rect[2] / 2;
+        int y = rect[1] + rect[3] / 2;
+        for (int i = 0; i < board.length; i++) {
+            if (i == index || board[i] == null || floating(i)) {
+                continue;
+            }
+            int[] other = board[i];
+            if (x >= other[0] && x < other[0] + other[2]
+                    && y >= other[1] && y < other[1] + other[3]) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -192,15 +240,20 @@ public final class CarHomeLayout {
             }
             block[3] = to - block[1];
         }
+        if (floating(index)) {
+            // The border maths above knows the grid, not the badge ceiling of a floating block.
+            next[index] = clamp(index, block);
+        }
         return next;
     }
 
     /**
      * Moves every block that rests on the border to the border's new place. A block that would fall
-     * under its own minimum refuses the drag, so the finger simply stops there.
+     * under its own minimum refuses the drag, so the finger simply stops there. The sign is not
+     * part of the tiling, so it neither pushes anything nor is pushed.
      */
     private static boolean push(int[][] board, int index, int from, int to, boolean vertical) {
-        if (from == to) {
+        if (from == to || floating(index)) {
             return true;
         }
         int[] block = board[index];
@@ -209,7 +262,7 @@ public final class CarHomeLayout {
         int low = Math.min(from, to);
         int high = Math.max(from, to);
         for (int i = 0; i < board.length; i++) {
-            if (i == index || board[i] == null) {
+            if (i == index || board[i] == null || floating(i)) {
                 continue;
             }
             int[] other = board[i];
@@ -249,10 +302,67 @@ public final class CarHomeLayout {
     /** The board minus one block, which is what a drag has to leave alone. */
     static int[][] others(int[][] board, int index) {
         int[][] out = new int[board.length][];
+        if (floating(index)) {
+            return out;
+        }
         for (int i = 0; i < board.length; i++) {
-            out[i] = i == index ? null : board[i];
+            out[i] = i == index || floating(i) ? null : board[i];
         }
         return out;
+    }
+
+    /**
+     * Where a block can go once the cards that are switched off have given their cells back: the
+     * place it wants, else the same size somewhere else, else as much of that size as is free.
+     * Null when the board has nothing left to give, which is when a card stays hidden.
+     */
+    static int[] firstFit(int index, int[][] board, int[] wanted) {
+        int[] want = clamp(index, wanted);
+        if (fits(board, index, want)) {
+            return want;
+        }
+        for (int h = want[3]; h >= MIN_SIZE[index][1]; h--) {
+            for (int w = want[2]; w >= MIN_SIZE[index][0]; w--) {
+                for (int y = 0; y + h <= ROWS; y++) {
+                    for (int x = 0; x + w <= COLS; x++) {
+                        int[] rect = new int[]{x, y, w, h};
+                        if (fits(board, index, rect)) {
+                            return rect;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** True when a rectangle lands entirely on cells no other block is holding. */
+    static boolean fits(int[][] board, int index, int[] rect) {
+        for (int i = 0; i < board.length; i++) {
+            if (i == index || board[i] == null || floating(i)) {
+                continue;
+            }
+            if (collides(rect, board[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Grid cells to pixels, written into out as {left, top, right, bottom} of the block. The
+     * leftover pixels are spread across the first columns and rows rather than piling up at one
+     * edge, so one arrangement fits any screen it is projected onto.
+     */
+    static void box(int[] rect, int innerW, int innerH, int offX, int offY, int[] out) {
+        int cellW = innerW / COLS;
+        int cellH = innerH / ROWS;
+        int extraW = innerW - cellW * COLS;
+        int extraH = innerH - cellH * ROWS;
+        out[0] = offX + rect[0] * cellW + Math.min(rect[0], extraW);
+        out[1] = offY + rect[1] * cellH + Math.min(rect[1], extraH);
+        out[2] = offX + (rect[0] + rect[2]) * cellW + Math.min(rect[0] + rect[2], extraW);
+        out[3] = offY + (rect[1] + rect[3]) * cellH + Math.min(rect[1] + rect[3], extraH);
     }
 
     static int[] clamp(int index, int[] rect) {
@@ -260,6 +370,11 @@ public final class CarHomeLayout {
         int minHeight = MIN_SIZE[index][1];
         int width = Math.max(minWidth, Math.min(COLS, rect[2]));
         int height = Math.max(minHeight, Math.min(ROWS, rect[3]));
+        if (floating(index)) {
+            // Past a badge size the slot would only be empty air lying over the cards.
+            width = Math.min(width, SIGN_MAX_SIZE[0]);
+            height = Math.min(height, SIGN_MAX_SIZE[1]);
+        }
         int x = Math.max(0, Math.min(COLS - width, rect[0]));
         int y = Math.max(0, Math.min(ROWS - height, rect[1]));
         return new int[]{x, y, width, height};

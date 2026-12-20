@@ -354,7 +354,9 @@
     <string name="home_card_showing">Showing</string>
     <string name="home_card_hidden">Hidden</string>
     <string name="car_home_layout_title">Arrange the car screen</string>
-    <string name="car_home_layout_note">Tap a block to pick it, drag it where you want it, then pull its corner or edge to resize it: the neighbour on that side gives way. Hide a card from the same screen. The car follows the moment you let go.</string>
+    <string name="car_home_layout_note">Tap a block to pick it, drag it where you want it, then pull its corner or edge to resize it: the neighbour on that side gives way. A card you hide leaves the grid and hands its space back, and a card dropped on another one trades places with it. The speed sign moves and sizes freely above the rest. The car follows the moment you let go.</string>
+    <string name="car_home_sign">Speed sign</string>
+    <string name="car_home_layout_no_room">No room is left on the grid for that card. Hide or shrink another one first.</string>
     <string name="car_home_shown_title">Show or hide a card</string>
     <string name="car_home_layout_off">This arrangement is saved but not on the car yet. Press Use my arrangement to put it up.</string>
     <string name="car_home_layout_reset">Back to the default layout</string>
