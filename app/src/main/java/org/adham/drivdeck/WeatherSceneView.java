@@ -15,20 +15,12 @@ import android.view.View;
 import java.util.Random;
 
 public final class WeatherSceneView extends View {
-    public enum Style {
-        SUNNY,
-        NIGHT,
-        CLOUDS,
-        FOG,
-        RAIN,
-        SNOW,
-        THUNDER
-    }
-
     private static final int RAIN_COUNT = 90;
     private static final int SNOW_COUNT = 60;
     private static final int STAR_COUNT = 55;
     private static final int BIRD_COUNT = 4;
+    /** Light rain shows about half the drops, so a drizzle reads thinner than a downpour. */
+    private static final int LIGHT_RAIN_COUNT = 48;
 
     private final Paint photoPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -60,7 +52,13 @@ public final class WeatherSceneView extends View {
     private final float[] birdSize = new float[BIRD_COUNT];
 
     private Bitmap photo;
-    private Style style = Style.CLOUDS;
+    private WeatherCodes.Scene scene = WeatherCodes.Scene.CLOUDS;
+    private WeatherCodes.Phase phase = WeatherCodes.Phase.DAY;
+    private float dustStrength;
+    private Shader tintShader;
+    private float tintWidth;
+    private float tintHeight;
+    private WeatherCodes.Phase tintPhase;
     private float time;
     private long lastFrameNanos;
     private boolean animating;
@@ -87,16 +85,30 @@ public final class WeatherSceneView extends View {
         seedParticles();
     }
 
-    public void setScene(int photoResource, int code, boolean isDay) {
+    /**
+     * Puts the card into a weather. The photo comes from {@link WeatherCodes}, the scene says what
+     * falls or drifts over it, and the phase paints the light of the moment the day is in.
+     */
+    public void setScene(int photoResource, WeatherCodes.Scene nextScene,
+            WeatherCodes.Phase nextPhase, double dust) {
         Bitmap loaded = WeatherBackdrop.load(getContext(), photoResource);
         if (loaded != null && loaded != photo) {
             photo = loaded;
             invalidate();
         }
-        Style next = styleFor(code, isDay);
-        if (next != style) {
-            style = next;
+        float nextDust = WeatherCodes.dustStrength(dust);
+        if (nextScene != scene) {
+            scene = nextScene;
             seedParticles();
+            invalidate();
+        }
+        if (nextDust != dustStrength) {
+            // The load only thickens the sand that is already falling, so reseeding would jump.
+            dustStrength = nextDust;
+            invalidate();
+        }
+        if (nextPhase != phase) {
+            phase = nextPhase;
             invalidate();
         }
         if (getAlpha() == 0f) {
@@ -105,31 +117,8 @@ public final class WeatherSceneView extends View {
         startAnimating();
     }
 
-    public static Style styleFor(int code, boolean isDay) {
-        if (code <= 2) {
-            return isDay ? Style.SUNNY : Style.NIGHT;
-        }
-        if (code == 3) {
-            return Style.CLOUDS;
-        }
-        if (code == 45 || code == 48) {
-            return Style.FOG;
-        }
-        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
-            return Style.RAIN;
-        }
-        if (code == 71 || code == 73 || code == 75 || code == 77
-                || code == 85 || code == 86) {
-            return Style.SNOW;
-        }
-        if (code >= 95 && code <= 99) {
-            return Style.THUNDER;
-        }
-        return Style.CLOUDS;
-    }
-
     private void seedParticles() {
-        random.setSeed(31 + style.ordinal() * 97);
+        random.setSeed(31 + scene.ordinal() * 97);
         for (int i = 0; i < RAIN_COUNT; i++) {
             rainX[i] = random.nextFloat() * 1.1f - 0.05f;
             rainY[i] = random.nextFloat();
@@ -218,32 +207,63 @@ public final class WeatherSceneView extends View {
             return;
         }
         drawPhoto(canvas, width, height);
-        switch (style) {
+        drawSkyTint(canvas, width, height);
+        switch (scene) {
             case SUNNY:
                 drawBirds(canvas, width, height);
                 break;
             case NIGHT:
-                drawStars(canvas, width, height);
+                drawStars(canvas, width, height, 1f);
                 break;
             case CLOUDS:
-                drawClouds(canvas, width, height);
+                drawClouds(canvas, width, height, 1f);
+                break;
+            case CLOUDY_NIGHT:
+                drawClouds(canvas, width, height, 0.7f);
+                drawStars(canvas, width, height, 0.5f);
                 break;
             case FOG:
                 drawFog(canvas, width, height);
                 break;
-            case RAIN:
-                drawRain(canvas, width, height);
+            case DUST:
+                drawDust(canvas, width, height);
+                break;
+            case RAIN_LIGHT:
+                drawRain(canvas, width, height, false);
+                break;
+            case RAIN_HEAVY:
+                drawRain(canvas, width, height, true);
                 break;
             case SNOW:
                 drawSnow(canvas, width, height);
                 break;
             case THUNDER:
-                drawRain(canvas, width, height);
+                drawRain(canvas, width, height, true);
                 drawLightning(canvas);
                 break;
             default:
                 break;
         }
+    }
+
+    /** The light of the moment: warm at the two ends of the day, blue once the sun has gone. */
+    private void drawSkyTint(Canvas canvas, float width, float height) {
+        int[] colors = WeatherCodes.skyTint(phase);
+        if (colors == null) {
+            return;
+        }
+        if (tintShader == null || tintPhase != phase
+                || tintWidth != width || tintHeight != height) {
+            tintShader = new LinearGradient(0f, 0f, 0f, height, colors,
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+            tintPhase = phase;
+            tintWidth = width;
+            tintHeight = height;
+        }
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setShader(tintShader);
+        canvas.drawRect(0f, 0f, width, height, fillPaint);
+        fillPaint.setShader(null);
     }
 
     private void drawPhoto(Canvas canvas, float width, float height) {
@@ -261,16 +281,47 @@ public final class WeatherSceneView extends View {
         canvas.drawBitmap(photo, null, destination, photoPaint);
     }
 
-    private void drawRain(Canvas canvas, float width, float height) {
+    /**
+     * Rain, in two weights. A drizzle keeps its drops short and nearly straight; a dense shower
+     * leans them into the wind, lengthens them and lets the lean breathe with the gusts.
+     */
+    private void drawRain(Canvas canvas, float width, float height, boolean heavy) {
+        int count = heavy ? RAIN_COUNT : LIGHT_RAIN_COUNT;
+        float speed = heavy ? 1.35f : 0.7f;
+        float slant = heavy ? 0.42f : 0.2f;
+        float gust = heavy ? (float) Math.sin(time * 0.35f) * 0.14f : 0f;
         strokePaint.setStyle(Paint.Style.STROKE);
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
-        strokePaint.setStrokeWidth(Math.max(1f, dp(1.1f)));
-        strokePaint.setColor(0x80B9D7FF);
-        for (int i = 0; i < RAIN_COUNT; i++) {
-            float y = ((rainY[i] + time * rainSpeed[i]) % 1.1f) * height - 0.05f * height;
-            float length = rainLength[i] * height;
+        strokePaint.setStrokeWidth(Math.max(1f, dp(heavy ? 1.3f : 0.9f)));
+        strokePaint.setColor(heavy ? 0x99B9D7FF : 0x66B9D7FF);
+        for (int i = 0; i < count; i++) {
+            float y = ((rainY[i] + time * rainSpeed[i] * speed) % 1.1f) * height - 0.05f * height;
+            float length = rainLength[i] * height * (heavy ? 1.3f : 0.8f);
             float x = rainX[i] * width;
-            canvas.drawLine(x, y, x - length * 0.28f, y + length, strokePaint);
+            canvas.drawLine(x, y, x - length * (slant + gust), y + length, strokePaint);
+        }
+    }
+
+    /**
+     * Sand driven sideways. The load the air-quality feed reports decides how thick the veil is and
+     * how fast the streaks cross, so a haze drifts and a storm runs.
+     */
+    private void drawDust(Canvas canvas, float width, float height) {
+        float strength = Math.max(0.2f, dustStrength);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(Color.argb((int) (0x18 + 0x50 * strength), 0xC9, 0x98, 0x5D));
+        canvas.drawRect(0f, 0f, width, height, fillPaint);
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        strokePaint.setStrokeWidth(Math.max(1f, dp(1.4f)));
+        strokePaint.setColor(Color.argb((int) (0x33 + 0x4D * strength), 0xE0, 0xB9, 0x7A));
+        for (int i = 0; i < RAIN_COUNT; i++) {
+            float drift = time * (0.08f + 0.22f * strength) * (0.6f + rainSpeed[i]);
+            float x = ((rainX[i] + drift) % 1.2f) * width - 0.1f * width;
+            float y = rainY[i] * height
+                    + (float) Math.sin(time * 0.6f + rainLength[i] * 20f) * height * 0.008f;
+            float length = rainLength[i] * width * (0.35f + 0.5f * strength);
+            canvas.drawLine(x, y, x + length, y - length * 0.06f, strokePaint);
         }
     }
 
@@ -286,20 +337,20 @@ public final class WeatherSceneView extends View {
         }
     }
 
-    private void drawStars(Canvas canvas, float width, float height) {
+    private void drawStars(Canvas canvas, float width, float height, float dim) {
         fillPaint.setStyle(Paint.Style.FILL);
         for (int i = 0; i < STAR_COUNT; i++) {
             float twinkle = (float) Math.abs(Math.sin(time * 0.9f + starPhase[i]));
-            int alpha = 50 + (int) (170 * twinkle);
-            fillPaint.setColor(Color.argb(alpha, 235, 242, 255));
+            int alpha = (int) ((50 + 170 * twinkle) * dim);
+            fillPaint.setColor(Color.argb(Math.min(220, alpha), 235, 242, 255));
             canvas.drawCircle(starX[i] * width, starY[i] * height,
                     Math.max(1f, dp(1.1f)), fillPaint);
         }
     }
 
-    private void drawClouds(Canvas canvas, float width, float height) {
+    private void drawClouds(Canvas canvas, float width, float height, float dim) {
         fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(0x16FFFFFF);
+        fillPaint.setColor(Color.argb((int) (0x16 * dim), 255, 255, 255));
         for (int band = 0; band < 3; band++) {
             float speed = 0.004f + band * 0.0018f;
             float centerX = ((0.1f + band * 0.33f + time * speed) % 1.3f - 0.15f) * width;

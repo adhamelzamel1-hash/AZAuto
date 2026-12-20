@@ -20,6 +20,7 @@ import android.widget.Toast;
 
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -424,49 +425,61 @@ public final class NewsWeatherActivity extends LocaleActivity {
         weatherCondition.setTextColor(getColor(R.color.deck_text));
         weatherDetails.setText("");
         executor.execute(() -> {
+            NewsWeatherRepository.Weather weather = null;
+            String unavailable = null;
             if (!repository.hasInternet(NewsWeatherActivity.this)) {
-                handler.post(() -> {
-                    if (generation == loadGeneration) {
-                        weatherCondition.setText(R.string.weather_no_internet);
-                        weatherCondition.setTextColor(getColor(R.color.deck_danger));
-                    }
-                });
-                return;
+                unavailable = getString(R.string.weather_no_internet);
+            } else {
+                try {
+                    weather = repository.loadWeather(NewsWeatherActivity.this,
+                            latitude, longitude);
+                } catch (Exception error) {
+                    unavailable = getString(R.string.weather_load_failed, safeError(error));
+                }
             }
-            try {
-                NewsWeatherRepository.Weather weather =
-                        repository.loadWeather(latitude, longitude);
-                handler.post(() -> {
-                    if (generation == loadGeneration) {
-                        weatherTemperature.setText(WeatherFormat.temperature(
-                                NewsWeatherActivity.this, weather.temperature));
-                        weatherCondition.setText(WeatherFormat.condition(
-                                NewsWeatherActivity.this, weather));
-                        weatherCondition.setTextColor(getColor(R.color.deck_text));
-                        weatherDetails.setText(WeatherFormat.details(
-                                NewsWeatherActivity.this, weather));
-                        showWeatherScene(weather);
-                    }
-                });
-            } catch (Exception error) {
-                handler.post(() -> {
-                    if (generation == loadGeneration) {
-                        weatherCondition.setText(getString(R.string.weather_load_failed,
-                                safeError(error)));
-                        weatherCondition.setTextColor(getColor(R.color.deck_danger));
-                    }
-                });
+            if (weather == null) {
+                // The last reading the phone managed to get is better than a screenful of failure.
+                weather = WeatherCache.load(NewsWeatherActivity.this, latitude, longitude);
             }
+            final NewsWeatherRepository.Weather reading = weather;
+            final String failure = unavailable;
+            handler.post(() -> {
+                if (generation != loadGeneration) {
+                    return;
+                }
+                if (reading == null) {
+                    weatherCondition.setText(failure);
+                    weatherCondition.setTextColor(getColor(R.color.deck_danger));
+                    return;
+                }
+                weatherTemperature.setText(WeatherFormat.temperature(
+                        NewsWeatherActivity.this, reading.temperature));
+                weatherCondition.setText(WeatherFormat.condition(
+                        NewsWeatherActivity.this, reading));
+                weatherCondition.setTextColor(getColor(R.color.deck_text));
+                weatherDetails.setText(WeatherFormat.summary(
+                        NewsWeatherActivity.this, reading));
+                showWeatherScene(reading);
+            });
         });
     }
 
     private void showWeatherScene(NewsWeatherRepository.Weather weather) {
-        weatherScene.setScene(WeatherCodes.backgroundRes(weather.code, weather.isDay),
-                weather.code, weather.isDay);
+        WeatherReport report = weather.report == null ? WeatherReport.NONE : weather.report;
+        int minutes = report.minutesOfDay >= 0 ? report.minutesOfDay : localMinutesOfDay();
+        WeatherCodes.Phase phase = WeatherCodes.phaseFor(minutes,
+                report.sunriseMinutes, report.sunsetMinutes, weather.isDay);
+        weatherScene.setScene(WeatherCodes.backgroundRes(weather.code, phase, weather.dust),
+                WeatherCodes.sceneFor(weather.code, phase, weather.dust), phase, weather.dust);
         if (!weatherSceneShown) {
             weatherSceneShown = true;
             weatherScrim.animate().alpha(1f).setDuration(650).start();
         }
+    }
+
+    private int localMinutesOfDay() {
+        Calendar now = Calendar.getInstance();
+        return now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
     }
 
     private void renderNews(List<NewsWeatherRepository.NewsItem> loaded) {

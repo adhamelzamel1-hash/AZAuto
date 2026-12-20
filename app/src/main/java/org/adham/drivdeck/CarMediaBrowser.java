@@ -3212,51 +3212,56 @@ public final class CarMediaBrowser {
         newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
         newsWeatherDetails.setText("");
         executor.execute(() -> {
+            NewsWeatherRepository.Weather weather = null;
+            String unavailable = null;
             if (!newsRepository.hasInternet(activity)) {
-                handler.post(() -> {
-                    if (generation == newsWeatherLoadGeneration) {
-                        newsWeatherStatus.setText(R.string.weather_no_internet);
-                        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
-                        renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
-                                countryName, activity.getString(R.string.weather_no_internet));
-                    }
-                });
-                return;
+                unavailable = activity.getString(R.string.weather_no_internet);
+            } else {
+                try {
+                    weather = newsRepository.loadWeather(activity, latitude, longitude, false);
+                } catch (Exception error) {
+                    unavailable = activity.getString(R.string.weather_load_failed,
+                            safeError(error));
+                }
             }
-            try {
-                NewsWeatherRepository.Weather weather =
-                        newsRepository.loadWeather(latitude, longitude);
-                String place = PhoneLocation.placeName(activity, latitude, longitude);
-                String locationLabel = place == null ? countryName : place;
-                handler.post(() -> {
-                    if (generation == newsWeatherLoadGeneration) {
-                        String temperature = WeatherFormat.temperature(activity,
-                                weather.temperature);
-                        String details = WeatherFormat.details(activity, weather);
-                        newsWeatherStatus.setText(temperature + " · "
-                                + WeatherFormat.condition(activity, weather));
-                        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
-                        newsWeatherDetails.setText(details);
-                        renderHomeWeather(temperature, Theme.color(activity, R.color.deck_accent),
-                                locationLabel, details);
-                        if (homeScene != null) {
-                            homeScene.setWeather(weather.code, weather.isDay, weather.dust,
-                                    latitude, longitude);
-                        }
-                    }
-                });
-            } catch (Exception error) {
-                handler.post(() -> {
-                    if (generation == newsWeatherLoadGeneration) {
-                        newsWeatherStatus.setText(activity.getString(R.string.weather_load_failed,
-                                safeError(error)));
-                        newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
-                        renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
-                                countryName, activity.getString(R.string.weather_load_failed,
-                                        safeError(error)));
-                    }
-                });
+            if (weather == null) {
+                // A reading from the last time the car had a signal is worth more than an error line.
+                weather = WeatherCache.load(activity, latitude, longitude);
             }
+            final NewsWeatherRepository.Weather reading = weather;
+            final String failure = unavailable;
+            // The cache carries the moment it was written, so a reading from it needs saying so.
+            final boolean cached = reading != null && reading.savedAtMillis > 0;
+            String place = PhoneLocation.placeName(activity, latitude, longitude);
+            String locationLabel = place == null ? countryName : place;
+            handler.post(() -> {
+                if (generation != newsWeatherLoadGeneration) {
+                    return;
+                }
+                if (reading == null) {
+                    newsWeatherStatus.setText(failure);
+                    newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
+                    renderHomeWeather("\u2014", Theme.color(activity, R.color.deck_danger),
+                            countryName, failure);
+                    return;
+                }
+                String temperature = WeatherFormat.temperature(activity, reading.temperature);
+                String details = WeatherFormat.details(activity, reading);
+                if (cached) {
+                    details = details + activity.getString(R.string.weather_detail_separator)
+                            + WeatherFormat.ageNote(activity, reading);
+                }
+                newsWeatherStatus.setText(
+                        temperature + " \u00b7 " + WeatherFormat.condition(activity, reading));
+                newsWeatherStatus.setTextColor(Theme.color(activity, R.color.deck_accent));
+                newsWeatherDetails.setText(details);
+                renderHomeWeather(temperature, Theme.color(activity, R.color.deck_accent),
+                        locationLabel, details);
+                if (homeScene != null) {
+                    homeScene.setWeather(reading.code, reading.isDay, reading.dust,
+                            latitude, longitude);
+                }
+            });
         });
     }
 

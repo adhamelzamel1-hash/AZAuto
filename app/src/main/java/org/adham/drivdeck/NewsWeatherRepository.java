@@ -51,9 +51,14 @@ public final class NewsWeatherRepository {
         public final boolean isDay;
         /** Airborne sand load in µg/m³, or zero when the air-quality feed had nothing. */
         public final double dust;
+        /** The rest of the answer: hours, days and the two moments the sun crosses the horizon. */
+        public final WeatherReport report;
+        /** When this reading was taken, or zero for one that just came off the wire. */
+        public final long savedAtMillis;
 
         Weather(double temperature, double feelsLike, int humidity, int code,
-                double windSpeed, boolean isDay, double dust) {
+                double windSpeed, boolean isDay, double dust, WeatherReport report,
+                long savedAtMillis) {
             this.temperature = temperature;
             this.feelsLike = feelsLike;
             this.humidity = humidity;
@@ -61,6 +66,23 @@ public final class NewsWeatherRepository {
             this.windSpeed = windSpeed;
             this.isDay = isDay;
             this.dust = dust;
+            this.report = report;
+            this.savedAtMillis = savedAtMillis;
+        }
+
+        public boolean hasDetail() {
+            return report != null && report.hasDetail();
+        }
+
+        /** Minutes the reading is old; zero for a live one. */
+        public long ageMinutes(long nowMillis) {
+            return savedAtMillis <= 0 || nowMillis <= savedAtMillis
+                    ? 0 : (nowMillis - savedAtMillis) / 60_000L;
+        }
+
+        /** True once the reading is older than the refresh the user asked for. */
+        public boolean isStale(long nowMillis, long refreshMinutes) {
+            return savedAtMillis > 0 && ageMinutes(nowMillis) > refreshMinutes;
         }
     }
 
@@ -90,13 +112,42 @@ public final class NewsWeatherRepository {
         return parseNews(xml);
     }
 
-    public Weather loadWeather(double latitude, double longitude) throws IOException {
+    /**
+     * Weather for a place, keeping a copy of what worked so the next offline attempt can still show
+     * something. The car screen and the phone card read the same answer; only the phone asks for the
+     * hours and the days.
+     */
+    public Weather loadWeather(Context context, double latitude, double longitude)
+            throws IOException {
+        return loadWeather(context, latitude, longitude, true);
+    }
+
+    public Weather loadWeather(Context context, double latitude, double longitude,
+            boolean withDetail) throws IOException {
+        String url = forecastUrl(latitude, longitude, withDetail);
+        String json = get(url);
+        Weather weather = parseWeather(json, loadDust(latitude, longitude));
+        if (context != null) {
+            WeatherCache.save(context, latitude, longitude, json, weather.dust);
+        }
+        return weather;
+    }
+
+    static String forecastUrl(double latitude, double longitude, boolean withDetail) {
         String url = "https://api.open-meteo.com/v1/forecast?latitude="
                 + String.format(Locale.US, "%.6f", latitude)
                 + "&longitude=" + String.format(Locale.US, "%.6f", longitude)
                 + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
-                + "weather_code,wind_speed_10m,is_day&timezone=auto";
-        return parseWeather(get(url), loadDust(latitude, longitude));
+                + "weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,"
+                + "precipitation,cloud_cover,pressure_msl";
+        if (withDetail) {
+            url += "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,"
+                    + "visibility,uv_index"
+                    + "&daily=sunrise,sunset,weather_code,temperature_2m_max,"
+                    + "temperature_2m_min,precipitation_probability_max,uv_index_max"
+                    + "&forecast_days=7";
+        }
+        return url + "&timezone=auto";
     }
 
     /**
@@ -166,21 +217,25 @@ public final class NewsWeatherRepository {
         return items;
     }
 
-    static Weather parseWeather(String json) throws IOException {
-        return parseWeather(json, 0);
+    static Weather parseWeather(String json, double dust) throws IOException {
+        return parseWeather(json, dust, 0);
     }
 
-    static Weather parseWeather(String json, double dust) throws IOException {
+    /** {@code savedAtMillis} is zero for a live reading and the stamp for one from the cache. */
+    static Weather parseWeather(String json, double dust, long savedAtMillis) throws IOException {
         try {
             JSONObject current = new JSONObject(json).getJSONObject("current");
+            double temperature = current.getDouble("temperature_2m");
             return new Weather(
-                    current.getDouble("temperature_2m"),
-                    current.getDouble("apparent_temperature"),
-                    current.getInt("relative_humidity_2m"),
+                    temperature,
+                    current.optDouble("apparent_temperature", temperature),
+                    current.optInt("relative_humidity_2m", 0),
                     current.getInt("weather_code"),
-                    current.getDouble("wind_speed_10m"),
+                    current.optDouble("wind_speed_10m", 0),
                     current.optInt("is_day", 1) == 1,
-                    dust);
+                    dust,
+                    WeatherReport.parse(json),
+                    savedAtMillis);
         } catch (Exception error) {
             throw new IOException(error);
         }

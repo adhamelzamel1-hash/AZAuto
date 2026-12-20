@@ -56,10 +56,6 @@ public final class CarSceneView extends View {
     private static final int FOG = 7;
     private static final int STORM = 8;
 
-    /** Airborne load where sand starts to matter, and the load that fills the sky. */
-    private static final double DUST_ONSET = 120;
-    private static final double DUST_FULL = 500;
-
     /**
      * Road pixels per metre travelled, tuned so a real 100 km/h scrolls exactly the way the fixed
      * cruise used to, which keeps the scene looking the same the moment live driving is switched on.
@@ -164,8 +160,7 @@ public final class CarSceneView extends View {
         daytime = isDay;
         sceneLatitude = latitude;
         sceneLongitude = longitude;
-        dustLevel = (float) Math.max(0, Math.min(1,
-                (dust - DUST_ONSET) / (DUST_FULL - DUST_ONSET)));
+        dustLevel = WeatherCodes.dustStrength(dust);
         int next = styleFor(code, isDay, dust);
         if (next != style) {
             style = next;
@@ -225,7 +220,7 @@ public final class CarSceneView extends View {
     }
 
     static int styleFor(int code, boolean isDay, double dust) {
-        if (dust >= DUST_ONSET) {
+        if (dust >= WeatherCodes.DUST_ONSET) {
             return DUST;
         }
         if (code == 45 || code == 48) {
