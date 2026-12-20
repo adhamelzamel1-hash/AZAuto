@@ -376,6 +376,19 @@
     <string name="storage_free">Freier Speicher: %1$s</string>
     <string name="storage_clearable">Löschen möglich: %1$s</string>
     <string name="storage_nothing">Nichts zu löschen</string>
+    <string name="speed_open">Live-Fahrt</string>
+    <string name="speed_title">Live-Fahrt auf dem Auto-Bildschirm</string>
+    <string name="speed_note">Der Auto-Bildschirm folgt dem echten Auto: Fahrbahn, Räder und Bäume bewegen sich mit ihrem Tempo und bleiben stehen, Sonne und Mond stehen an ihrer echten Stelle, und die Lampen gehen bei Dämmerung an. Dafür wird der Standort des Telefons gelesen, solange der Auto-Bildschirm offen ist.</string>
+    <string name="speed_live">Dem echten Auto folgen</string>
+    <string name="speed_now">Tempo jetzt</string>
+    <string name="speed_no_fix">noch kein GPS-Wert</string>
+    <string name="speed_limit">Tempolimit (km/h)</string>
+    <string name="speed_limit_hint">0 = keins</string>
+    <string name="speed_beep">Piepen bei Überschreitung</string>
+    <string name="speed_enabled">An</string>
+    <string name="speed_disabled">Aus</string>
+    <string name="speed_permission">Standort erlauben</string>
+    <string name="speed_app_settings">App-Einstellungen öffnen</string>
     <string name="theme_mode_auto">Automatisch (Auto, Smartphone und Uhrzeit)</string>
     <string name="theme_mode_day">Tag — hell für Sonnenlicht</string>
     <string name="theme_mode_night">Nacht — dunkel</string>

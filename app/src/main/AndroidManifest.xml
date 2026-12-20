@@ -113,6 +113,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".CarSpeedActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".RemoteActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

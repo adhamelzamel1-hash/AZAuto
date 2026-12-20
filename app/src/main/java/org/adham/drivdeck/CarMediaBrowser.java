@@ -181,6 +181,10 @@ public final class CarMediaBrowser {
     private ProgressBar heroProgress;
     private LinearLayout heroHistory;
     private CarSceneView homeScene;
+    private CarMotion carMotion;
+    private SharedPreferences speedPrefs;
+    private final SharedPreferences.OnSharedPreferenceChangeListener drivingChanged =
+            (source, key) -> applyDriving();
     private CarClockView clockView;
     private View clockCard;
     private boolean nowHasMedia;
@@ -282,6 +286,8 @@ public final class CarMediaBrowser {
         cardPrefs.registerOnSharedPreferenceChangeListener(cardsChanged);
         layoutPrefs = activity.getSharedPreferences(CarHomeLayout.PREFS, Context.MODE_PRIVATE);
         layoutPrefs.registerOnSharedPreferenceChangeListener(layoutChanged);
+        speedPrefs = activity.getSharedPreferences(CarSpeedPrefs.PREFS, Context.MODE_PRIVATE);
+        speedPrefs.registerOnSharedPreferenceChangeListener(drivingChanged);
     }
 
     /** The clock is styled from the phone menu. Hiding it leaves its column standing so the
@@ -317,6 +323,53 @@ public final class CarMediaBrowser {
             stopNewsTicker();
         }
         renderHero();
+    }
+
+    /**
+     * Puts the driving settings on the scene: whether it follows the real car, what the limit is,
+     * and whether the phone is listening to the GPS at all. Off, the scene cruises as it always did.
+     */
+    private void applyDriving() {
+        boolean live = CarSpeedPrefs.live(activity);
+        if (homeScene != null) {
+            homeScene.setLive(live, live ? ensureMotion() : null);
+            homeScene.setSpeed(CarSpeedPrefs.limit(activity), live, CarSpeedPrefs.beep(activity));
+            homeScene.setAlertListener(live ? this::warnOverLimit : null);
+        }
+        if (!live) {
+            stopMotion();
+        } else if (homeView != null && homeView.getVisibility() == View.VISIBLE) {
+            ensureMotion().start();
+        }
+    }
+
+    private CarMotion ensureMotion() {
+        if (carMotion == null) {
+            carMotion = new CarMotion(activity);
+        }
+        return carMotion;
+    }
+
+    private void stopMotion() {
+        if (carMotion != null) {
+            carMotion.stop();
+            carMotion = null;
+        }
+    }
+
+    /**
+     * A tone on the notification stream, so a warning is heard over a programme without ducking it
+     * or stealing audio focus from whatever the car is playing.
+     */
+    private void warnOverLimit() {
+        try {
+            android.media.ToneGenerator tone = new android.media.ToneGenerator(
+                    android.media.AudioManager.STREAM_NOTIFICATION, 70);
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 180);
+            tone.release();
+        } catch (Exception error) {
+            // No tone on this device. The sign still turns red, which is the part that works.
+        }
     }
 
     public View createView() {
@@ -786,6 +839,7 @@ public final class CarMediaBrowser {
 
     public void onStop() {
         handler.removeCallbacks(refreshNewsWeather);
+        stopMotion();
     }
 
     public void onVideoPermissionResult(boolean granted) {
@@ -798,6 +852,8 @@ public final class CarMediaBrowser {
         clockPrefs.unregisterOnSharedPreferenceChangeListener(clockStyle);
         cardPrefs.unregisterOnSharedPreferenceChangeListener(cardsChanged);
         layoutPrefs.unregisterOnSharedPreferenceChangeListener(layoutChanged);
+        speedPrefs.unregisterOnSharedPreferenceChangeListener(drivingChanged);
+        stopMotion();
         handler.removeCallbacksAndMessages(null);
         stopNewsTicker();
         executor.shutdownNow();
@@ -823,7 +879,9 @@ public final class CarMediaBrowser {
         backdrop.addView(scrim, frameParams());
         double[] savedPlace = NewsWeatherStore.getLastLocation(activity);
         homeScene.setWeather(0, !Theme.isDark(activity), 0,
-                savedPlace == null ? Double.NaN : savedPlace[0]);
+                savedPlace == null ? Double.NaN : savedPlace[0],
+                savedPlace == null ? Double.NaN : savedPlace[1]);
+        applyDriving();
 
         if (CarHomeLayout.enabled(activity)) {
             backdrop.addView(buildHomeStage(), frameParams());
@@ -3182,7 +3240,7 @@ public final class CarMediaBrowser {
                                 locationLabel, details);
                         if (homeScene != null) {
                             homeScene.setWeather(weather.code, weather.isDay, weather.dust,
-                                    latitude);
+                                    latitude, longitude);
                         }
                     }
                 });
@@ -3258,6 +3316,13 @@ public final class CarMediaBrowser {
             }
         }
         homeView.setVisibility(view == homeView ? View.VISIBLE : View.GONE);
+        if (view == homeView) {
+            if (CarSpeedPrefs.live(activity)) {
+                ensureMotion().start();
+            }
+        } else {
+            stopMotion();
+        }
         localView.setVisibility(view == localView ? View.VISIBLE : View.GONE);
         iptvView.setVisibility(view == iptvView ? View.VISIBLE : View.GONE);
         youtubeView.setVisibility(view == youtubeView ? View.VISIBLE : View.GONE);

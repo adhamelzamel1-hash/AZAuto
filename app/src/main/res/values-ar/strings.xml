@@ -376,6 +376,19 @@
     <string name="storage_free">المساحة الفاضية: %1$s</string>
     <string name="storage_clearable">قابل للمسح: %1$s</string>
     <string name="storage_nothing">لا شيء للمسح</string>
+    <string name="speed_open">القيادة الحيّة</string>
+    <string name="speed_title">القيادة الحيّة على شاشة السيارة</string>
+    <string name="speed_note">شاشة السيارة تتابع السيارة الحقيقية: الطريق والعجلات والأشجار تتحرك بسرعة السيارة وتتوقف بتوقفها، والشمس والقمر في مكانهما الحقيقي، والمصابيح تشتغل مع المغرب. يقرأ ذلك موقع الهاتف طالما شاشة السيارة مفتوحة.</string>
+    <string name="speed_live">متابعة السيارة الحقيقية</string>
+    <string name="speed_now">السرعة الآن</string>
+    <string name="speed_no_fix">لا يوجد موقع بعد</string>
+    <string name="speed_limit">الحد الأقصى (كم/س)</string>
+    <string name="speed_limit_hint">0 = بدون</string>
+    <string name="speed_beep">تنبيه صوتي عند التجاوز</string>
+    <string name="speed_enabled">شغّال</string>
+    <string name="speed_disabled">مقفول</string>
+    <string name="speed_permission">السماح بالموقع</string>
+    <string name="speed_app_settings">فتح إعدادات التطبيق</string>
     <string name="theme_mode_auto">تلقائي (السيارة والهاتف والوقت)</string>
     <string name="theme_mode_day">نهاري — ساطع لأشعة الشمس</string>
     <string name="theme_mode_night">ليلي — داكن</string>

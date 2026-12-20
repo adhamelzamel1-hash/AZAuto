@@ -1,0 +1,262 @@
+package org.adham.drivdeck;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.Locale;
+
+/**
+ * Phone-side control for the car screen that follows the real car: live speed, the limit sign and
+ * the tone. It also shows the speed the phone is reading right now, so the GPS can be checked
+ * before getting on the road.
+ */
+public final class CarSpeedActivity extends LocaleActivity {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable poll = new Runnable() {
+        @Override
+        public void run() {
+            showSpeed();
+            main.postDelayed(this, 1000L);
+        }
+    };
+
+    private TextView liveChip;
+    private TextView beepChip;
+    private TextView nowValue;
+    private EditText limitInput;
+    private Button permission;
+    private CarMotion motion;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackground(UiKit.appBackground(this));
+        scroll.setClipToPadding(false);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int padding = UiKit.dp(this, 16);
+        root.setPadding(padding, padding, padding, padding);
+        scroll.addView(root, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        root.addView(UiKit.header(this, getString(R.string.speed_title)));
+        TextView note = UiKit.muted(this, getString(R.string.speed_note));
+        note.setPadding(0, 0, 0, UiKit.dp(this, 14));
+        root.addView(note, UiKit.fullWidth(this));
+
+        LinearLayout card = UiKit.card(this);
+        liveChip = toggle(getString(R.string.speed_live),
+                () -> CarSpeedPrefs.live(this), on -> CarSpeedPrefs.setLive(this, on));
+        card.addView(liveChip, UiKit.fullWidth(this));
+        card.addView(UiKit.divider(this), UiKit.fullWidth(this));
+        card.addView(speedRow(), UiKit.fullWidth(this));
+        card.addView(UiKit.divider(this), UiKit.fullWidth(this));
+        card.addView(limitRow(), UiKit.fullWidth(this));
+        card.addView(UiKit.divider(this), UiKit.fullWidth(this));
+        beepChip = toggle(getString(R.string.speed_beep),
+                () -> CarSpeedPrefs.beep(this), on -> CarSpeedPrefs.setBeep(this, on));
+        card.addView(beepChip, UiKit.fullWidth(this));
+        root.addView(card, UiKit.fullWidth(this));
+
+        permission = UiKit.button(this, getString(R.string.speed_permission),
+                UiKit.ButtonStyle.SECONDARY);
+        permission.setOnClickListener(v -> requestPermissions(
+                new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 42));
+        LinearLayout.LayoutParams permissionParams = UiKit.fullWidth(this);
+        permissionParams.topMargin = UiKit.dp(this, 14);
+        root.addView(permission, permissionParams);
+
+        Button appSettings = UiKit.button(this, getString(R.string.speed_app_settings),
+                UiKit.ButtonStyle.GHOST);
+        appSettings.setOnClickListener(v -> openAppSettings());
+        LinearLayout.LayoutParams settingsParams = UiKit.fullWidth(this);
+        settingsParams.topMargin = UiKit.dp(this, 10);
+        root.addView(appSettings, settingsParams);
+
+        setContentView(scroll);
+        UiKit.applySystemBarInsets(scroll);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refresh();
+        if (CarMotion.available(this)) {
+            motion = new CarMotion(this);
+            motion.start();
+            main.postDelayed(poll, 600L);
+        }
+        showSpeed();
+    }
+
+    @Override
+    protected void onPause() {
+        main.removeCallbacks(poll);
+        if (motion != null) {
+            motion.stop();
+            motion = null;
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        refresh();
+    }
+
+    private void refresh() {
+        boolean live = CarSpeedPrefs.live(this);
+        label(liveChip, live);
+        label(beepChip, CarSpeedPrefs.beep(this));
+        permission.setVisibility(CarMotion.available(this) ? View.GONE : View.VISIBLE);
+    }
+
+    private void showSpeed() {
+        if (nowValue == null) {
+            return;
+        }
+        boolean fixed = motion != null && motion.hasFix();
+        nowValue.setText(fixed
+                ? String.format(Locale.US, "%.0f km/h", motion.kmh())
+                : getString(R.string.speed_no_fix));
+        nowValue.setTextColor(Theme.color(this,
+                fixed ? R.color.deck_accent : R.color.deck_muted));
+    }
+
+    /** The name on the left and a chip on the right that flips a switch when tapped. */
+    private TextView toggle(String label, java.util.function.BooleanSupplier current,
+                            java.util.function.Consumer<Boolean> set) {
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
+        TextView name = UiKit.text(this, label, 15,
+                Theme.color(this, R.color.deck_text), true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.addView(name, UiKit.weighted(this));
+        TextView chip = chip(current.getAsBoolean());
+        chip.setOnClickListener(v -> {
+            set.accept(!current.getAsBoolean());
+            refresh();
+        });
+        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipParams.setMarginStart(UiKit.dp(this, 10));
+        line.addView(chip, chipParams);
+        return chip;
+    }
+
+    private View speedRow() {
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
+        line.addView(UiKit.text(this, getString(R.string.speed_now), 15,
+                Theme.color(this, R.color.deck_text), true), UiKit.weighted(this));
+        nowValue = UiKit.text(this, getString(R.string.speed_no_fix), 14,
+                Theme.color(this, R.color.deck_muted), true);
+        line.addView(nowValue, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return line;
+    }
+
+    private View limitRow() {
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
+        TextView name = UiKit.text(this, getString(R.string.speed_limit), 15,
+                Theme.color(this, R.color.deck_text), true);
+        name.setSingleLine(true);
+        line.addView(name, UiKit.weighted(this));
+        limitInput = UiKit.input(this, getString(R.string.speed_limit_hint), false);
+        limitInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        limitInput.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.LengthFilter(3)});
+        int current = CarSpeedPrefs.limit(this);
+        limitInput.setText(current == 0 ? "" : String.valueOf(current));
+        limitInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                CarSpeedPrefs.setLimit(CarSpeedActivity.this, parseInt(s));
+            }
+        });
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
+                UiKit.dp(this, 92), ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputParams.setMarginStart(UiKit.dp(this, 10));
+        line.addView(limitInput, inputParams);
+        return line;
+    }
+
+    private static int parseInt(CharSequence text) {
+        try {
+            return Integer.parseInt(text.toString().trim());
+        } catch (NumberFormatException error) {
+            return 0;
+        }
+    }
+
+    private TextView chip(boolean on) {
+        int accent = Theme.color(this, R.color.deck_accent);
+        int tint = on ? accent : Theme.color(this, R.color.deck_muted);
+        TextView chip = UiKit.text(this,
+                getString(on ? R.string.speed_enabled : R.string.speed_disabled),
+                13, tint, on);
+        chip.setGravity(Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setMinHeight(UiKit.dp(this, 40));
+        chip.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 6),
+                UiKit.dp(this, 12), UiKit.dp(this, 6));
+        chip.setBackground(UiKit.ripple(
+                UiKit.withAlpha(tint, on ? 46 : 26),
+                Theme.color(this, R.color.deck_border), UiKit.dp(this, 12), tint,
+                UiKit.dp(this, 1)));
+        return chip;
+    }
+
+    private static void label(TextView chip, boolean on) {
+        int accent = chip.getContext().getColor(R.color.deck_accent);
+        int muted = chip.getContext().getColor(R.color.deck_muted);
+        int tint = on ? accent : muted;
+        chip.setText(on ? R.string.speed_enabled : R.string.speed_disabled);
+        chip.setTextColor(tint);
+        chip.setTypeface(null, on ? android.graphics.Typeface.BOLD
+                : android.graphics.Typeface.NORMAL);
+        chip.setBackground(UiKit.ripple(
+                UiKit.withAlpha(tint, on ? 46 : 26),
+                chip.getContext().getColor(R.color.deck_border),
+                UiKit.dp(chip.getContext(), 12), tint, UiKit.dp(chip.getContext(), 1)));
+    }
+
+    private void openAppSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (Exception error) {
+            // No settings screen on this device.
+        }
+    }
+}

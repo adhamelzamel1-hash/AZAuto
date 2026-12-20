@@ -60,6 +60,19 @@ public final class CarSceneView extends View {
     private static final double DUST_ONSET = 120;
     private static final double DUST_FULL = 500;
 
+    /**
+     * Road pixels per metre travelled, tuned so a real 100 km/h scrolls exactly the way the fixed
+     * cruise used to, which keeps the scene looking the same the moment live driving is switched on.
+     */
+    private static final float PX_PER_METRE = 126f / 27.8f;
+    private static final double CRUISE_KMH = 100.0;
+    /** Spacing of the roadside trees, and how much slower they move than the tarmac. */
+    private static final float TREE_SPACING = 74f;
+    private static final float TREE_PARALLAX = 0.62f;
+    private static final int SIGN_X = 424;
+    private static final int SIGN_Y = 34;
+    private static final int SIGN_RADIUS = 21;
+
     /** Passing surprises, so the stage is never the same drive twice. */
     private static final int NOTHING = 0;
     private static final int BIRDS = 1;
@@ -79,6 +92,7 @@ public final class CarSceneView extends View {
     private final Path ridge = new Path();
     private final Path wheel = new Path();
     private final Path beam = new Path();
+    private final Path disc = new Path();
 
     private long epoch = SystemClock.uptimeMillis();
     private int style = SUN;
@@ -103,6 +117,29 @@ public final class CarSceneView extends View {
     private float ambientSeed;
     private float ambientDir = 1f;
 
+    /** Reads the car's speed when the scene is following it instead of cruising. */
+    public interface SpeedSource {
+        double kmh();
+    }
+
+    /** Asked for a warning tone the moment the car is judged to be over its limit. */
+    public interface AlertListener {
+        void onBeep();
+    }
+
+    private SpeedSource speedSource;
+    private AlertListener alertListener;
+    private boolean beepEnabled;
+    private boolean live;
+    private float travel;
+    private long lastFrameAt;
+    private double shownKmh = CRUISE_KMH;
+    private int speedLimit;
+    private boolean showSpeed;
+    private boolean overLimit;
+    private double sceneLongitude = Double.NaN;
+    private final SpeedAlert alert = new SpeedAlert();
+
     public CarSceneView(Context context) {
         super(context);
         scheduleAmbient();
@@ -110,11 +147,13 @@ public final class CarSceneView extends View {
 
     /**
      * Chooses the sky from a WMO weather code, whether it is daytime and the airborne dust.
-     * The latitude puts the sun and the moon on the arc their real rising and setting describe.
+     * The place puts the sun and the moon where they really are, if the scene is following the car.
      */
-    public void setWeather(int code, boolean isDay, double dust, double latitude) {
+    public void setWeather(int code, boolean isDay, double dust, double latitude,
+                           double longitude) {
         daytime = isDay;
         sceneLatitude = latitude;
+        sceneLongitude = longitude;
         dustLevel = (float) Math.max(0, Math.min(1,
                 (dust - DUST_ONSET) / (DUST_FULL - DUST_ONSET)));
         int next = styleFor(code, isDay, dust);
@@ -130,6 +169,37 @@ public final class CarSceneView extends View {
     /** Stops the frame loop while the head unit is showing another screen. */
     public void setAnimated(boolean animated) {
         animate = animated;
+        lastFrameAt = 0;
+        invalidate();
+    }
+
+    /**
+     * Turns the scene onto the real car: the road, the wheels and the trees move by the metres the
+     * car has covered, the sky is placed by the actual sun, and the lamps come on at dusk.
+     */
+    public void setLive(boolean live, SpeedSource source) {
+        this.live = live;
+        this.speedSource = source;
+        this.lastFrameAt = 0;
+        if (!live) {
+            alert.reset();
+            overLimit = false;
+        }
+        invalidate();
+    }
+
+    /** Where the warning tone goes when the limit is crossed. */
+    public void setAlertListener(AlertListener listener) {
+        alertListener = listener;
+    }
+
+    /** The limit plate and the speed readout, and whether passing the limit may make a noise. */
+    public void setSpeed(int limitKmh, boolean readout, boolean beep) {
+        speedLimit = limitKmh;
+        showSpeed = readout;
+        beepEnabled = beep;
+        alert.reset();
+        overLimit = false;
         invalidate();
     }
 
@@ -162,9 +232,33 @@ public final class CarSceneView extends View {
         canvas.translate((getWidth() - STAGE_WIDTH * scale) / 2f,
                 (getHeight() - STAGE_HEIGHT * scale) / 2f);
         canvas.scale(scale, scale);
+        advance();
         drawScene(canvas, animate ? (SystemClock.uptimeMillis() - epoch) * 0.001f : 0f);
         if (animate && isShown()) {
             postInvalidateDelayed(FRAME_DELAY_MS);
+        }
+    }
+
+    /**
+     * Meters the car has covered since the scene started. With live driving on, this is the real
+     * speed integrated, so everything bolted to the road stops the moment the car does.
+     */
+    private void advance() {
+        long now = SystemClock.uptimeMillis();
+        float dt = lastFrameAt == 0 ? 0f : Math.min(0.25f, (now - lastFrameAt) * 0.001f);
+        lastFrameAt = now;
+        if (!animate) {
+            return;
+        }
+        double kmh = live && speedSource != null ? speedSource.kmh() : CRUISE_KMH;
+        shownKmh = kmh;
+        travel += (float) (kmh / 3.6) * PX_PER_METRE * dt;
+        if (live) {
+            boolean beep = alert.update(kmh, speedLimit, now);
+            overLimit = alert.isOver();
+            if (beep && beepEnabled && alertListener != null) {
+                alertListener.onBeep();
+            }
         }
     }
 
@@ -176,10 +270,11 @@ public final class CarSceneView extends View {
         drawClouds(canvas, t);
         drawSkyTravellers(canvas, t);
         drawRidges(canvas);
+        drawTrees(canvas);
         drawDust(canvas, t);
         drawFog(canvas, t);
-        drawRoad(canvas, t);
-        drawCar(canvas, t);
+        drawRoad(canvas);
+        drawCar(canvas);
         if (lampsOn()) {
             drawLamps(canvas);
         }
@@ -187,6 +282,7 @@ public final class CarSceneView extends View {
         drawFall(canvas, t);
         drawRoadside(canvas, t);
         drawLightning(canvas, t);
+        drawSpeedSign(canvas, t);
         canvas.restore();
     }
 
@@ -210,17 +306,52 @@ public final class CarSceneView extends View {
         }
         float arc = arcProgress();
         float lift = (float) Math.sin(arc * Math.PI);
+        float radius = style == SUN ? 26 : 14;
+        SkyPosition.Body body = live && !Double.isNaN(sceneLatitude)
+                && !Double.isNaN(sceneLongitude) ? currentLuminary() : null;
+        if (body != null && body.altitude > 0) {
+            arc = (float) body.crossing();
+            lift = (float) Math.sin(Math.toRadians(Math.min(90, body.altitude)));
+        }
         float x = LUMINARY_RIGHT - LUMINARY_SPAN * arc;
         float y = ARC_BASE - ARC_LIFT * lift;
         // Fading at both horizon ends hides the moment the next crossing starts.
         int glow = (int) (255 * Math.min(1f, lift * 1.8f));
-        float radius = style == SUN ? 26 : 14;
         paint.setColor(argb(glow, style == SUN ? 0xffedbf : 0xc9edff));
         canvas.drawCircle(x, y, radius, paint);
         if (style == NIGHT) {
-            paint.setColor(argb(glow, 0x263c64));
-            canvas.drawCircle(x - 6, y - 4, 12, paint);
+            if (body != null) {
+                drawMoonPhase(canvas, x, y, radius, glow, body);
+            } else {
+                paint.setColor(argb(glow, 0x263c64));
+                canvas.drawCircle(x - 6, y - 4, 12, paint);
+            }
         }
+    }
+
+    /** The sun by day and the moon by night, at the place and moment the scene is showing. */
+    private SkyPosition.Body currentLuminary() {
+        long now = System.currentTimeMillis();
+        return style == NIGHT
+                ? SkyPosition.moon(now, sceneLatitude, sceneLongitude)
+                : SkyPosition.sun(now, sceneLatitude, sceneLongitude);
+    }
+
+    /**
+     * The unlit half of the moon, swung to the side the sun is not on. A full moon gets no shadow
+     * at all and a new one is barely a disc, which is what the sky actually shows.
+     */
+    private void drawMoonPhase(Canvas canvas, float x, float y, float radius, int glow,
+                               SkyPosition.Body moon) {
+        float shift = radius * 2 * (float) moon.illumination;
+        float centre = x + (moon.waxing ? radius - shift : shift - radius);
+        disc.reset();
+        disc.addCircle(x, y, radius, Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(disc);
+        paint.setColor(argb(glow, 0x1b2a44));
+        canvas.drawCircle(centre, y, radius, paint);
+        canvas.restore();
     }
 
     /**
@@ -575,20 +706,98 @@ public final class CarSceneView extends View {
         }
     }
 
-    private void drawRoad(Canvas canvas, float t) {
+    /** The verge slides past at its own rate, so the trees move with the car and stop with it. */
+    private void drawTrees(Canvas canvas) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(daytime ? 0xff274234 : 0xff13202e);
+        drawTreeRow(canvas, 160f, 0.55f, 96f, TREE_PARALLAX * 0.7f, 0);
+        drawTreeRow(canvas, 168f, 0.95f, TREE_SPACING, TREE_PARALLAX, 1);
+    }
+
+    private void drawTreeRow(Canvas canvas, float base, float scale, float spacing,
+                             float parallax, int salt) {
+        float shift = travel * parallax;
+        int first = (int) Math.floor(shift / spacing) - 1;
+        int across = (int) (STAGE_WIDTH / spacing) + 3;
+        for (int i = 0; i < across; i++) {
+            int index = first + i;
+            float x = index * spacing - shift;
+            if (x < -30 || x > STAGE_WIDTH + 30) {
+                continue;
+            }
+            float height = 46 * scale * (0.65f + 0.5f * seeded(index, salt));
+            float trunk = 3.4f * scale;
+            float crown = 17 * scale * (0.75f + 0.4f * seeded(index, salt + 2));
+            canvas.drawRect(x - trunk / 2, base - height * 0.42f, x + trunk / 2, base, paint);
+            canvas.drawOval(x - crown, base - height, x + crown, base - height * 0.3f, paint);
+        }
+    }
+
+    /** Same tree every time it comes round, so a row does not shuffle as it scrolls. */
+    private static float seeded(int index, int salt) {
+        int hash = index * 374761393 + salt * 668265263;
+        hash = (hash ^ (hash >>> 13)) * 1274126177;
+        return ((hash ^ (hash >>> 16)) & 0x7fffffff) / (float) 0x7fffffff;
+    }
+
+    /**
+     * The limit plate and the speed the car is doing. Crossing the limit turns the sign red and
+     * makes it breathe, which reads at a glance without covering the road ahead.
+     */
+    private void drawSpeedSign(Canvas canvas, float t) {
+        if (!live || (speedLimit <= 0 && !showSpeed)) {
+            return;
+        }
+        boolean red = overLimit;
+        if (speedLimit > 0) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(red ? argb(0xff, 0xd8382c) : 0xfff6f7fa);
+            canvas.drawCircle(SIGN_X, SIGN_Y, SIGN_RADIUS, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(red ? 3f : 5f);
+            paint.setColor(red ? 0xffffffff : 0xffd0342a);
+            canvas.drawCircle(SIGN_X, SIGN_Y, SIGN_RADIUS - (red ? 1.5f : 2.5f), paint);
+            if (red) {
+                float pulse = 0.35f + 0.65f * Math.abs((float) Math.sin(t * 4.5f));
+                paint.setStrokeWidth(2f);
+                paint.setColor(argb((int) (180 * pulse), 0xff6a5a));
+                canvas.drawCircle(SIGN_X, SIGN_Y, SIGN_RADIUS + 4f + 3f * pulse, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(15f);
+            paint.setColor(red ? 0xffffffff : 0xff16202e);
+            canvas.drawText(String.valueOf(speedLimit), SIGN_X, SIGN_Y + 5.4f, paint);
+        }
+        if (!showSpeed) {
+            return;
+        }
+        String label = Math.round(shownKmh) + " km/h";
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextSize(13f);
+        paint.setTextAlign(Paint.Align.CENTER);
+        float half = paint.measureText(label) / 2 + 7;
+        float plateY = speedLimit > 0 ? SIGN_Y + SIGN_RADIUS + 13 : SIGN_Y;
+        paint.setColor(argb(red ? 0xe6 : 0xb3, 0x0b1524));
+        canvas.drawRoundRect(SIGN_X - half, plateY - 10, SIGN_X + half, plateY + 10, 8f, 8f, paint);
+        paint.setColor(red ? 0xffffd7d2 : 0xffe8f0fb);
+        canvas.drawText(label, SIGN_X, plateY + 4.6f, paint);
+    }
+
+    private void drawRoad(Canvas canvas) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(ROAD);
         canvas.drawRect(0, 164, STAGE_WIDTH, STAGE_HEIGHT, paint);
         paint.setColor(ROAD_EDGE);
         canvas.drawRect(0, 165, STAGE_WIDTH, 167, paint);
-        float offset = (t * 126) % 130;
+        float offset = travel % 130;
         for (int i = -1; i < 5; i++) {
             canvas.drawRect(i * 130 + offset, 204, i * 130 + offset + 68, 207, paint);
         }
     }
 
     /** The car holds one spot on the stage; only the road and the rims move. */
-    private void drawCar(Canvas canvas, float t) {
+    private void drawCar(Canvas canvas) {
         Bitmap atlas = atlas();
         if (atlas == null) {
             return;
@@ -613,7 +822,7 @@ public final class CarSceneView extends View {
             wheel.reset();
             wheel.addCircle(cx, WHEEL_Y, WHEEL_RADIUS, Path.Direction.CW);
             canvas.clipPath(wheel);
-            canvas.rotate(-t * 126 / (87 * CAR_SCALE) * 57.29578f, cx, WHEEL_Y);
+            canvas.rotate(-travel / (87 * CAR_SCALE) * 57.29578f, cx, WHEEL_Y);
             canvas.drawBitmap(atlas, 0, 0, paint);
             canvas.restore();
         }
@@ -622,7 +831,16 @@ public final class CarSceneView extends View {
 
     /** Night, fog, storms and heavy dust: the lamps come on whenever the road is hard to see. */
     private boolean lampsOn() {
-        return !daytime || style == STORM || style == FOG || (style == DUST && dustLevel > 0.4f);
+        return !daytime || style == STORM || style == FOG || (style == DUST && dustLevel > 0.4f)
+                || (live && sunAltitude() < SkyPosition.LAMPS_AT);
+    }
+
+    /** The real sun height, so the beams start at dusk rather than when the clock says night. */
+    private double sunAltitude() {
+        if (Double.isNaN(sceneLatitude) || Double.isNaN(sceneLongitude)) {
+            return 90;
+        }
+        return SkyPosition.sun(System.currentTimeMillis(), sceneLatitude, sceneLongitude).altitude;
     }
 
     /** The front cluster throws a cone onto the tarmac ahead; the rear one glows red behind. */

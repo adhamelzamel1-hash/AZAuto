@@ -53,6 +53,14 @@ public final class CarHomeCardsActivity extends LocaleActivity {
         arrangeParams.topMargin = UiKit.dp(this, 16);
         root.addView(arrange, arrangeParams);
 
+        Button driving = UiKit.button(this, getString(R.string.speed_open),
+                UiKit.ButtonStyle.SECONDARY);
+        driving.setOnClickListener(v -> startActivity(new Intent(this,
+                CarSpeedActivity.class)));
+        LinearLayout.LayoutParams drivingParams = UiKit.fullWidth(this);
+        drivingParams.topMargin = UiKit.dp(this, 10);
+        root.addView(driving, drivingParams);
+
         setContentView(scroll);
         UiKit.applySystemBarInsets(scroll);
         prefs = getSharedPreferences(CarHomeCards.PREFS, MODE_PRIVATE);
