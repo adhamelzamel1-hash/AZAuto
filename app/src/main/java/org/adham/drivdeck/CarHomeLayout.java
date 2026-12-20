@@ -82,6 +82,25 @@ public final class CarHomeLayout {
         editor.apply();
     }
 
+    /** Every block as one board, indexed the way {@link #BLOCKS} is. */
+    public static int[][] board(Context context) {
+        int[][] board = new int[BLOCKS.length][];
+        for (int i = 0; i < BLOCKS.length; i++) {
+            board[i] = rect(context, BLOCKS[i]);
+        }
+        return board;
+    }
+
+    public static void setBoard(Context context, int[][] board) {
+        SharedPreferences.Editor editor = preferences(context).edit();
+        for (int i = 0; i < BLOCKS.length && i < board.length; i++) {
+            if (board[i] != null) {
+                editor.putString(BLOCKS[i], encode(clamp(i, board[i])));
+            }
+        }
+        editor.apply();
+    }
+
     /** True when two blocks cover the same cell, which the editor refuses to save. */
     public static boolean collides(int[] a, int[] b) {
         return a[0] < b[0] + b[2] && b[0] < a[0] + a[2]
@@ -95,11 +114,6 @@ public final class CarHomeLayout {
             }
         }
         return false;
-    }
-
-    /** Mirrors a column for right-to-left screens, keeping the width where it is. */
-    public static int mirrorX(int x, int width) {
-        return COLS - x - width;
     }
 
     /** What a drag on the editor does to a block. */
@@ -136,6 +150,109 @@ public final class CarHomeLayout {
 
     static int[] defaultRect(int index) {
         return DEFAULT_RECTS[index].clone();
+    }
+
+    /**
+     * Slides a block across the board. Null when the neighbour it would land on is still there.
+     */
+    static int[][] slide(int index, int[][] board, int dx, int dy) {
+        int[][] next = copyOf(board);
+        int[] moved = dragged(index, next[index], dx, dy, DRAG_MOVE, others(next, index));
+        if (moved == null) {
+            return null;
+        }
+        next[index] = moved;
+        return next;
+    }
+
+    /**
+     * Pulls one border of a block and takes the neighbours leaning on that border with it, which is
+     * what makes a tiled grid resizable at all: the block grows by exactly what the next one gives
+     * up, and shrinking one hands the space back. Null when the border cannot reach that far.
+     */
+    static int[][] stretch(int index, int[][] board, int dx, int dy, int mode) {
+        int[][] next = copyOf(board);
+        int[] block = next[index];
+        if (block == null) {
+            return null;
+        }
+        if (mode != DRAG_HEIGHT) {
+            int from = block[0] + block[2];
+            int to = Math.max(block[0] + MIN_SIZE[index][0], Math.min(COLS, from + dx));
+            if (!push(next, index, from, to, true)) {
+                return null;
+            }
+            block[2] = to - block[0];
+        }
+        if (mode != DRAG_WIDTH) {
+            int from = block[1] + block[3];
+            int to = Math.max(block[1] + MIN_SIZE[index][1], Math.min(ROWS, from + dy));
+            if (!push(next, index, from, to, false)) {
+                return null;
+            }
+            block[3] = to - block[1];
+        }
+        return next;
+    }
+
+    /**
+     * Moves every block that rests on the border to the border's new place. A block that would fall
+     * under its own minimum refuses the drag, so the finger simply stops there.
+     */
+    private static boolean push(int[][] board, int index, int from, int to, boolean vertical) {
+        if (from == to) {
+            return true;
+        }
+        int[] block = board[index];
+        int lo = vertical ? block[1] : block[0];
+        int hi = lo + (vertical ? block[3] : block[2]);
+        int low = Math.min(from, to);
+        int high = Math.max(from, to);
+        for (int i = 0; i < board.length; i++) {
+            if (i == index || board[i] == null) {
+                continue;
+            }
+            int[] other = board[i];
+            int otherLo = vertical ? other[1] : other[0];
+            int otherHi = otherLo + (vertical ? other[3] : other[2]);
+            if (otherLo >= hi || lo >= otherHi) {
+                continue;                       // alongside it, never on this border
+            }
+            int start = vertical ? other[0] : other[1];
+            int end = start + (vertical ? other[2] : other[3]);
+            if (start < low || start > high) {
+                continue;
+            }
+            int min = vertical ? MIN_SIZE[i][0] : MIN_SIZE[i][1];
+            if (to > end - min) {
+                return false;
+            }
+            if (vertical) {
+                other[0] = to;
+                other[2] = end - to;
+            } else {
+                other[1] = to;
+                other[3] = end - to;
+            }
+        }
+        return true;
+    }
+
+    static int[][] copyOf(int[][] board) {
+        int[][] out = new int[board.length][];
+        for (int i = 0; i < board.length; i++) {
+            out[i] = board[i] == null ? null : board[i].clone();
+        }
+        return out;
+    }
+
+    /** The board minus one block, which is what a drag has to leave alone. */
+    static int[][] others(int[][] board, int index) {
+        int[][] out = new int[board.length][];
+        for (int i = 0; i < board.length; i++) {
+            out[i] = i == index ? null : board[i];
+        }
+        return out;
     }
 
     static int[] clamp(int index, int[] rect) {

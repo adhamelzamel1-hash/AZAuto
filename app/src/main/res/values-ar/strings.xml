@@ -354,7 +354,8 @@
     <string name="home_card_showing">ظاهرة</string>
     <string name="home_card_hidden">مخفية</string>
     <string name="car_home_layout_title">ترتيب شاشة السيارة</string>
-    <string name="car_home_layout_note">اضغط على بطاقة لتحديدها، ثم اسحبها إلى المكان الذي تريده، واسحب زاويتها لتغيير حجمها. تتبعها السيارة فور رفع إصبعك.</string>
+    <string name="car_home_layout_note">اضغط على بطاقة لتحديدها، ثم اسحبها إلى المكان الذي تريده، واسحب زاويتها أو حافتها لتغيير حجمها فتُفسح لها البطاقة المجاورة المكان. ويمكنك إخفاء أي بطاقة من نفس الشاشة. تتبعها السيارة فور رفع إصبعك.</string>
+    <string name="car_home_shown_title">إظهار البطاقات أو إخفاؤها</string>
     <string name="car_home_layout_off">هذا الترتيب محفوظ لكنه غير مطبّق على السيارة بعد. اضغط «استخدام تخطيطي» لعرضه.</string>
     <string name="car_home_layout_reset">العودة إلى التخطيط الافتراضي</string>
     <string name="car_home_layout_apply">استخدام تخطيطي</string>

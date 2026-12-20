@@ -315,7 +315,7 @@ public final class MainActivity extends LocaleActivity {
         LinearLayout cards = UiKit.tileColumn(this, "▤", getString(R.string.home_cards_open),
                 Theme.color(this, R.color.deck_accent));
         cards.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, CarHomeCardsActivity.class)));
+                new android.content.Intent(this, CarHomeLayoutActivity.class)));
         LinearLayout updates = UiKit.tileColumn(this, "↻", getString(R.string.updates_open),
                 Theme.color(this, R.color.deck_amber));
         updates.setOnClickListener(v -> startActivity(

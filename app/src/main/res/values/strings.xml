@@ -354,7 +354,8 @@
     <string name="home_card_showing">Showing</string>
     <string name="home_card_hidden">Hidden</string>
     <string name="car_home_layout_title">Arrange the car screen</string>
-    <string name="car_home_layout_note">Tap a block to pick it, drag it where you want it, then pull its corner to resize. The car follows the moment you let go.</string>
+    <string name="car_home_layout_note">Tap a block to pick it, drag it where you want it, then pull its corner or edge to resize it: the neighbour on that side gives way. Hide a card from the same screen. The car follows the moment you let go.</string>
+    <string name="car_home_shown_title">Show or hide a card</string>
     <string name="car_home_layout_off">This arrangement is saved but not on the car yet. Press Use my arrangement to put it up.</string>
     <string name="car_home_layout_reset">Back to the default layout</string>
     <string name="car_home_layout_apply">Use my arrangement</string>

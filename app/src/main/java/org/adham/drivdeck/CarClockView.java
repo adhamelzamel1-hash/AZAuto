@@ -181,8 +181,16 @@ public final class CarClockView extends View {
         editor.apply();
     }
 
-    public static String[] facesFor(int style) {
-        return style == STYLE_DIGITAL ? DIGITAL_FACES : ANALOG_FACES;
+    /**
+     * Hiding the clock touches only the visibility key, so the face it had before comes back when
+     * the arrangement screen shows it again.
+     */
+    public static void setVisible(Context context, boolean visible) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_VISIBLE, visible).apply();
+    }
+
+    public static String[] facesFor(int style) {        return style == STYLE_DIGITAL ? DIGITAL_FACES : ANALOG_FACES;
     }
 
     public static int faceIndex(Context context, int style) {

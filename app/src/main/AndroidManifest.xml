@@ -98,11 +98,6 @@
             android:screenOrientation="portrait" />
 
         <activity
-            android:name=".CarHomeCardsActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-
-        <activity
             android:name=".CarHomeLayoutActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

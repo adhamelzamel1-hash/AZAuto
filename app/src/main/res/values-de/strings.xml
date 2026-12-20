@@ -354,7 +354,8 @@
     <string name="home_card_showing">Sichtbar</string>
     <string name="home_card_hidden">Ausgeblendet</string>
     <string name="car_home_layout_title">Auto-Bildschirm anordnen</string>
-    <string name="car_home_layout_note">Tippe einen Block an, ziehe ihn wohin du willst und ziehe an seiner Ecke für die Größe. Das Auto folgt sofort beim Loslassen.</string>
+    <string name="car_home_layout_note">Tippe einen Block an, ziehe ihn wohin du willst und ziehe an Ecke oder Kante für die Größe; der Nachbar gibt nach. Karten blendest du auf demselben Bildschirm aus. Das Auto folgt sofort beim Loslassen.</string>
+    <string name="car_home_shown_title">Karten ein- oder ausblenden</string>
     <string name="car_home_layout_off">Diese Anordnung ist gespeichert, aber noch nicht im Auto. Tippe auf Meine Anordnung verwenden.</string>
     <string name="car_home_layout_reset">Zurück zur Standardanordnung</string>
     <string name="car_home_layout_apply">Meine Anordnung verwenden</string>

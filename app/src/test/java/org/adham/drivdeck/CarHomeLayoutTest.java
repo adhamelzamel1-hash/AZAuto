@@ -63,14 +63,6 @@ public class CarHomeLayoutTest {
     }
 
     @Test
-    public void mirrorKeepsWidthAndSwapsSides() {
-        int[] hero = CarHomeLayout.defaultRect(2);
-        int[] clock = CarHomeLayout.defaultRect(3);
-        assertEquals(11, CarHomeLayout.mirrorX(hero[0], hero[2]));
-        assertEquals(0, CarHomeLayout.mirrorX(clock[0], clock[2]));
-    }
-
-    @Test
     public void unknownBlockHasNoIndex() {
         assertEquals(-1, CarHomeLayout.indexFor("nowhere"));
         assertEquals(0, CarHomeLayout.indexFor(CarHomeLayout.WEATHER));
@@ -134,5 +126,90 @@ public class CarHomeLayoutTest {
         assertArrayEquals(new int[]{5, 1, 13, 11},
                 CarHomeLayout.dragged(hero, CarHomeLayout.defaultRect(hero),
                         5, 0, CarHomeLayout.DRAG_MOVE, weatherOnly));
+    }
+
+    @Test
+    public void aDefaultBoardFillsTheGrid() {
+        int area = 0;
+        int[][] board = new int[CarHomeLayout.BLOCKS.length][];
+        for (int i = 0; i < board.length; i++) {
+            board[i] = CarHomeLayout.defaultRect(i);
+            area += board[i][2] * board[i][3];
+        }
+        assertEquals(CarHomeLayout.COLS * CarHomeLayout.ROWS, area);
+    }
+
+    @Test
+    public void growingABorderTakesWidthFromTheNeighbour() {
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        int[][] next = CarHomeLayout.stretch(hero, defaultBoard(),
+                2, 0, CarHomeLayout.DRAG_WIDTH);
+        assertArrayEquals(new int[]{0, 1, 15, 11}, next[hero]);
+        assertArrayEquals(new int[]{15, 1, 9, 11},
+                next[CarHomeLayout.indexFor(CarHomeLayout.CLOCK)]);
+    }
+
+    @Test
+    public void shrinkingABorderHandsTheWidthBack() {
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        int[][] next = CarHomeLayout.stretch(hero, defaultBoard(),
+                -3, 0, CarHomeLayout.DRAG_WIDTH);
+        assertArrayEquals(new int[]{0, 1, 10, 11}, next[hero]);
+        assertArrayEquals(new int[]{10, 1, 14, 11},
+                next[CarHomeLayout.indexFor(CarHomeLayout.CLOCK)]);
+    }
+
+    @Test
+    public void aBorderStopsWhereTheNeighbourRunsOutOfRoom() {
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        // The clock may not go under its own four columns, so the hero cannot reach column 24.
+        assertNull(CarHomeLayout.stretch(hero, defaultBoard(),
+                20, 0, CarHomeLayout.DRAG_WIDTH));
+        int[][] fits = CarHomeLayout.stretch(hero, defaultBoard(),
+                7, 0, CarHomeLayout.DRAG_WIDTH);
+        assertArrayEquals(new int[]{0, 1, 20, 11}, fits[hero]);
+        assertArrayEquals(new int[]{20, 1, 4, 11},
+                fits[CarHomeLayout.indexFor(CarHomeLayout.CLOCK)]);
+    }
+
+    @Test
+    public void aStripGrowsDownByPushingTheRowBelow() {
+        int weather = CarHomeLayout.indexFor(CarHomeLayout.WEATHER);
+        int[][] next = CarHomeLayout.stretch(weather, defaultBoard(),
+                0, 1, CarHomeLayout.DRAG_HEIGHT);
+        assertArrayEquals(new int[]{0, 0, 5, 2}, next[weather]);
+        assertArrayEquals(new int[]{0, 2, 13, 10},
+                next[CarHomeLayout.indexFor(CarHomeLayout.HERO)]);
+    }
+
+    @Test
+    public void stretchLeavesTheBoardWithoutOverlaps() {
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        int[][] next = CarHomeLayout.stretch(hero, defaultBoard(),
+                -4, -2, CarHomeLayout.DRAG_GROW);
+        for (int i = 0; i < next.length; i++) {
+            for (int j = i + 1; j < next.length; j++) {
+                assertFalse("blocks " + i + " and " + j + " overlap",
+                        CarHomeLayout.collides(next[i], next[j]));
+            }
+        }
+    }
+
+    @Test
+    public void slideMovesABlockOnlyIntoFreeCells() {
+        int hero = CarHomeLayout.indexFor(CarHomeLayout.HERO);
+        assertNull(CarHomeLayout.slide(hero, defaultBoard(), 0, -1));
+        int[][] shorter = CarHomeLayout.stretch(hero, defaultBoard(),
+                0, -2, CarHomeLayout.DRAG_HEIGHT);
+        int[][] moved = CarHomeLayout.slide(hero, shorter, 0, 2);
+        assertArrayEquals(new int[]{0, 3, 13, 9}, moved[hero]);
+    }
+
+    private static int[][] defaultBoard() {
+        int[][] board = new int[CarHomeLayout.BLOCKS.length][];
+        for (int i = 0; i < board.length; i++) {
+            board[i] = CarHomeLayout.defaultRect(i);
+        }
+        return board;
     }
 }
