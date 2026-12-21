@@ -81,7 +81,19 @@ public final class CarDisplayDraftTest {
 
     @Test
     public void with_nothing_stored_every_key_has_to_be_written() {
-        assertEquals(11, new CarDisplayDraft().changedKeys(null).size());
+        assertEquals(12, new CarDisplayDraft().changedKeys(null).size());
+    }
+
+    @Test
+    public void the_clock_format_is_its_own_key() {
+        CarDisplayDraft stored = new CarDisplayDraft();
+        CarDisplayDraft draft = new CarDisplayDraft();
+        draft.clockFormat = CarDisplayPrefs.CLOCK_24;
+        assertEquals(List.of(CarDisplayDraft.CLOCK_FORMAT), draft.changedKeys(stored));
+        draft.clockFormat = CarDisplayPrefs.CLOCK_12;
+        assertEquals(List.of(CarDisplayDraft.CLOCK_FORMAT), draft.changedKeys(stored));
+        draft.clockFormat = CarDisplayPrefs.CLOCK_SYSTEM;
+        assertTrue(draft.changedKeys(stored).isEmpty());
     }
 
     @Test

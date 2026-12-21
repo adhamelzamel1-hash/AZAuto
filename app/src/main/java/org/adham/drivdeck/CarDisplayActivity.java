@@ -367,6 +367,7 @@ public final class CarDisplayActivity extends LocaleActivity {
         parts.clockCard.setVisibility(
                 draft.clockStyle == CarClockView.STYLE_HIDDEN ? View.INVISIBLE : View.VISIBLE);
         parts.clock.previewStyle(draft.clockStyle);
+        parts.clock.previewClockFormat(draft.clockFormat);
         parts.clock.setLiveSensors(false);
         fillWeather();
         fillTicker();
@@ -528,6 +529,15 @@ public final class CarDisplayActivity extends LocaleActivity {
                     draft.clockStyle = picked;
                     changed(false);
                 }).row, 8);
+        add(card, caption(getString(R.string.car_display_clock_format)), 12);
+        add(card, chips(new String[]{getString(R.string.car_display_clock_format_system),
+                getString(R.string.car_display_clock_format_12),
+                getString(R.string.car_display_clock_format_24)},
+                clockFormatIndex(draft.clockFormat), picked -> {
+                    draft.clockFormat = picked == 1 ? CarDisplayPrefs.CLOCK_12
+                            : picked == 2 ? CarDisplayPrefs.CLOCK_24 : CarDisplayPrefs.CLOCK_SYSTEM;
+                    changed(false);
+                }).row, 4);
         Button faces = UiKit.button(this, getString(R.string.car_display_open_clock),
                 UiKit.ButtonStyle.SECONDARY);
         faces.setOnClickListener(v -> startActivity(
@@ -911,6 +921,16 @@ public final class CarDisplayActivity extends LocaleActivity {
 
     private static int percent(float scale) {
         return Math.round(scale * 100f);
+    }
+
+    private static int clockFormatIndex(String format) {
+        if (CarDisplayPrefs.CLOCK_12.equals(format)) {
+            return 1;
+        }
+        if (CarDisplayPrefs.CLOCK_24.equals(format)) {
+            return 2;
+        }
+        return 0;
     }
 
     /** A number the person did not touch, put back the way the draft already has it. */

@@ -23,6 +23,7 @@ final class CarDisplayDraft {
     static final String TICKER_STYLE = "ticker_style";
     static final String STARTUP = "startup";
     static final String RESTORE = "restore";
+    static final String CLOCK_FORMAT = "clock_format";
 
     boolean showWeather = true;
     boolean showTicker = true;
@@ -35,6 +36,7 @@ final class CarDisplayDraft {
     NewsSettings.Ticker ticker;
     String startupDestination = CarDisplayPrefs.HOME;
     boolean restorePrevious;
+    String clockFormat = CarDisplayPrefs.CLOCK_SYSTEM;
 
     /** Exactly what the head unit is following right now. */
     static CarDisplayDraft capture(Context context) {
@@ -50,6 +52,7 @@ final class CarDisplayDraft {
         draft.ticker = NewsSettings.ticker(context);
         draft.startupDestination = CarDisplayPrefs.startupDestination(context);
         draft.restorePrevious = CarDisplayPrefs.restorePrevious(context);
+        draft.clockFormat = CarDisplayPrefs.clockFormat(context);
         return draft;
     }
 
@@ -71,6 +74,7 @@ final class CarDisplayDraft {
             changed.add(TICKER_STYLE);
             changed.add(STARTUP);
             changed.add(RESTORE);
+            changed.add(CLOCK_FORMAT);
             return changed;
         }
         if (showWeather != before.showWeather) {
@@ -106,6 +110,9 @@ final class CarDisplayDraft {
         if (restorePrevious != before.restorePrevious) {
             changed.add(RESTORE);
         }
+        if (!clockFormat.equals(before.clockFormat)) {
+            changed.add(CLOCK_FORMAT);
+        }
         return changed;
     }
 
@@ -134,6 +141,8 @@ final class CarDisplayDraft {
                 CarDisplayPrefs.setStartupDestination(context, startupDestination);
             } else if (RESTORE.equals(key)) {
                 CarDisplayPrefs.setRestorePrevious(context, restorePrevious);
+            } else if (CLOCK_FORMAT.equals(key)) {
+                CarDisplayPrefs.setClockFormat(context, clockFormat);
             }
         }
     }

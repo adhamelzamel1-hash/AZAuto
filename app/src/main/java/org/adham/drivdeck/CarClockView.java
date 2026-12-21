@@ -65,6 +65,8 @@ public final class CarClockView extends View {
     private int theme;
     private boolean ticking;
     private boolean twentyFour;
+    /** Set only by the preview: a clock format that has been chosen but not saved yet. */
+    private Boolean previewTwentyFour;
     /** Off in the phone preview, which draws the dial without asking the sensors anything. */
     private boolean liveSensors = true;
 
@@ -86,7 +88,7 @@ public final class CarClockView extends View {
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         migrate(prefs);
         steps = new StepTracker(context, this::postInvalidate);
-        twentyFour = DateFormat.is24HourFormat(context);
+        twentyFour = CarDisplayPrefs.use24Hour(context);
         analog = prefs.getBoolean(KEY_ANALOG, true);
         analogFace = Math.floorMod(prefs.getInt(KEY_ANALOG_FACE, 0), ANALOG_FACE_COUNT);
         digitalFace = Math.floorMod(prefs.getInt(KEY_DIGITAL_FACE, 0), DIGITAL_FACE_COUNT);
@@ -137,7 +139,7 @@ public final class CarClockView extends View {
 
     private void reload() {
         migrate(prefs);
-        twentyFour = DateFormat.is24HourFormat(getContext());
+        twentyFour = CarDisplayPrefs.use24Hour(getContext());
         analog = prefs.getBoolean(KEY_ANALOG, true);
         analogFace = Math.floorMod(prefs.getInt(KEY_ANALOG_FACE, 0), ANALOG_FACE_COUNT);
         digitalFace = Math.floorMod(prefs.getInt(KEY_DIGITAL_FACE, 0), DIGITAL_FACE_COUNT);
@@ -234,6 +236,18 @@ public final class CarClockView extends View {
         }
     }
 
+    /** Draws the dial in a format that has only been chosen, for the dashboard preview. */
+    public void previewClockFormat(String format) {
+        if (CarDisplayPrefs.CLOCK_12.equals(format)) {
+            previewTwentyFour = Boolean.FALSE;
+        } else if (CarDisplayPrefs.CLOCK_24.equals(format)) {
+            previewTwentyFour = Boolean.TRUE;
+        } else {
+            previewTwentyFour = null;
+        }
+        changed();
+    }
+
     /**
      * The phone preview draws the dial but does not wake the sensors for it: what the car's steps
      * and battery are is the head unit's business, and a preview has no reason to ask.
@@ -290,7 +304,8 @@ public final class CarClockView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         calendar.setTimeInMillis(System.currentTimeMillis());
-        twentyFour = DateFormat.is24HourFormat(getContext());
+        twentyFour = previewTwentyFour != null
+                ? previewTwentyFour : CarDisplayPrefs.use24Hour(getContext());
         float w = getWidth();
         float h = getHeight();
         if (w <= 0 || h <= 0) {

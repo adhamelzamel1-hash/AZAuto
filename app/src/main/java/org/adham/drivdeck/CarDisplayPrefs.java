@@ -21,11 +21,17 @@ public final class CarDisplayPrefs {
     /** The screens the rail can open, in the order the head unit lists them. */
     public static final String[] DESTINATIONS = {HOME, LIVE, VOD, YOUTUBE, OFFLINE, NEWS};
 
+    /** Clock format choices: follow the phone setting, or force 12/24-hour time. */
+    public static final String CLOCK_SYSTEM = "";
+    public static final String CLOCK_12 = "12";
+    public static final String CLOCK_24 = "24";
+
     private static final String KEY_STARTUP = "startup_destination";
     private static final String KEY_RESTORE = "restore_previous";
     private static final String KEY_LAST = "last_destination";
     private static final String KEY_VIEWPORT = "detected_viewport";
     private static final String KEY_AREA = "rendering_area";
+    private static final String KEY_CLOCK_FORMAT = "clock_format";
 
     private CarDisplayPrefs() {
     }
@@ -90,6 +96,30 @@ public final class CarDisplayPrefs {
             }
         }
         return false;
+    }
+
+    /** The chosen clock format, or {@link #CLOCK_SYSTEM} to follow the phone setting. */
+    public static String clockFormat(Context context) {
+        String value = preferences(context).getString(KEY_CLOCK_FORMAT, CLOCK_SYSTEM);
+        return CLOCK_12.equals(value) || CLOCK_24.equals(value) ? value : CLOCK_SYSTEM;
+    }
+
+    public static void setClockFormat(Context context, String value) {
+        String stored = CLOCK_12.equals(value) || CLOCK_24.equals(value)
+                ? value : CLOCK_SYSTEM;
+        preferences(context).edit().putString(KEY_CLOCK_FORMAT, stored).apply();
+    }
+
+    /** Whether the clock draws 24-hour time: the chosen format, else the phone setting. */
+    public static boolean use24Hour(Context context) {
+        String value = clockFormat(context);
+        if (CLOCK_24.equals(value)) {
+            return true;
+        }
+        if (CLOCK_12.equals(value)) {
+            return false;
+        }
+        return android.text.format.DateFormat.is24HourFormat(context);
     }
 
     /** The screen the head unit reported, kept so the preview can be drawn at the size it has. */

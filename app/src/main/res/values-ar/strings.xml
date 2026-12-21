@@ -1300,4 +1300,8 @@
     <string name="download_summary_waiting_storage">التحميلات الجديدة بانتظار المساحة: تم الوصول للحد</string>
     <string name="download_low_storage_now">المساحة المتاحة منخفضة (%1$s). قد يفشل التحميل حتى يتم توفير مساحة.</string>
     <string name="download_retry_unavailable">لا يمكن إعادة محاولة هذا التحميل لأن رابطه غير محفوظ. حمّله مرة أخرى.</string>
+    <string name="car_display_clock_format">صيغة الساعة</string>
+    <string name="car_display_clock_format_system">إعداد الهاتف</string>
+    <string name="car_display_clock_format_12">12 ساعة</string>
+    <string name="car_display_clock_format_24">24 ساعة</string>
 </resources>

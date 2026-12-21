@@ -1300,4 +1300,8 @@
     <string name="download_summary_waiting_storage">Neue Downloads warten: Speicherlimit erreicht</string>
     <string name="download_low_storage_now">Freier Speicher ist knapp (%1$s). Downloads können fehlschlagen, bis Speicher frei wird.</string>
     <string name="download_retry_unavailable">Dieser Download kann nicht erneut versucht werden, weil der Link nicht gespeichert ist. Lade ihn erneut.</string>
+    <string name="car_display_clock_format">Uhrzeitformat</string>
+    <string name="car_display_clock_format_system">Telefon-Einstellung</string>
+    <string name="car_display_clock_format_12">12-Stunden</string>
+    <string name="car_display_clock_format_24">24-Stunden</string>
 </resources>

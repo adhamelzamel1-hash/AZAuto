@@ -1330,4 +1330,8 @@
     <string name="download_summary_waiting_storage">New downloads wait: storage limit reached</string>
     <string name="download_low_storage_now">Free space is low (%1$s). Downloads may fail until space is freed.</string>
     <string name="download_retry_unavailable">This download cannot be retried because its link is not saved. Download it again.</string>
+    <string name="car_display_clock_format">Clock format</string>
+    <string name="car_display_clock_format_system">Phone setting</string>
+    <string name="car_display_clock_format_12">12-hour</string>
+    <string name="car_display_clock_format_24">24-hour</string>
 </resources>
