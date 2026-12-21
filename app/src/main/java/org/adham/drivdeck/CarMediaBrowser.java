@@ -188,6 +188,7 @@ public final class CarMediaBrowser {
     private CarSceneView homeScene;
     private CarMotion carMotion;
     private MapSpeedLimit mapLimit;
+    private android.media.ToneGenerator speedTone;
     /** The street limit the map last answered with, or zero to keep the manual one on the sign. */
     private int mapLimitKmh;
     private SharedPreferences speedPrefs;
@@ -452,6 +453,7 @@ public final class CarMediaBrowser {
 
     private void stopMotion() {
         stopMapLimit();
+        releaseSpeedTone();
         if (carMotion != null) {
             carMotion.stop();
             carMotion = null;
@@ -459,17 +461,31 @@ public final class CarMediaBrowser {
     }
 
     /**
-     * A tone on the notification stream, so a warning is heard over a programme without ducking it
-     * or stealing audio focus from whatever the car is playing.
+     * A tone on the same stream the programme uses, so it is heard in the car and not on the phone
+     * speaker the driver cannot hear over the road. It mixes in without ducking anything or taking
+     * audio focus. The generator is kept rather than released on the spot: startTone is asynchronous,
+     * and releasing it in the same breath cancels the beep before it begins.
      */
     private void warnOverLimit() {
         try {
-            android.media.ToneGenerator tone = new android.media.ToneGenerator(
-                    android.media.AudioManager.STREAM_NOTIFICATION, 70);
-            tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 180);
-            tone.release();
+            if (speedTone == null) {
+                speedTone = new android.media.ToneGenerator(
+                        android.media.AudioManager.STREAM_MUSIC, 100);
+            }
+            speedTone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 180);
         } catch (Exception error) {
             // No tone on this device. The sign still turns red, which is the part that works.
+            releaseSpeedTone();
+        }
+    }
+
+    private void releaseSpeedTone() {
+        if (speedTone != null) {
+            try {
+                speedTone.release();
+            } catch (Exception ignored) {
+            }
+            speedTone = null;
         }
     }
 
