@@ -165,6 +165,7 @@ public final class CarMediaBrowser {
     private FrameLayout homeTickerClip;
     private LinearLayout homeTopStrip;
     private LinearLayout homeTickerCard;
+    private CarHomeBlocks.Parts homeParts;
     private CarHomeStage homeStage;
     private LinearLayout heroTopRow;
     private int newsTickerIndex;
@@ -994,7 +995,9 @@ public final class CarMediaBrowser {
         home.setOrientation(LinearLayout.VERTICAL);
         home.setPadding(dp(6), dp(6), dp(6), dp(6));
 
-        home.addView(buildTopStrip(), new LinearLayout.LayoutParams(
+        buildHomeBlocks();
+        homeTopStrip = CarHomeBlocks.buildStrip(activity, homeParts);
+        home.addView(homeTopStrip, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
         LinearLayout mainRow = new LinearLayout(activity);
@@ -1002,8 +1005,7 @@ public final class CarMediaBrowser {
         LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1.05f);
         heroParams.setMargins(0, dp(3), 0, 0);
-        mainRow.addView(buildHero(), heroParams);
-        clockCard = buildClockCard();
+        mainRow.addView(homeParts.hero, heroParams);
         LinearLayout.LayoutParams clockParams = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         clockParams.setMargins(dp(3), dp(3), 0, 0);
@@ -1023,11 +1025,11 @@ public final class CarMediaBrowser {
         homeStage = stage;
         stage.setPadding(dp(6), dp(6), dp(6), dp(6));
         stage.setGap(dp(3));
-        stage.addBlock(CarHomeLayout.WEATHER, buildWeatherPill());
-        stage.addBlock(CarHomeLayout.TICKER, buildTickerCard());
-        stage.addBlock(CarHomeLayout.HERO, buildHero());
-        clockCard = buildClockCard();
-        stage.addBlock(CarHomeLayout.CLOCK, clockCard);
+        buildHomeBlocks();
+        stage.addBlock(CarHomeLayout.WEATHER, homeParts.weatherPill);
+        stage.addBlock(CarHomeLayout.TICKER, homeParts.tickerCard);
+        stage.addBlock(CarHomeLayout.HERO, homeParts.hero);
+        stage.addBlock(CarHomeLayout.CLOCK, homeParts.clockCard);
         applyHomeLayout();
         applyClockStyle();
         applyHomeCards();
@@ -1062,6 +1064,7 @@ public final class CarMediaBrowser {
         content.removeView(homeView);
         homeStage = null;
         homeTopStrip = null;
+        homeParts = null;
         homeView = createHomeView();
         homeView.setVisibility(visibility);
         content.addView(homeView, Math.max(0, index), frameParams());
@@ -1150,95 +1153,64 @@ public final class CarMediaBrowser {
         }
     }
 
-    private View buildTopStrip() {
-        LinearLayout strip = UiKit.row(activity);
-        homeTopStrip = strip;
-        strip.addView(buildWeatherPill(), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout.LayoutParams tickerParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        tickerParams.setMargins(dp(4), 0, dp(4), 0);
-        strip.addView(buildTickerCard(), tickerParams);
-        return strip;
-    }
+    /** What the shared cards mean on the head unit: taps open real screens, the crawl runs here. */
+    private final CarHomeBlocks.Host homeBlocksHost = new CarHomeBlocks.Host() {
+        @Override
+        public void openNews() {
+            showNews();
+        }
 
-    private View buildWeatherPill() {
-        homeWeatherPill = UiKit.text(activity, "—", 13,
-                Theme.color(activity, R.color.deck_accent), true);
-        homeWeatherPill.setSingleLine(true);
-        homeWeatherPill.setEllipsize(TextUtils.TruncateAt.END);
-        homeWeatherPill.setPadding(dp(10), 0, dp(10), 0);
-        homeWeatherPill.setGravity(Gravity.CENTER);
-        homeWeatherPill.setBackground(UiKit.ripple(glassSurface(),
-                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
-                Theme.color(activity, R.color.deck_border), dp(1)));
-        homeWeatherPill.setOnClickListener(v -> showNews());
-        return homeWeatherPill;
-    }
-
-    private View buildTickerCard() {
-        NewsSettings.Ticker style = NewsSettings.ticker(activity);
-        LinearLayout ticker = UiKit.row(activity);
-        homeTickerCard = ticker;
-        ticker.setBackground(UiKit.ripple(tickerSurface(style),
-                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
-                Theme.color(activity, R.color.deck_border), dp(1)));
-        ticker.setPadding(dp(8), 0, dp(8), 0);
-        ticker.setClickable(true);
-        ticker.setOnClickListener(v -> showNews());
-        TextView badge = newsBadge("NEWS", Theme.color(activity, R.color.deck_amber), 10);
-        ticker.addView(badge, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        homeTickerClip = new FrameLayout(activity);
-        homeTickerClip.setClipChildren(true);
-        homeTicker = UiKit.text(activity, "", tickerSize(style),
-                tickerTextColor(style), false);
-        homeTicker.setSingleLine(true);
-        homeTicker.setHorizontallyScrolling(true);
-        homeTicker.setPadding(dp(8), 0, 0, 0);
-        homeTickerClip.addView(homeTicker, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL));
-        homeTicker.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-                startNewsTicker();
+        @Override
+        public void openHero() {
+            if (nowHasMedia) {
+                callback.openPlayerScreen();
+            } else {
+                showIptv();
             }
+        }
 
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                stopNewsTicker();
-            }
-        });
-        LinearLayout.LayoutParams clipParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        clipParams.setMargins(dp(6), dp(3), 0, dp(3));
-        ticker.addView(homeTickerClip, clipParams);
-        return ticker;
+        @Override
+        public void tickerAttached() {
+            startNewsTicker();
+        }
+
+        @Override
+        public void tickerDetached() {
+            stopNewsTicker();
+        }
+    };
+
+    /**
+     * The home cards come from the shared builders, which is what lets the phone screen show this
+     * dashboard rather than a picture of it. Filling the existing fields keeps every render method
+     * in this class working exactly as before.
+     */
+    private void buildHomeBlocks() {
+        homeParts = CarHomeBlocks.build(activity, homeBlocksHost);
+        homeWeatherPill = homeParts.weatherPill;
+        homeTicker = homeParts.ticker;
+        homeTickerClip = homeParts.tickerClip;
+        homeTickerCard = homeParts.tickerCard;
+        heroTopRow = homeParts.heroTopRow;
+        heroBadge = homeParts.heroBadge;
+        heroTime = homeParts.heroTime;
+        heroHistory = homeParts.heroHistory;
+        heroCategoryRow = homeParts.heroCategoryRow;
+        heroCategory = homeParts.heroCategory;
+        heroTitle = homeParts.heroTitle;
+        heroSubtitle = homeParts.heroSubtitle;
+        heroProgress = homeParts.heroProgress;
+        clockView = homeParts.clock;
+        clockCard = homeParts.clockCard;
+        renderHero();
     }
 
     private int tickerSize(NewsSettings.Ticker style) {
-        return Math.max(9, Math.round(13 * style.textScale));
+        return CarHomeBlocks.tickerSize(style);
     }
 
     private int tickerTextColor(NewsSettings.Ticker style) {
-        switch (style.color) {
-            case NewsSettings.COLOR_ACCENT:
-                return Theme.color(activity, R.color.deck_accent);
-            case NewsSettings.COLOR_AMBER:
-                return Theme.color(activity, R.color.deck_amber);
-            case NewsSettings.COLOR_LIGHT:
-                return 0xFFFFFFFF;
-            default:
-                return Theme.color(activity, R.color.deck_text);
-        }
-    }
-
-    /** The strip's glass, thinned or thickened by the opacity the user left it on. */
-    private int tickerSurface(NewsSettings.Ticker style) {
-        int base = glassSurface();
-        int alpha = Math.round(Color.alpha(base) * style.background);
-        return withAlpha(base, Math.max(0, Math.min(255, alpha)));
+        return CarHomeBlocks.tickerTextColor(activity, style);
     }
 
     private String tickerHeadline() {
@@ -1349,120 +1321,12 @@ public final class CarMediaBrowser {
         }
     }
 
-    private View buildHero() {
-        FrameLayout hero = new FrameLayout(activity);
-        hero.setClickable(true);
-        hero.setOnClickListener(v -> {
-            if (nowHasMedia) {
-                callback.openPlayerScreen();
-            } else {
-                showIptv();
-            }
-        });
-
-        LinearLayout info = new LinearLayout(activity);
-        info.setOrientation(LinearLayout.VERTICAL);
-        // The circle used to float here; the whole card is the control, so the text can
-        // stretch the full width of the column.
-        info.setPadding(dp(12), dp(8), dp(12), dp(8));
-        hero.addView(info, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        LinearLayout top = UiKit.row(activity);
-        heroTopRow = top;
-        heroBadge = UiKit.text(activity, "", 10,
-                activity.getColor(R.color.deck_accent_dark), true);
-        heroBadge.setSingleLine(true);
-        heroBadge.setEllipsize(TextUtils.TruncateAt.END);
-        heroBadge.setPadding(dp(8), dp(2), dp(8), dp(2));
-        heroBadge.setBackground(UiKit.shape(activity.getColor(R.color.deck_accent),
-                dp(6), 0, 0));
-        top.addView(heroBadge, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        top.addView(new TextView(activity), new LinearLayout.LayoutParams(0, 1, 1f));
-        heroTime = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_muted), true);
-        heroTime.setSingleLine(true);
-        heroTime.setGravity(Gravity.END);
-        top.addView(heroTime, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        info.addView(top, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        heroHistory = new LinearLayout(activity);
-        heroHistory.setOrientation(LinearLayout.VERTICAL);
-        info.addView(heroHistory, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        info.addView(new View(activity), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        heroCategory = UiKit.text(activity, "", 9,
-                activity.getColor(R.color.deck_accent), true);
-        heroCategory.setSingleLine(true);
-        heroCategory.setLetterSpacing(0.1f);
-        LinearLayout categoryRow = UiKit.row(activity);
-        heroCategoryRow = categoryRow;
-        ImageView heroMark = new ImageView(activity);
-        heroMark.setImageResource(R.drawable.brand_mark);
-        LinearLayout.LayoutParams heroMarkParams =
-                new LinearLayout.LayoutParams(dp(13), dp(13));
-        heroMarkParams.setMarginEnd(dp(4));
-        categoryRow.addView(heroMark, heroMarkParams);
-        categoryRow.addView(heroCategory, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        info.addView(categoryRow, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        heroTitle = UiKit.text(activity, "", 18,
-                activity.getColor(R.color.deck_text), true);
-        heroTitle.setSingleLine(true);
-        heroTitle.setEllipsize(TextUtils.TruncateAt.END);
-        info.addView(heroTitle, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        heroSubtitle = UiKit.text(activity, "", 11,
-                activity.getColor(R.color.deck_muted), false);
-        heroSubtitle.setSingleLine(true);
-        heroSubtitle.setEllipsize(TextUtils.TruncateAt.END);
-        info.addView(heroSubtitle, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        heroProgress = new ProgressBar(activity, null,
-                android.R.attr.progressBarStyleHorizontal);
-        heroProgress.setMax(1000);
-        heroProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(
-                activity.getColor(R.color.deck_accent)));
-        heroProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                activity.getColor(R.color.deck_border)));
-        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
-        progressParams.topMargin = dp(5);
-        info.addView(heroProgress, progressParams);
-
-        renderHero();
-        return hero;
-    }
-
-    private LinearLayout buildClockCard() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        clockView = new CarClockView(activity);
-        card.addView(clockView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        return card;
-    }
-
     private int glassSurface() {
-        return withAlpha(Theme.color(activity, R.color.deck_surface),
-                Theme.isDark(activity) ? 0xD6 : 0xE8);
+        return CarHomeBlocks.glassSurface(activity);
     }
 
     private TextView newsBadge(String label, int tint, int size) {
-        TextView badge = UiKit.text(activity, label, size, tint, true);
-        badge.setSingleLine(true);
-        badge.setEllipsize(TextUtils.TruncateAt.END);
-        badge.setPadding(dp(5), dp(1), dp(5), dp(1));
-        badge.setBackground(UiKit.shape(withAlpha(tint, 40), dp(5), 0, 0));
-        return badge;
+        return CarHomeBlocks.newsBadge(activity, label, tint, size);
     }
 
     private int withAlpha(int color, int alpha) {
