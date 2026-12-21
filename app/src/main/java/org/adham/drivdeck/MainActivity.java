@@ -352,6 +352,14 @@ public final class MainActivity extends LocaleActivity {
         diagnosticsParams.topMargin = dp(10);
         content.addView(diagnostics, diagnosticsParams);
 
+        Button backup = UiKit.button(this, getString(R.string.backup_open),
+                UiKit.ButtonStyle.SECONDARY);
+        backup.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, BackupActivity.class)));
+        LinearLayout.LayoutParams backupParams = UiKit.fullWidth(this);
+        backupParams.topMargin = dp(10);
+        content.addView(backup, backupParams);
+
         Button playback = UiKit.button(this, getString(R.string.playback_open),
                 UiKit.ButtonStyle.SECONDARY);
         playback.setOnClickListener(v -> startActivity(

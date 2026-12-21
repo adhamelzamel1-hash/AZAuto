@@ -288,6 +288,69 @@ public final class LibraryPrefs {
         store(context, id, data);
     }
 
+    /**
+     * All organisation rows for backup export. The caller filters to the organisation keys; the
+     * raw file also holds EPG settings, which backups leave alone.
+     */
+    public static synchronized JSONObject exportSources(Context context) {
+        return root(context);
+    }
+
+    /**
+     * Writes the given organisation rows while keeping every EPG entry that shares this file.
+     * A provider listed in neither the current data nor the replacement keeps only its EPG entry.
+     */
+    public static synchronized void replaceSources(Context context, JSONObject sources) {
+        JSONObject current = root(context);
+        Set<String> ids = new java.util.LinkedHashSet<>(sourceIds(context));
+        if (sources != null) {
+            Iterator<String> keys = sources.keys();
+            while (keys.hasNext()) {
+                String id = keys.next();
+                if (id != null && !id.isEmpty()) {
+                    ids.add(id);
+                }
+            }
+        }
+        JSONObject next = new JSONObject();
+        for (String id : ids) {
+            JSONObject kept = new JSONObject();
+            JSONObject existing = current.optJSONObject(id);
+            if (existing != null) {
+                Iterator<String> keys = existing.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    if (!BackupFormat.SOURCE_KEYS.contains(key)) {
+                        try {
+                            kept.put(key, existing.get(key));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            }
+            JSONObject incoming = sources == null ? null : sources.optJSONObject(id);
+            if (incoming != null) {
+                Iterator<String> keys = incoming.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    if (BackupFormat.SOURCE_KEYS.contains(key)) {
+                        try {
+                            kept.put(key, incoming.get(key));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            }
+            if (kept.length() > 0) {
+                try {
+                    next.put(id, kept);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        prefs(context).edit().putString(KEY_SOURCES, next.toString()).apply();
+    }
+
     public static boolean isFallbackEnabled(Context context) {
         return prefs(context).getBoolean(KEY_FALLBACK, false);
     }

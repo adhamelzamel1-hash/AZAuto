@@ -706,6 +706,16 @@ public final class PersonalizationProfiles {
         return decodeProfiles(preferences(context).getString(KEY_PROFILES, "[]"));
     }
 
+    /** Reads profile rows from a backup with the same cleaning as stored profiles. */
+    public static List<Profile> importProfiles(JSONArray rows) {
+        return decodeProfiles(rows == null ? "[]" : rows.toString());
+    }
+
+    /** Replaces every saved profile (the built-in Default is never stored) after a restore. */
+    public static void replaceAllProfiles(Context context, List<Profile> list) {
+        saveProfiles(context, list == null ? new ArrayList<Profile>() : list);
+    }
+
     /** Bad rows, empty names, duplicates and attempts to shadow Default are dropped. */
     public static List<Profile> decodeProfiles(String stored) {
         List<Profile> out = new ArrayList<>();

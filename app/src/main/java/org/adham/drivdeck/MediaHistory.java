@@ -257,6 +257,24 @@ public final class MediaHistory {
         preferences.edit().remove(KEY).remove(SEALED_KEY).apply();
     }
 
+    /**
+     * Replaces the stored rows with a list a backup restore already resolved (every row carries a
+     * stream link). Only the history size limit is applied; the rows are saved sealed like any
+     * other history write, and nothing is written if sealing fails.
+     */
+    public synchronized void replaceAll(List<Entry> rows) {
+        HistoryPolicy policy = HistoryPrefs.policy(context);
+        List<Entry> capped = new ArrayList<>();
+        if (rows != null) {
+            for (Entry row : rows) {
+                if (row != null && capped.size() < policy.maxEntries) {
+                    capped.add(row);
+                }
+            }
+        }
+        save(capped);
+    }
+
     /** Bytes the stored rows occupy, for the storage screen; the sealed copy is what counts. */
     public synchronized long storedBytes() {
         String sealed = preferences.getString(SEALED_KEY, "");
