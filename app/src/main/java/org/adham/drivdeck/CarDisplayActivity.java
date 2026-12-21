@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
@@ -1008,18 +1007,12 @@ public final class CarDisplayActivity extends LocaleActivity {
             super(base, base.getTheme());
             Configuration config = new Configuration(base.getResources().getConfiguration());
             config.setLocale(language);
-            // Resources takes density from the configuration, not from the metrics handed to it.
             config.densityDpi = viewport.densityDpi;
             config.screenWidthDp = Math.round(viewport.widthPx / viewport.density);
             config.screenHeightDp = Math.round(viewport.heightPx / viewport.density);
-            DisplayMetrics metrics = new DisplayMetrics();
-            metrics.setTo(base.getResources().getDisplayMetrics());
-            metrics.widthPixels = viewport.widthPx;
-            metrics.heightPixels = viewport.heightPx;
-            metrics.density = viewport.density;
-            metrics.densityDpi = viewport.densityDpi;
-            metrics.scaledDensity = viewport.density * config.fontScale;
-            resources = new Resources(base.getAssets(), metrics, config);
+            // A configuration context, not a hand-built Resources: sharing the app's AssetManager
+            // would leave the real screens dressed in the preview's language.
+            resources = base.createConfigurationContext(config).getResources();
         }
 
         @Override
