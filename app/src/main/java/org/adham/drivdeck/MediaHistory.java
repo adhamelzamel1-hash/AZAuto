@@ -257,6 +257,21 @@ public final class MediaHistory {
         preferences.edit().remove(KEY).remove(SEALED_KEY).apply();
     }
 
+    /** Bytes the stored rows occupy, for the storage screen; the sealed copy is what counts. */
+    public synchronized long storedBytes() {
+        String sealed = preferences.getString(SEALED_KEY, "");
+        String legacy = preferences.getString(KEY, "");
+        long bytes = sealed == null ? 0
+                : sealed.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        return bytes + (legacy == null ? 0
+                : legacy.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+    }
+
+    /** How many rows the history holds, for the storage screen. */
+    public synchronized int storedCount() {
+        return load().size();
+    }
+
     /**
      * Seals the rows and drops the plain-text copy in the same commit. If the KeyStore refuses, the
      * plain rows stay where they were rather than a new unsealed copy being written over them.

@@ -126,6 +126,20 @@ public final class EpgManager {
         }
     }
 
+    /** Drops every provider's cached guide on disk and the in-memory copies that mirror it. */
+    public static void clearAllCache(Context context) {
+        File[] files = directory(context).listFiles();
+        if (files != null) {
+            for (File file : files) {
+                EpgCache.delete(file);
+            }
+        }
+        synchronized (LOCK) {
+            MEMORY.clear();
+            STAMPS.clear();
+        }
+    }
+
     public static long offsetMillis(Context context, String sourceId) {
         return LibraryPrefs.getEpgOffsetMinutes(context, sourceId) * 60_000L;
     }

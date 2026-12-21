@@ -73,6 +73,19 @@ public final class WeatherCache {
                 && Math.abs(longitude - savedLongitude) <= PLACE_TOLERANCE;
     }
 
+    /** True when a last reading is stored, which is the one entry the cache holds. */
+    public static boolean hasReading(Context context) {
+        String payload = preferences(context).getString(KEY_PAYLOAD, "");
+        return payload != null && !payload.isEmpty();
+    }
+
+    /** Bytes the stored reading takes, for the storage screen. */
+    public static long storedBytes(Context context) {
+        String payload = preferences(context).getString(KEY_PAYLOAD, "");
+        return payload == null ? 0
+                : payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    }
+
     public static void clear(Context context) {
         preferences(context).edit().clear().apply();
     }

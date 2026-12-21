@@ -394,6 +394,7 @@ public final class MainActivity extends LocaleActivity {
         scroll.post(() -> scroll.scrollTo(0, 0));
         UiKit.applySystemBarInsets(screen);
         requestNotificationPermission();
+        StoragePrefs.trimInBackground(this);
         client = new PlaybackClient(this);
         client.connect(controller -> {
             controller.addListener(playerListener);

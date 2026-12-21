@@ -731,6 +731,30 @@ public final class NewsSettings {
         }
     }
 
+    /** Bytes the remembered read headlines take, which is all the news cache keeps on disk. */
+    public static long cacheBytes(Context context) {
+        SharedPreferences prefs = preferences(context);
+        String read = prefs.getString(KEY_READ, "");
+        String last = prefs.getString(KEY_LAST_SHOWN, "");
+        long bytes = read == null ? 0
+                : read.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        return bytes + (last == null ? 0
+                : last.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+    }
+
+    /** How many headlines the news cache remembers as read. */
+    public static int cacheEntries(Context context) {
+        return readLinks(context).size();
+    }
+
+    /** Forgets which headlines were read and where the strip stopped; settings and saved articles stay. */
+    public static void clearCache(Context context) {
+        preferences(context).edit()
+                .remove(KEY_READ)
+                .remove(KEY_LAST_SHOWN)
+                .apply();
+    }
+
     /** Back to the sources the app shipped with: no extra subjects, no feeds of anybody's own. */
     public static void restoreSources(Context context) {
         preferences(context).edit()
