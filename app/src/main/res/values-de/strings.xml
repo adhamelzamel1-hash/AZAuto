@@ -907,4 +907,36 @@
     <string name="car_display_keep_editing">Weiter anschauen</string>
     <string name="car_display_sample_headline">Das Nachrichtenband zeigt hier eine deiner Meldungen</string>
     <string name="car_display_sample_source">AZAuto</string>
+
+    <string name="search_open">Alles durchsuchen</string>
+    <string name="search_title">Suche</string>
+    <string name="search_note">Eine Suche über Favoriten, Live-Sender, Filme, Serien, Videos auf diesem Handy, Downloads und YouTube. Ein Treffer wird im Auto geöffnet; hier wird nichts hinzugefügt, verschoben oder entfernt.</string>
+    <string name="search_hint">Sender, Film, Serie, Datei oder Video</string>
+    <string name="search_filter_all">Alle</string>
+    <string name="search_filter_favourites">Favoriten</string>
+    <string name="search_filter_live">Live</string>
+    <string name="search_filter_movies">Filme</string>
+    <string name="search_filter_series">Serien</string>
+    <string name="search_filter_offline">Auf dem Handy</string>
+    <string name="search_filter_downloads">Downloads</string>
+    <string name="search_filter_youtube">YouTube</string>
+    <string name="search_group_favourites">Favoriten</string>
+    <string name="search_group_live">Live-Sender</string>
+    <string name="search_group_movies">Filme</string>
+    <string name="search_group_series">Serien</string>
+    <string name="search_group_offline">Videos auf diesem Handy</string>
+    <string name="search_group_downloads">Downloads</string>
+    <string name="search_group_youtube">YouTube-Videos</string>
+    <string name="search_searching">Suche läuft…</string>
+    <string name="search_providers">Anbieter werden noch gelesen…</string>
+    <string name="search_progress">Anbieter werden noch gelesen… %1$d bisher gefunden</string>
+    <string name="search_results">%1$d Treffer</string>
+    <string name="search_results_partial">%1$d Treffer · einige Anbieter konnten nicht gelesen werden</string>
+    <string name="search_no_results">Nichts gefunden für „%1$s“</string>
+    <string name="search_started">Wird im Auto geöffnet</string>
+    <string name="search_series_loading">Folgen werden geladen…</string>
+    <string name="search_series_failed">Folgen konnten nicht geladen werden</string>
+    <string name="search_series_empty">Keine Folgen vorhanden</string>
+    <string name="search_recent">Letzte Suchen</string>
+    <string name="search_recent_clear">Letzte Suchen löschen</string>
 </resources>

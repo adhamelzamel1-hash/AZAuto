@@ -937,4 +937,36 @@
     <string name="car_display_keep_editing">Keep looking</string>
     <string name="car_display_sample_headline">The news strip shows one of your headlines here</string>
     <string name="car_display_sample_source">AZAuto</string>
+
+    <string name="search_open">Search everything</string>
+    <string name="search_title">Search</string>
+    <string name="search_note">One search over favourites, live channels, movies, series, videos on this phone, downloads and YouTube. Choosing a result opens it on the car; nothing is added, moved or removed here.</string>
+    <string name="search_hint">Channel, movie, series, file or video name</string>
+    <string name="search_filter_all">All</string>
+    <string name="search_filter_favourites">Favourites</string>
+    <string name="search_filter_live">Live</string>
+    <string name="search_filter_movies">Movies</string>
+    <string name="search_filter_series">Series</string>
+    <string name="search_filter_offline">On this phone</string>
+    <string name="search_filter_downloads">Downloads</string>
+    <string name="search_filter_youtube">YouTube</string>
+    <string name="search_group_favourites">Favourites</string>
+    <string name="search_group_live">Live channels</string>
+    <string name="search_group_movies">Movies</string>
+    <string name="search_group_series">Series</string>
+    <string name="search_group_offline">Videos on this phone</string>
+    <string name="search_group_downloads">Downloads</string>
+    <string name="search_group_youtube">YouTube videos</string>
+    <string name="search_searching">Searching…</string>
+    <string name="search_providers">Still reading providers…</string>
+    <string name="search_progress">Still reading providers… %1$d found so far</string>
+    <string name="search_results">%1$d results</string>
+    <string name="search_results_partial">%1$d results · some providers could not be read</string>
+    <string name="search_no_results">Nothing found for “%1$s”</string>
+    <string name="search_started">Opening on the car</string>
+    <string name="search_series_loading">Loading episodes…</string>
+    <string name="search_series_failed">Could not load the episodes</string>
+    <string name="search_series_empty">No episodes listed</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear recent searches</string>
 </resources>

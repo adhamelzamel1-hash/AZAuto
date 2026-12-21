@@ -907,4 +907,36 @@
     <string name="car_display_keep_editing">أكمل المعاينة</string>
     <string name="car_display_sample_headline">شريط الأخبار بيعرض هنا واحد من عناوينك</string>
     <string name="car_display_sample_source">AZAuto</string>
+
+    <string name="search_open">بحث شامل</string>
+    <string name="search_title">البحث</string>
+    <string name="search_note">بحث واحد في المفضلة والقنوات المباشرة والأفلام والمسلسلات والفيديوهات على هذا الهاتف والتنزيلات وYouTube. اختيار نتيجة يفتحها على السيارة؛ لا شيء هنا يُضاف أو يُنقل أو يُحذف.</string>
+    <string name="search_hint">اسم قناة أو فيلم أو مسلسل أو ملف أو فيديو</string>
+    <string name="search_filter_all">الكل</string>
+    <string name="search_filter_favourites">المفضلة</string>
+    <string name="search_filter_live">مباشر</string>
+    <string name="search_filter_movies">أفلام</string>
+    <string name="search_filter_series">مسلسلات</string>
+    <string name="search_filter_offline">على هذا الهاتف</string>
+    <string name="search_filter_downloads">التنزيلات</string>
+    <string name="search_filter_youtube">YouTube</string>
+    <string name="search_group_favourites">المفضلة</string>
+    <string name="search_group_live">القنوات المباشرة</string>
+    <string name="search_group_movies">الأفلام</string>
+    <string name="search_group_series">المسلسلات</string>
+    <string name="search_group_offline">فيديوهات على هذا الهاتف</string>
+    <string name="search_group_downloads">التنزيلات</string>
+    <string name="search_group_youtube">فيديوهات YouTube</string>
+    <string name="search_searching">جارٍ البحث…</string>
+    <string name="search_providers">جارٍ قراءة المصادر…</string>
+    <string name="search_progress">جارٍ قراءة المصادر… ظهر %1$d حتى الآن</string>
+    <string name="search_results">%1$d نتيجة</string>
+    <string name="search_results_partial">%1$d نتيجة · تعذّرت قراءة بعض المصادر</string>
+    <string name="search_no_results">لا شيء يطابق “%1$s”</string>
+    <string name="search_started">جارٍ الفتح على السيارة</string>
+    <string name="search_series_loading">جارٍ تحميل الحلقات…</string>
+    <string name="search_series_failed">تعذّر تحميل الحلقات</string>
+    <string name="search_series_empty">لا توجد حلقات مدرجة</string>
+    <string name="search_recent">عمليات البحث الأخيرة</string>
+    <string name="search_recent_clear">مسح عمليات البحث الأخيرة</string>
 </resources>

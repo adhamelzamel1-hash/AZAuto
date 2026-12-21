@@ -347,6 +347,13 @@ public final class MainActivity extends LocaleActivity {
                 UiKit.ButtonStyle.SECONDARY);
         history.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, HistoryActivity.class)));
+        Button search = UiKit.button(this, getString(R.string.search_open),
+                UiKit.ButtonStyle.SECONDARY);
+        search.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, SearchActivity.class)));
+        LinearLayout.LayoutParams searchParams = UiKit.fullWidth(this);
+        searchParams.topMargin = dp(10);
+        content.addView(search, searchParams);
         Button collections = UiKit.button(this, getString(R.string.collections_open),
                 UiKit.ButtonStyle.SECONDARY);
         collections.setOnClickListener(v -> startActivity(
