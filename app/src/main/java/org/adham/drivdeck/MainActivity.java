@@ -197,18 +197,19 @@ public final class MainActivity extends LocaleActivity {
 
         LinearLayout controls = UiKit.row(this);
         controls.setGravity(android.view.Gravity.CENTER);
+        final int seekStep = PlaybackPrefs.seekSeconds(this);
         Button back = UiKit.circleButton(this, "↺", 46, 18,
                 Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
-        back.setContentDescription(getString(R.string.back_10));
-        back.setOnClickListener(v -> seekBy(-10_000));
+        back.setContentDescription(getString(R.string.playback_seek_back, seekStep));
+        back.setOnClickListener(v -> seekBy(-seekStep * 1000L));
         playPause = UiKit.circleButton(this, "▶", 60, 22,
                 Theme.color(this, R.color.deck_accent), Theme.color(this, R.color.deck_accent_dark));
         playPause.setContentDescription(getString(R.string.play));
         playPause.setOnClickListener(v -> togglePlayback());
         Button forward = UiKit.circleButton(this, "↻", 46, 18,
                 Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_text));
-        forward.setContentDescription(getString(R.string.forward_10));
-        forward.setOnClickListener(v -> seekBy(10_000));
+        forward.setContentDescription(getString(R.string.playback_seek_forward, seekStep));
+        forward.setOnClickListener(v -> seekBy(seekStep * 1000L));
         Button stop = UiKit.circleButton(this, "■", 46, 13,
                 Theme.color(this, R.color.deck_surface_elevated), Theme.color(this, R.color.deck_danger));
         stop.setContentDescription(getString(R.string.stop));
@@ -342,6 +343,14 @@ public final class MainActivity extends LocaleActivity {
         LinearLayout.LayoutParams storageParams = UiKit.fullWidth(this);
         storageParams.topMargin = dp(12);
         content.addView(storage, storageParams);
+
+        Button playback = UiKit.button(this, getString(R.string.playback_open),
+                UiKit.ButtonStyle.SECONDARY);
+        playback.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, PlaybackActivity.class)));
+        LinearLayout.LayoutParams playbackParams = UiKit.fullWidth(this);
+        playbackParams.topMargin = dp(12);
+        content.addView(playback, playbackParams);
 
         Button history = UiKit.button(this, getString(R.string.history_open),
                 UiKit.ButtonStyle.SECONDARY);

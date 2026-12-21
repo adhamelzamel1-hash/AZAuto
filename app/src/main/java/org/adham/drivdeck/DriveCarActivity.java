@@ -73,6 +73,10 @@ public final class DriveCarActivity extends CarActivity {
     private java.util.List<DeckItem> carQueueItems;
     private String pendingResumeId;
     private float pendingResumeFraction;
+    private View resumePrompt;
+    private TextView resumePromptMessage;
+    private String pendingAskId;
+    private float pendingAskFraction;
 
     private FrameLayout appRoot;
     private LinearLayout playerRoot;
@@ -232,6 +236,7 @@ public final class DriveCarActivity extends CarActivity {
                 persistHistoryFraction();
             }
             applyPendingResume();
+            updateResumePromptMessage();
             if (browser != null) {
                 browser.refreshLocalFolderIfChanged();
                 browser.updateNowPlaying(nowPlayingSnapshot());
@@ -515,6 +520,7 @@ public final class DriveCarActivity extends CarActivity {
         }
         carQueueLoop = loop;
         carQueueItems = new java.util.ArrayList<>(items);
+        cancelResumePrompt();
         pendingResumeId = null;
         if (youtubeSplit) {
             setYoutubeSplit(false);
@@ -531,10 +537,7 @@ public final class DriveCarActivity extends CarActivity {
         mediaHistory.record(items.get(index), 0f);
         if (!loop && items.get(index).kind != DeckItem.Kind.IPTV) {
             float saved = mediaHistory.fractionFor(items.get(index).id);
-            if (saved > 0.01f && saved < 0.95f) {
-                pendingResumeId = items.get(index).id;
-                pendingResumeFraction = saved;
-            }
+            applyResumeChoice(items.get(index), saved);
         }
         CarSessionState.showPlayer = true;
         CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
@@ -556,6 +559,132 @@ public final class DriveCarActivity extends CarActivity {
         }
         float fraction = Math.min(1f, controller.getCurrentPosition() / (float) duration);
         mediaHistory.updateFraction(controller.getCurrentMediaItem().mediaId, fraction);
+    }
+
+    /** Honours the viewer's resume choice; the default stays the quiet auto-resume. */
+    private void applyResumeChoice(DeckItem item, float saved) {
+        int decision = PlaybackPolicy.resumeDecision(PlaybackPrefs.resumeMode(this), saved);
+        if (decision == PlaybackPolicy.RESUME_YES) {
+            pendingResumeId = item.id;
+            pendingResumeFraction = saved;
+        } else if (decision == PlaybackPolicy.RESUME_ASK) {
+            askResume(item, saved);
+        }
+    }
+
+    /**
+     * Always ask before resuming: playback holds on the first frame, paused, until the viewer
+     * picks up where they stopped or starts over. A system dialog is not an option on this
+     * screen, so the question is drawn over the player like the browser's own sheets.
+     */
+    private void askResume(DeckItem item, float fraction) {
+        cancelResumePrompt();
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null || appRoot == null) {
+            return;
+        }
+        pendingAskId = item.id;
+        pendingAskFraction = fraction;
+        controller.pause();
+
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setClickable(true);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiKit.shape(CarHomeBlocks.glassSurface(this), dp(16), dp(1),
+                UiKit.withAlpha(0xFFFFFF, 26)));
+        int inset = dp(16);
+        card.setPadding(inset, inset, inset, inset);
+
+        TextView heading = UiKit.text(this, getString(R.string.playback_resume_title), 16,
+                Theme.color(this, R.color.deck_text), true);
+        heading.setMaxLines(2);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(heading, UiKit.fullWidth(this));
+
+        TextView name = UiKit.text(this, item.title == null ? "" : item.title, 13,
+                Theme.color(this, R.color.deck_muted), false);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setPadding(0, dp(6), 0, 0);
+        card.addView(name, UiKit.fullWidth(this));
+
+        resumePromptMessage = UiKit.text(this, "", 12, Theme.color(this, R.color.deck_accent),
+                false);
+        resumePromptMessage.setPadding(0, dp(4), 0, dp(12));
+        card.addView(resumePromptMessage, UiKit.fullWidth(this));
+        updateResumePromptMessage();
+
+        Button resume = UiKit.button(this, getString(R.string.playback_resume_yes),
+                UiKit.ButtonStyle.PRIMARY);
+        resume.setOnClickListener(v -> answerResume(true));
+        card.addView(resume, UiKit.fullWidth(this));
+
+        Button restart = UiKit.button(this, getString(R.string.playback_resume_restart),
+                UiKit.ButtonStyle.SECONDARY);
+        restart.setOnClickListener(v -> answerResume(false));
+        LinearLayout.LayoutParams restartParams = UiKit.fullWidth(this);
+        restartParams.topMargin = dp(8);
+        card.addView(restart, restartParams);
+
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        cardParams.setMargins(dp(60), 0, dp(60), 0);
+        scrim.addView(card, cardParams);
+        appRoot.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scrim.bringToFront();
+        resumePrompt = scrim;
+    }
+
+    private void updateResumePromptMessage() {
+        if (resumePromptMessage == null || pendingAskId == null) {
+            return;
+        }
+        MediaController controller = client == null ? null : client.get();
+        MediaItem current = controller == null ? null : controller.getCurrentMediaItem();
+        if (current == null || !pendingAskId.equals(current.mediaId)) {
+            return;
+        }
+        long duration = controller.getDuration();
+        if (duration == C.TIME_UNSET || duration <= 0) {
+            return;
+        }
+        long at = Math.round(duration * pendingAskFraction);
+        resumePromptMessage.setText(getString(R.string.playback_resume_at, formatTime(at)));
+    }
+
+    private void answerResume(boolean resume) {
+        String id = pendingAskId;
+        float fraction = pendingAskFraction;
+        cancelResumePrompt();
+        if (id == null) {
+            return;
+        }
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null) {
+            return;
+        }
+        if (resume) {
+            pendingResumeId = id;
+            pendingResumeFraction = fraction;
+            applyPendingResume();
+        }
+        controller.play();
+        renderPlayer();
+    }
+
+    private void cancelResumePrompt() {
+        pendingAskId = null;
+        pendingAskFraction = 0f;
+        resumePromptMessage = null;
+        if (resumePrompt != null && appRoot != null) {
+            appRoot.removeView(resumePrompt);
+        }
+        resumePrompt = null;
     }
 
     private void applyPendingResume() {
@@ -919,17 +1048,20 @@ public final class DriveCarActivity extends CarActivity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        Button rewind = overlayButton(youtube ? "\u221210" : "\u23EE",
+        final int seekStep = PlaybackPrefs.seekSeconds(this);
+        Button rewind = overlayButton(youtube ? "\u2212" + seekStep : "\u23EE",
                 UiKit.ButtonStyle.SECONDARY);
-        rewind.setContentDescription(getString(youtube
-                ? R.string.back_10 : R.string.car_previous_item));
+        rewind.setContentDescription(youtube
+                ? getString(R.string.playback_seek_back, seekStep)
+                : getString(R.string.car_previous_item));
         Button play = overlayButton("▶", UiKit.ButtonStyle.PRIMARY);
         play.setContentDescription(getString(R.string.play));
         UiKit.sp(play, 15);
-        Button forward = overlayButton(youtube ? "+10" : "\u23ED",
+        Button forward = overlayButton(youtube ? "+" + seekStep : "\u23ED",
                 UiKit.ButtonStyle.SECONDARY);
-        forward.setContentDescription(getString(youtube
-                ? R.string.forward_10 : R.string.car_next_item));
+        forward.setContentDescription(youtube
+                ? getString(R.string.playback_seek_forward, seekStep)
+                : getString(R.string.car_next_item));
         Button fit = youtube ? null : overlayButton(getString(R.string.car_fit),
                 UiKit.ButtonStyle.SECONDARY);
         Button split = overlayButton(getString(R.string.car_split),
@@ -980,11 +1112,11 @@ public final class DriveCarActivity extends CarActivity {
                 }
             });
             rewind.setOnClickListener(v -> {
-                youtubeSeek(-10);
+                youtubeSeek(-seekStep);
                 setYoutubeChromeVisible(true);
             });
             forward.setOnClickListener(v -> {
-                youtubeSeek(10);
+                youtubeSeek(seekStep);
                 setYoutubeChromeVisible(true);
             });
             play.setOnClickListener(v -> {
@@ -1121,6 +1253,8 @@ public final class DriveCarActivity extends CarActivity {
 
     private void stopPlayback() {
         leaveYouTube();
+        cancelResumePrompt();
+        PlaybackService.cancelSleep();
         pendingResumeId = null;
         MediaController controller = client.get();
         if (controller != null) {
@@ -1131,6 +1265,7 @@ public final class DriveCarActivity extends CarActivity {
     }
 
     private void showHome() {
+        cancelResumePrompt();
         if (CarSessionState.youtubeActive) {
             youtubeCommand("if (window.player) player.pauseVideo();");
         }

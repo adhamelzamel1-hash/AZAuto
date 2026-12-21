@@ -447,14 +447,15 @@ public final class YouTubeActivity extends LocaleActivity {
         playbackBody.addView(playbackSeek, UiKit.fullWidth(this));
 
         LinearLayout bodyRow = UiKit.row(this);
-        Button back = UiKit.button(this, getString(R.string.back_10),
+        final int seekStep = PlaybackPrefs.seekSeconds(this);
+        Button back = UiKit.button(this, getString(R.string.playback_seek_back, seekStep),
                 UiKit.ButtonStyle.SECONDARY);
         back.setTextSize(12);
-        back.setOnClickListener(v -> seekYouTubeBy(-10));
-        Button forward = UiKit.button(this, getString(R.string.forward_10),
+        back.setOnClickListener(v -> seekYouTubeBy(-seekStep));
+        Button forward = UiKit.button(this, getString(R.string.playback_seek_forward, seekStep),
                 UiKit.ButtonStyle.SECONDARY);
         forward.setTextSize(12);
-        forward.setOnClickListener(v -> seekYouTubeBy(10));
+        forward.setOnClickListener(v -> seekYouTubeBy(seekStep));
         playbackCar = UiKit.button(this, getString(R.string.show_car_player),
                 UiKit.ButtonStyle.SECONDARY);
         playbackCar.setTextSize(12);

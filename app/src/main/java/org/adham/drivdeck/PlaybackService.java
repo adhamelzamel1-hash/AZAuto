@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.OptIn;
@@ -17,8 +18,12 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
+
+import java.io.IOException;
 
 @OptIn(markerClass = UnstableApi.class)
 public final class PlaybackService extends MediaSessionService {
@@ -56,7 +61,10 @@ public final class PlaybackService extends MediaSessionService {
     private static final int MAX_RECLAIMS = 6;
     private static final float DUCK_FACTOR = 0.25f;
 
+    private static volatile PlaybackService instance;
+
     private ExoPlayer player;
+    private long sleepAtMillis;
     private MediaSession session;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
@@ -76,6 +84,13 @@ public final class PlaybackService extends MediaSessionService {
             }
             handler.postDelayed(this, 1000);
         }
+    };
+    private final Runnable sleepRunnable = () -> {
+        sleepAtMillis = 0L;
+        if (player != null && player.isPlaying()) {
+            player.pause();
+        }
+        CarSessionState.lastCarMessage = getString(R.string.playback_sleep_done);
     };
     private final Runnable reclaim = () -> {
         if (!wantsPlayback()) {
@@ -154,9 +169,73 @@ public final class PlaybackService extends MediaSessionService {
         }
     };
 
+    /**
+     * Pauses the player once the timer runs out. Returns false when the playback service is
+     * not running, so the caller can say so instead of showing a timer that never fires.
+     */
+    public static boolean scheduleSleep(int minutes) {
+        PlaybackService service = instance;
+        long delay = PlaybackPolicy.sleepMillis(minutes);
+        if (service == null || delay <= 0L) {
+            return false;
+        }
+        service.handler.removeCallbacks(service.sleepRunnable);
+        service.sleepAtMillis = SystemClock.elapsedRealtime() + delay;
+        service.handler.postDelayed(service.sleepRunnable, delay);
+        return true;
+    }
+
+    public static void cancelSleep() {
+        PlaybackService service = instance;
+        if (service == null) {
+            return;
+        }
+        service.handler.removeCallbacks(service.sleepRunnable);
+        service.sleepAtMillis = 0L;
+    }
+
+    public static long sleepRemainingMs() {
+        PlaybackService service = instance;
+        if (service == null || service.sleepAtMillis <= 0L) {
+            return 0L;
+        }
+        return Math.max(0L, service.sleepAtMillis - SystemClock.elapsedRealtime());
+    }
+
+    /**
+     * Bounded retry for network drops. Standard defers completely to the player's own policy,
+     * so nothing changes until the viewer picks another recovery level.
+     */
+    private final class RetryPolicy extends DefaultLoadErrorHandlingPolicy {
+        private final DefaultLoadErrorHandlingPolicy stock = new DefaultLoadErrorHandlingPolicy();
+
+        @Override
+        public int getMinimumLoadableRetryCount(int dataType) {
+            String mode = PlaybackPrefs.retryMode(PlaybackService.this);
+            if (PlaybackPrefs.RETRY_STANDARD.equals(mode)) {
+                return stock.getMinimumLoadableRetryCount(dataType);
+            }
+            return PlaybackPolicy.retryCount(mode);
+        }
+
+        @Override
+        public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo loadErrorInfo) {
+            String mode = PlaybackPrefs.retryMode(PlaybackService.this);
+            if (PlaybackPrefs.RETRY_STANDARD.equals(mode)) {
+                return stock.getRetryDelayMsFor(loadErrorInfo);
+            }
+            if (!(loadErrorInfo.exception instanceof IOException)) {
+                return C.TIME_UNSET;
+            }
+            long delay = PlaybackPolicy.retryDelayMs(mode, loadErrorInfo.errorCount);
+            return delay < 0L ? C.TIME_UNSET : delay;
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
                 .setUserAgent("AZAuto/0.4 (Android)")
                 .setAllowCrossProtocolRedirects(false);
@@ -174,8 +253,10 @@ public final class PlaybackService extends MediaSessionService {
                     .setOnAudioFocusChangeListener(focusListener, handler)
                     .build();
         }
+        DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(dataSourceFactory);
+        sources.setLoadErrorHandlingPolicy(new RetryPolicy());
         player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
+                .setMediaSourceFactory(sources)
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -243,6 +324,11 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        if (instance == this) {
+            instance = null;
+        }
+        sleepAtMillis = 0L;
+        handler.removeCallbacks(sleepRunnable);
         handler.removeCallbacks(connectionWatchdog);
         handler.removeCallbacks(reclaim);
         if (player != null) {
