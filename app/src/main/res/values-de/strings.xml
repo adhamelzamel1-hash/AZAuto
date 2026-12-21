@@ -499,10 +499,12 @@
     <string name="clock_theme_title">Farbe</string>
     <string name="clock_option_hidden">Ausgeblendet</string>
     <string name="clock_steps_permission">Uhr Schritte zählen lassen</string>
-    <string name="clock_face_track">Strecke</string>
-    <string name="clock_face_sport">Sport</string>
-    <string name="clock_face_dash">Cockpit</string>
-    <string name="clock_face_field">Feld</string>
+    <string name="clock_face_classic">Klassisch</string>
+    <string name="clock_face_sport">Rot Sport</string>
+    <string name="clock_face_wing">Silberflügel</string>
+    <string name="clock_face_ice">Eis Digital</string>
+    <string name="clock_face_power">Power Minimal</string>
+    <string name="clock_seconds_unit">Sek.</string>
     <string name="clock_theme_midnight">Mitternacht</string>
     <string name="clock_theme_ember">Glut</string>
     <string name="clock_theme_forest">Wald</string>

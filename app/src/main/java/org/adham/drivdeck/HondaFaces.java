@@ -1,48 +1,98 @@
 package org.adham.drivdeck;
 
+import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * The watch faces on the car screen. Each one is drawn rather than photographed, so it follows the
- * real clock, the real battery and the weather the app already has, and stays sharp at any card size.
+ * The five dashboard dials. Each one is drawn over the artwork of the reference watches and reads the
+ * real clock, the real battery and the weather the app already has, so a dial never shows a time that
+ * is not the phone's and never waits on a network call to fill a window.
+ *
+ * A face is laid out inside a dial of {@link #UNIT} units and scaled to whatever card it lands on, so
+ * the same dial stays sharp on a phone preview and on a head unit.
  */
 public final class HondaFaces {
-    static final int RED = 0xFFE10613;
-    static final int CARBON = 0xFF0A0C0E;
-    static final int WEAVE = 0xFF171B1F;
-    static final int CHROME = 0xFFD7DDE4;
-    static final int INK = 0xFF141719;
-    static final int PAPER = 0xFFFAFBFC;
-    /** Segment indices: 0 top, 1 upper-left, 2 upper-right, 3 middle, 4 lower-left, 5 lower-right, 6 bottom. */
-    private static final int[] DIGIT_SEGMENTS = {
-            0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
-            0b1101101, 0b1111101, 0b0001111, 0b1111111, 0b1101111
+    /** Every dial is drawn in this coordinate space, with twelve o'clock at the top and the centre at 0,0. */
+    public static final float UNIT = 150f;
+
+    static final int WHITE = 0xFFF5F7FA;
+    static final int BLACK = 0xFF08090C;
+    static final int HONDA_RED = 0xFFE30918;
+
+    public static final int SILVER_WING = 0;
+    public static final int ICE_DIGITAL = 1;
+    public static final int WHITE_CLASSIC = 2;
+    public static final int POWER_MINIMAL = 3;
+    public static final int RED_SPORT = 4;
+    public static final int FACE_COUNT = 5;
+
+    /** The dials with hands, then the dials with numbers. The picker labels follow this order. */
+    public static final int[] ANALOG_FACES = {WHITE_CLASSIC, RED_SPORT};
+    public static final int[] DIGITAL_FACES = {SILVER_WING, ICE_DIGITAL, POWER_MINIMAL};
+
+    /** Bits: 0 top, 1 upper right, 2 lower right, 3 bottom, 4 lower left, 5 upper left, 6 middle. */
+    private static final int[] DIGIT_SEGMENTS = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
+    /** How far the pen moves for one numeral, in dial units. */
+    private static final float DIGIT_STEP = 46f;
+    /** The gap the colon leaves instead of a whole numeral. */
+    private static final float COLON_STEP = 20f;
+    /** The numerals are 56 units tall and the block hangs 22 units past its centre. */
+    private static final float DIGIT_OVERHANG = 22f;
+
+    private static final int ART_WING = 0;
+    private static final int ART_ICE_MARK = 1;
+    private static final int ART_DASH_MARK = 2;
+    private static final int ART_BADGE = 3;
+    private static final int[] ART_RES = {
+            R.drawable.honda_wing, R.drawable.honda_wordmark,
+            R.drawable.honda_wordmark_alt, R.drawable.honda_badge
     };
 
-    private static Bitmap carbonTile;
-    private static Bitmap hexTile;
+    private static final Bitmap[] artCache = new Bitmap[ART_RES.length];
+    private static final boolean[] artTried = new boolean[ART_RES.length];
+    private static final Map<String, SimpleDateFormat> formats = new HashMap<>();
+    /** The dot and honeycomb backgrounds never change, so they are cut once and replayed. */
+    private static Path dotGrid;
+    private static Path[] hexPaths;
+    private static ColorMatrixColorFilter graphite;
 
     private HondaFaces() {
     }
 
     // ---------------------------------------------------------------- pure maths
 
-    /** Which of the seven segments a digit lights, as a bit mask. */
+    /** Which of the seven segments a numeral lights, as a bit mask. Anything else lights nothing. */
     public static int segmentsFor(char digit) {
         return digit >= '0' && digit <= '9' ? DIGIT_SEGMENTS[digit - '0'] : 0;
     }
 
     public static boolean segmentOn(int mask, int index) {
         return index >= 0 && index < 7 && (mask & (1 << index)) != 0;
+    }
+
+    /** How wide a run of numerals is before it is scaled, so a face can centre it. */
+    public static float segmentsSpan(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0f;
+        }
+        return Math.max(0f, text.length() * DIGIT_STEP - DIGIT_OVERHANG);
     }
 
     /** How much of a gauge is filled, with anything outside the scale held at an end. */
@@ -59,795 +109,510 @@ public final class HondaFaces {
         return angle < 0 ? angle + 360f : angle;
     }
 
-    /** The time a face shows: 24-hour when the phone is set to it, otherwise 12-hour without a zero. */
+    /**
+     * The time a dial prints: 24-hour when the phone is set to it, otherwise 12-hour. The hour always
+     * holds two cells so the numerals stay the width and the centre the reference dials put them at.
+     */
     public static String clockText(Calendar calendar, boolean twentyFour) {
-        String minute = String.format(Locale.US, "%02d", calendar.get(Calendar.MINUTE));
-        if (twentyFour) {
-            return String.format(Locale.US, "%02d:%s", calendar.get(Calendar.HOUR_OF_DAY), minute);
+        String minute = two(calendar.get(Calendar.MINUTE));
+        int hour = twentyFour ? calendar.get(Calendar.HOUR_OF_DAY) : calendar.get(Calendar.HOUR);
+        if (!twentyFour && hour == 0) {
+            hour = 12;
         }
-        int hour = calendar.get(Calendar.HOUR);
-        return (hour == 0 ? 12 : hour) + ":" + minute;
+        return two(hour) + ":" + minute;
     }
 
-    // ---------------------------------------------------------------- textures
-
-    private static Bitmap carbon() {
-        if (carbonTile != null) {
-            return carbonTile;
-        }
-        int size = 12;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(CARBON);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        for (int row = 0; row < 2; row++) {
-            for (int col = 0; col < 2; col++) {
-                boolean alt = (row + col) % 2 == 0;
-                paint.setColor(alt ? WEAVE : 0xFF111417);
-                float x = col * 6;
-                float y = row * 6;
-                Path cell = new Path();
-                if (alt) {
-                    cell.moveTo(x, y + 6);
-                    cell.lineTo(x + 6, y);
-                    cell.lineTo(x + 6, y + 2);
-                    cell.lineTo(x + 2, y + 6);
-                    cell.close();
-                    cell.moveTo(x, y + 2);
-                    cell.lineTo(x + 2, y);
-                    cell.lineTo(x + 6, y);
-                    cell.lineTo(x, y + 6);
-                    cell.close();
-                } else {
-                    cell.moveTo(x, y);
-                    cell.lineTo(x + 6, y + 6);
-                    cell.lineTo(x + 4, y + 6);
-                    cell.lineTo(x, y + 2);
-                    cell.close();
-                    cell.moveTo(x + 4, y);
-                    cell.lineTo(x + 6, y + 2);
-                    cell.lineTo(x + 6, y + 6);
-                    cell.lineTo(x, y);
-                    cell.close();
-                }
-                canvas.drawPath(cell, paint);
-            }
-        }
-        carbonTile = bitmap;
-        return bitmap;
+    /** The same time with the running seconds, for the dials that print them. */
+    public static String clockWithSeconds(Calendar calendar, boolean twentyFour) {
+        return clockText(calendar, twentyFour) + ":" + two(calendar.get(Calendar.SECOND));
     }
 
-    /** A seamless honeycomb tile, drawn wide enough that the lattice period lands on the edges. */
-    private static Bitmap honeycomb() {
-        if (hexTile != null) {
-            return hexTile;
-        }
-        float a = 7f;
-        float row = (float) (Math.sqrt(3) * a);
-        int width = Math.round(3 * a);
-        int height = Math.round(row);
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(0xFF05070A);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1f);
-        paint.setColor(0xFF23282D);
-        for (int col = -1; col <= 2; col++) {
-            for (int r = -1; r <= 1; r++) {
-                float cx = col * 1.5f * a;
-                float cy = r * row + (col % 2 != 0 ? row / 2f : 0f);
-                if (col < 0) {
-                    cy = r * row + (Math.abs(col) % 2 != 0 ? row / 2f : 0f);
-                }
-                canvas.drawPath(hexagon(cx, cy, a), paint);
-            }
-        }
-        hexTile = bitmap;
-        return bitmap;
+    /** Two Latin digits, so a dial never mixes the numerals it segments with another set. */
+    public static String two(int value) {
+        return String.format(Locale.US, "%02d", Math.max(0, Math.min(99, value)));
     }
 
-    private static Path hexagon(float cx, float cy, float a) {
-        Path path = new Path();
-        for (int i = 0; i < 6; i++) {
-            double angle = Math.toRadians(60 * i);
-            float x = cx + (float) Math.cos(angle) * a;
-            float y = cy + (float) Math.sin(angle) * a;
-            if (i == 0) {
-                path.moveTo(x, y);
-            } else {
-                path.lineTo(x, y);
-            }
-        }
-        path.close();
-        return path;
+    public static String upper(String value) {
+        return value == null ? "" : value.toUpperCase(dialLocale());
     }
 
-    private static void fillCarbon(Canvas canvas, Paint paint, float cx, float cy, float r) {
+    /** The battery as the dial shows it, or a dash when the phone has not reported one. */
+    public static String power(int battery) {
+        return battery >= 0 && battery <= 100 ? battery + "%" : "–";
+    }
+
+    // ---------------------------------------------------------------- the dial
+
+    /**
+     * Draws one dial. {@code faceId} walks around the list, {@code accent} tints the numbers of the
+     * digital faces, and the artwork is only ever read once and kept for the rest of the session.
+     */
+    public static void drawFace(Context context, Canvas canvas, Paint paint, int faceId,
+                                Calendar calendar, float cx, float cy, float radius,
+                                WatchData data, boolean twentyFour, int accent) {
+        if (context == null || canvas == null || calendar == null || radius <= 0f) {
+            return;
+        }
+        WatchData reading = data == null ? WatchData.EMPTY : data;
+        int id = Math.floorMod(faceId, FACE_COUNT);
+        float scale = radius / UNIT;
         int save = canvas.save();
-        Path circle = new Path();
-        circle.addCircle(cx, cy, r, Path.Direction.CW);
-        canvas.clipPath(circle);
-        paint.reset();
-        paint.setAntiAlias(false);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new android.graphics.BitmapShader(carbon(), Shader.TileMode.REPEAT,
-                Shader.TileMode.REPEAT));
-        canvas.drawRect(cx - r, cy - r, cx + r, cy + r, paint);
-        canvas.restoreToCount(save);
+        canvas.translate(cx, cy);
+        canvas.scale(scale, scale);
+        disc(canvas, paint, 0, 0, UNIT, 0xFF444C55);
+        disc(canvas, paint, 0, 0, 147, BLACK);
+        Path round = new Path();
+        round.addCircle(0, 0, 147, Path.Direction.CW);
+        canvas.clipPath(round);
+        switch (id) {
+            case SILVER_WING:
+                silverWing(context, canvas, paint, calendar, reading, twentyFour);
+                break;
+            case ICE_DIGITAL:
+            case POWER_MINIMAL:
+                digitalDial(context, canvas, paint, id, calendar, reading, twentyFour, accent);
+                break;
+            case WHITE_CLASSIC:
+                whiteClassic(context, canvas, paint, calendar, reading);
+                break;
+            case RED_SPORT:
+            default:
+                redSport(context, canvas, paint, calendar, reading);
+                break;
+        }
+        paint.setColorFilter(null);
         paint.setShader(null);
-        paint.setAntiAlias(true);
+        canvas.restoreToCount(save);
     }
 
-    // ---------------------------------------------------------------- brand mark
-
-    /** The winged H plate from the mocks, drawn as a shape so it stays crisp at any size. */
-    static void drawBadge(Canvas canvas, Paint paint, float cx, float cy, float height,
-                          int shell, int inner) {
-        float w = height * 1.18f;
-        float h = height;
-        float topInset = w * 0.10f;
-        float bottomInset = w * 0.22f;
-        float stroke = h * 0.14f;
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(shell);
-        Path plate = new Path();
-        plate.moveTo(cx - w / 2f + topInset, cy - h / 2f);
-        plate.lineTo(cx + w / 2f - topInset, cy - h / 2f);
-        plate.quadTo(cx + w / 2f, cy - h / 2f, cx + w / 2f - bottomInset * 0.4f, cy - h * 0.18f);
-        plate.lineTo(cx + w / 2f - bottomInset, cy + h / 2f);
-        plate.lineTo(cx - w / 2f + bottomInset, cy + h / 2f);
-        plate.lineTo(cx - w / 2f + bottomInset * 0.4f, cy - h * 0.18f);
-        plate.quadTo(cx - w / 2f, cy - h / 2f, cx - w / 2f + topInset, cy - h / 2f);
-        plate.close();
-        canvas.drawPath(plate, paint);
-
-        paint.setColor(inner);
-        float iw = w - stroke * 2.6f;
-        float ih = h - stroke * 2.2f;
-        float iTop = iw * 0.10f;
-        float iBottom = iw * 0.22f;
-        Path hole = new Path();
-        hole.moveTo(cx - iw / 2f + iTop, cy - ih / 2f);
-        hole.lineTo(cx + iw / 2f - iTop, cy - ih / 2f);
-        hole.lineTo(cx + iw / 2f - iBottom, cy + ih / 2f);
-        hole.lineTo(cx - iw / 2f + iBottom, cy + ih / 2f);
-        hole.close();
-        canvas.drawPath(hole, paint);
-
-        // The H itself: two legs that widen towards the top, joined by a bar.
-        paint.setColor(shell);
-        float legW = iw * 0.16f;
-        float barH = ih * 0.20f;
-        Path legs = new Path();
-        addLeg(legs, cx - iw * 0.24f, cy, iw, ih, legW, true);
-        addLeg(legs, cx + iw * 0.24f, cy, iw, ih, legW, false);
-        canvas.drawPath(legs, paint);
-        canvas.drawRect(cx - iw * 0.24f, cy - barH / 2f, cx + iw * 0.24f, cy + barH / 2f, paint);
+    /** The wing dial: the date and the running time tilted across the top, the gauge and the weather below. */
+    private static void silverWing(Context context, Canvas canvas, Paint paint, Calendar calendar,
+                                   WatchData data, boolean twentyFour) {
+        disc(canvas, paint, 0, 0, 149, Color.BLACK);
+        canvas.save();
+        canvas.rotate(-18);
+        label(canvas, paint, pattern("EEE dd MMM yyyy", calendar), 0, -106, 14, WHITE);
+        line(canvas, paint, -145, -99, 145, -99, 1, WHITE);
+        line(canvas, paint, -145, -54, 145, -54, 1, WHITE);
+        segments(canvas, paint, clockWithSeconds(calendar, twentyFour), -76, 0.54f, WHITE,
+                false, calendar, twentyFour);
+        canvas.restore();
+        // The wing is cut around its own silhouette so the time and the gauge printed on the photo stay out.
+        canvas.save();
+        Path wing = new Path();
+        wing.moveTo(-96, -4);
+        wing.lineTo(93, -92);
+        wing.lineTo(83, -51);
+        wing.lineTo(46, 36);
+        wing.lineTo(106, 42);
+        wing.lineTo(108, 78);
+        wing.lineTo(-107, 78);
+        wing.lineTo(-107, 37);
+        wing.lineTo(-78, 34);
+        wing.close();
+        canvas.clipPath(wing);
+        artwork(canvas, paint, context, ART_WING, 40, 55, 260, 228, -110, -95, 220);
+        canvas.restore();
+        gauge(canvas, paint, 99, 3, 0.58f, false, data.battery);
+        label(canvas, paint, upper(data.place), 0, 97, 15, WHITE);
+        line(canvas, paint, -105, 103, 105, 103, 1, WHITE);
+        label(canvas, paint, data.temperature, 0, 126, 19, WHITE);
     }
 
-    private static void addLeg(Path path, float center, float cy, float iw, float ih,
-                               float legW, boolean left) {
-        float top = cy - ih * 0.42f;
-        float bottom = cy + ih * 0.42f;
-        float lean = iw * 0.03f;
-        path.moveTo(center - legW / 2f - lean, top);
-        path.lineTo(center + legW / 2f + lean, top);
-        path.lineTo(center + legW / 2f, bottom);
-        path.lineTo(center - legW / 2f, bottom);
-        path.close();
-    }
-
-    static void drawWordmark(Canvas canvas, Paint paint, float cx, float cy, float unit,
-                             int brand, int tagline) {
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        paint.setLetterSpacing(0.14f);
-        paint.setTextSize(unit * 0.30f);
-        paint.setColor(brand);
-        canvas.drawText("HONDA", cx, cy, paint);
-        paint.setLetterSpacing(0.02f);
-        paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        paint.setTextSize(unit * 0.115f);
-        paint.setColor(tagline);
-        canvas.drawText("The Power of Dreams", cx, cy + unit * 0.19f, paint);
-    }
-
-    // ---------------------------------------------------------------- segments
-
-    private static void bar(Canvas canvas, Paint paint, float x, float y, float length,
-                            boolean horizontal, float thickness) {
-        float half = thickness / 2f;
-        Path path = new Path();
-        if (horizontal) {
-            path.moveTo(x, y);
-            path.lineTo(x + half, y - half);
-            path.lineTo(x + length - half, y - half);
-            path.lineTo(x + length, y);
-            path.lineTo(x + length - half, y + half);
-            path.lineTo(x + half, y + half);
+    /** The two number-only dials, which share everything but their ticks and their numerals. */
+    private static void digitalDial(Context context, Canvas canvas, Paint paint, int faceId,
+                                    Calendar calendar, WatchData data, boolean twentyFour,
+                                    int accent) {
+        fill(canvas, paint, dotGrid(), 0xFF141518);
+        if (faceId == ICE_DIGITAL) {
+            ticks(canvas, paint, 0xFFADB6BE, 9);
+            artwork(canvas, paint, context, ART_ICE_MARK, 170, 194, 368, 245, -93, -103, 186);
         } else {
-            path.moveTo(x, y);
-            path.lineTo(x - half, y + half);
-            path.lineTo(x - half, y + length - half);
-            path.lineTo(x, y + length);
-            path.lineTo(x + half, y + length - half);
-            path.lineTo(x + half, y + half);
-        }
-        path.close();
-        canvas.drawPath(path, paint);
-    }
-
-    /** Shrinks a glyph height until a segmented string fits the chord of the dial it sits on. */
-    private static float fit(float wanted, float widest, float measured) {
-        return measured <= widest || measured <= 0 ? wanted : wanted * widest / measured;
-    }
-
-    /** Width of a segmented string at a given glyph height, so a face can fit it to the dial. */
-    public static float segmentsWidth(String text, float height, float gap) {        float digit = height * 0.58f;
-        float dot = height * 0.20f;
-        float width = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            width += c == ':' ? dot : c == ' ' ? digit * 0.5f : digit;
-            if (i < text.length() - 1) {
-                width += gap;
+            canvas.save();
+            for (int i = 0; i < 12; i++) {
+                line(canvas, paint, 0, -145, 0, -139, 5, WHITE);
+                canvas.rotate(30);
             }
+            canvas.restore();
+            artwork(canvas, paint, context, ART_DASH_MARK, 59, 44, 242, 89, -91, -106, 182);
         }
-        return width;
+        boolean ice = faceId == ICE_DIGITAL;
+        label(canvas, paint, power(data.battery), 0, -111, 17, accent);
+        segments(canvas, paint, clockText(calendar, twentyFour), -4, ice ? 1f : 1.11f, accent,
+                !ice, calendar, twentyFour);
+        label(canvas, paint, pattern("EEE MMM dd", calendar), 0, 70, 24, accent);
+        label(canvas, paint, two(calendar.get(Calendar.SECOND)) + " "
+                + context.getString(R.string.clock_seconds_unit), 0, 108, 17, accent);
+    }
+
+    /** The white dial: a chrome badge, graphite wordmark, and hands that move with the minute. */
+    private static void whiteClassic(Context context, Canvas canvas, Paint paint, Calendar calendar,
+                                     WatchData data) {
+        disc(canvas, paint, 0, 0, 147, Color.WHITE);
+        ticks(canvas, paint, 0xFF48494E, 12);
+        badge(canvas, paint, 0, -58);
+        paint.setColorFilter(graphite());
+        artwork(canvas, paint, context, ART_DASH_MARK, 60, 46, 240, 71, -79, 20, 158);
+        paint.setColorFilter(null);
+        label(canvas, paint, power(data.battery), -100, 6, 16, BLACK);
+        label(canvas, paint, numericDate(calendar), 95, 6, 15, BLACK);
+        label(canvas, paint, pattern("EEE", calendar), 0, 110, 17, BLACK);
+        hands(canvas, paint, calendar, false);
+    }
+
+    /** The red dial: a honeycomb face, the badge at twelve, a gauge at nine and the day in the window. */
+    private static void redSport(Context context, Canvas canvas, Paint paint, Calendar calendar,
+                                 WatchData data) {
+        disc(canvas, paint, 0, 0, 148, HONDA_RED);
+        disc(canvas, paint, 0, 0, 135, BLACK);
+        Path[] weave = hexWeave();
+        fill(canvas, paint, weave[0], 0xFF37393C);
+        fill(canvas, paint, weave[1], BLACK);
+        ticks(canvas, paint, WHITE, 16);
+        artwork(canvas, paint, context, ART_BADGE, 243, 91, 309, 143, -24, -108, 48);
+        line(canvas, paint, -85, -70, -35, -70, 3, HONDA_RED);
+        line(canvas, paint, 35, -70, 85, -70, 3, HONDA_RED);
+        line(canvas, paint, -86, 67, -39, 105, 11, HONDA_RED);
+        line(canvas, paint, 86, 67, 39, 105, 11, HONDA_RED);
+        gauge(canvas, paint, -80, -4, 1.05f, true, data.battery);
+        label(canvas, paint, pattern("EEE", calendar), 81, 28, 17, WHITE);
+        disc(canvas, paint, 0, 91, 21, BLACK);
+        label(canvas, paint, two(calendar.get(Calendar.DAY_OF_MONTH)), 0, 100, 23, WHITE);
+        hands(canvas, paint, calendar, true);
+    }
+
+    // ---------------------------------------------------------------- parts
+
+    private static void ticks(Canvas canvas, Paint paint, int color, float length) {
+        canvas.save();
+        for (int i = 0; i < 60; i++) {
+            if (i % 5 == 0) {
+                line(canvas, paint, 0, -143, 0, -143 + length, 8, color);
+            } else {
+                line(canvas, paint, 0, -143, 0, -137, 1.6f, color);
+            }
+            canvas.rotate(6);
+        }
+        canvas.restore();
+    }
+
+    private static void hand(Canvas canvas, Paint paint, float degrees, float length, float width,
+                             int edge, int fill) {
+        canvas.save();
+        canvas.rotate(degrees);
+        line(canvas, paint, 0, 14, 0, -length, width, edge);
+        if (width > 4f) {
+            line(canvas, paint, 0, 6, 0, -length + 4, width - 5, fill);
+        }
+        canvas.restore();
+    }
+
+    /** Hour, minute and second hands that follow the real clock rather than jumping each minute. */
+    private static void hands(Canvas canvas, Paint paint, Calendar calendar, boolean sport) {
+        int minute = calendar.get(Calendar.MINUTE);
+        int second = calendar.get(Calendar.SECOND);
+        int edge = sport ? WHITE : BLACK;
+        int inner = sport ? BLACK : WHITE;
+        hand(canvas, paint,
+                handAngle(calendar.get(Calendar.HOUR) + minute / 60f, 12f), 83, 14, edge, inner);
+        hand(canvas, paint, handAngle(minute + second / 60f, 60f), 125, 9, edge, inner);
+        hand(canvas, paint, handAngle(second, 60f), 134, 2.5f, sport ? HONDA_RED : 0xFF626472, WHITE);
+        disc(canvas, paint, 0, 0, 8, edge);
+        disc(canvas, paint, 0, 0, 3, sport ? HONDA_RED : WHITE);
+    }
+
+    /** The battery gauge: a quarter turn of empty scale, a red needle, and the number in the middle. */
+    private static void gauge(Canvas canvas, Paint paint, float cx, float cy, float scale,
+                              boolean sport, int percent) {
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.scale(scale, scale);
+        disc(canvas, paint, 0, 0, 43, sport ? HONDA_RED : 0xFFAAAAAA);
+        disc(canvas, paint, 0, 0, 40, BLACK);
+        for (int i = 0; i <= 10; i++) {
+            canvas.save();
+            canvas.rotate(-120 + 24 * i);
+            line(canvas, paint, 0, -39, 0, -33, 2, i < 2 ? HONDA_RED : WHITE);
+            canvas.restore();
+        }
+        if (percent >= 0 && percent <= 100) {
+            hand(canvas, paint, -120 + percent * 2.4f, 31, 3, HONDA_RED, HONDA_RED);
+        }
+        label(canvas, paint, power(percent), 0, 24, 15, WHITE);
+        canvas.restore();
+    }
+
+    /** The chrome H of the white dial, traced rather than photographed so it stays sharp at any size. */
+    private static void badge(Canvas canvas, Paint paint, float cx, float cy) {
+        canvas.save();
+        canvas.translate(cx, cy);
+        Path shell = new Path();
+        shell.moveTo(0, -39);
+        shell.cubicTo(48, -39, 51, -37, 49, -5);
+        shell.cubicTo(46, 37, 45, 38, 0, 38);
+        shell.cubicTo(-45, 38, -46, 37, -49, -5);
+        shell.cubicTo(-51, -37, -48, -39, 0, -39);
+        shell.close();
+        stroke(canvas, paint, shell, 5, 0xFF23232A);
+        stroke(canvas, paint, shell, 2, 0xFFAFB0B9);
+        Path letter = new Path();
+        letter.moveTo(-31, -37);
+        letter.lineTo(-23, -37);
+        letter.cubicTo(-15, 0, -15, 1, 0, 1);
+        letter.cubicTo(15, 1, 15, 0, 23, -37);
+        letter.lineTo(31, -37);
+        letter.cubicTo(28, -16, 27, 14, 26, 36);
+        letter.lineTo(17, 36);
+        letter.cubicTo(15, 16, 14, 14, 0, 14);
+        letter.cubicTo(-14, 14, -15, 16, -17, 36);
+        letter.lineTo(-26, 36);
+        letter.cubicTo(-27, 14, -28, -16, -31, -37);
+        letter.close();
+        stroke(canvas, paint, letter, 2, 0xFF16161E);
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new LinearGradient(0, -37, 0, 36,
+                new int[]{0xFF62636E, 0xFFEDEDF3, 0xFF6A6B76, 0xFF292933},
+                null, Shader.TileMode.CLAMP));
+        canvas.drawPath(letter, paint);
+        paint.setShader(null);
+        canvas.restore();
     }
 
     /**
-     * Segmented digits with the unlit segments left faintly showing, which is what makes a real
-     * panel look like a panel instead of a font.
+     * The segmented numerals from the dash, with the meridiem beside them when the phone runs a
+     * 12-hour clock. The pair is shifted so the marker never lands on the hour ticks.
      */
-    static float drawSegments(Canvas canvas, Paint paint, String text, float left, float top,
-                              float height, int lit, int ghost) {
-        float thickness = height * 0.16f;
-        float digitWidth = height * 0.58f;
-        float gap = height * 0.10f;
-        float x = left;
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == ':') {
-                float dot = thickness * 0.9f;
-                float cx = x + dot;
-                canvas.drawRect(cx - dot / 2f, top + height * 0.28f, cx + dot / 2f,
-                        top + height * 0.28f + dot, paint);
-                canvas.drawRect(cx - dot / 2f, top + height * 0.62f, cx + dot / 2f,
-                        top + height * 0.62f + dot, paint);
-                paint.setColor(lit);
-                canvas.drawRect(cx - dot / 2f, top + height * 0.28f, cx + dot / 2f,
-                        top + height * 0.28f + dot, paint);
-                canvas.drawRect(cx - dot / 2f, top + height * 0.62f, cx + dot / 2f,
-                        top + height * 0.62f + dot, paint);
-                x += dot * 2f + gap;
+    private static void segments(Canvas canvas, Paint paint, String time, float y, float scale,
+                                 int color, boolean slashed, Calendar calendar, boolean twentyFour) {
+        float shift = twentyFour ? 0f : 16f * scale;
+        canvas.save();
+        canvas.translate(-shift, 0);
+        float drawn = digital(canvas, paint, time, y, scale, color, slashed);
+        if (!twentyFour) {
+            label(canvas, paint, pattern("a", calendar), drawn / 2f + 11f * scale,
+                    y + 5f * scale, 15f * scale, color);
+        }
+        canvas.restore();
+    }
+
+    private static float digital(Canvas canvas, Paint paint, String time, float y, float scale,
+                                int color, boolean slashed) {
+        if (time == null || time.isEmpty()) {
+            return 0f;
+        }
+        float width = segmentsSpan(time) * scale;
+        canvas.save();
+        canvas.translate(0, y);
+        canvas.scale(scale, scale);
+        canvas.translate(-segmentsSpan(time) / 2f, 0);
+        for (int i = 0; i < time.length(); i++) {
+            char ch = time.charAt(i);
+            if (ch == ':') {
+                disc(canvas, paint, 8, -12, 4, color);
+                disc(canvas, paint, 8, 12, 4, color);
+                canvas.translate(COLON_STEP, 0);
                 continue;
             }
-            if (c == ' ') {
-                x += digitWidth * 0.5f + gap;
-                continue;
-            }
-            int mask = segmentsFor(c);
-            for (int segment = 0; segment < 7; segment++) {
-                paint.setColor(segmentOn(mask, segment) ? lit : ghost);
-                switch (segment) {
-                    case 0:
-                        bar(canvas, paint, x, top + thickness / 2f, digitWidth, true, thickness);
-                        break;
-                    case 1:
-                        bar(canvas, paint, x + thickness / 2f, top + thickness * 0.9f,
-                                height / 2f - thickness * 1.4f, false, thickness);
-                        break;
-                    case 2:
-                        bar(canvas, paint, x + digitWidth - thickness / 2f, top + thickness * 0.9f,
-                                height / 2f - thickness * 1.4f, false, thickness);
-                        break;
-                    case 3:
-                        bar(canvas, paint, x, top + height / 2f, digitWidth, true, thickness);
-                        break;
-                    case 4:
-                        bar(canvas, paint, x + thickness / 2f, top + height / 2f + thickness * 0.5f,
-                                height / 2f - thickness * 1.4f, false, thickness);
-                        break;
-                    case 5:
-                        bar(canvas, paint, x + digitWidth - thickness / 2f,
-                                top + height / 2f + thickness * 0.5f,
-                                height / 2f - thickness * 1.4f, false, thickness);
-                        break;
-                    case 6:
-                    default:
-                        bar(canvas, paint, x, top + height - thickness / 2f, digitWidth, true,
-                                thickness);
-                        break;
+            int mask = segmentsFor(ch);
+            for (int bit = 0; bit < 7; bit++) {
+                if (!segmentOn(mask, bit)) {
+                    continue;
+                }
+                if (bit == 0 || bit == 3 || bit == 6) {
+                    float row = bit == 0 ? -26 : bit == 3 ? 26 : 0;
+                    line(canvas, paint, 3, row, 31, row, 7, color);
+                } else {
+                    float column = bit < 3 ? 33 : 1;
+                    float away = bit == 1 || bit == 5 ? -1 : 1;
+                    line(canvas, paint, column, away * 2, column, away * 25, 7, color);
                 }
             }
-            x += digitWidth + gap;
+            if (slashed && ch == '0') {
+                line(canvas, paint, 3, 21, 31, -21, 5, color);
+            }
+            canvas.translate(DIGIT_STEP, 0);
         }
-        return x - left;
+        canvas.restore();
+        return width;
     }
 
-    static float drawSegmentsCentered(Canvas canvas, Paint paint, String text, float cx, float top,
-                                      float height, int lit, int ghost) {
-        float width = segmentsWidth(text, height, height * 0.10f);
-        return drawSegments(canvas, paint, text, cx - width / 2f, top, height, lit, ghost);
-    }
+    // ---------------------------------------------------------------- brushes
 
-    // ---------------------------------------------------------------- hands
-
-    private static void hand(Canvas canvas, Paint paint, float cx, float cy, float angle,
-                             float length, float tail, float width, int color, boolean pointed) {
-        canvas.save();
-        canvas.rotate(angle, cx, cy);
+    private static void disc(Canvas canvas, Paint paint, float cx, float cy, float radius, int color) {
         paint.reset();
         paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);
-        Path path = new Path();
-        if (pointed) {
-            path.moveTo(cx - width / 2f, cy + tail);
-            path.lineTo(cx - width * 0.32f, cy - length * 0.82f);
-            path.lineTo(cx, cy - length);
-            path.lineTo(cx + width * 0.32f, cy - length * 0.82f);
-            path.lineTo(cx + width / 2f, cy + tail);
-        } else {
-            path.addRect(cx - width / 2f, cy - length, cx + width / 2f, cy + tail,
-                    Path.Direction.CW);
+        canvas.drawCircle(cx, cy, radius, paint);
+    }
+
+    private static void line(Canvas canvas, Paint paint, float fromX, float fromY, float toX,
+                             float toY, float width, int color) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(width);
+        paint.setColor(color);
+        canvas.drawLine(fromX, fromY, toX, toY, paint);
+    }
+
+    private static void stroke(Canvas canvas, Paint paint, Path path, float width, int color) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(width);
+        paint.setColor(color);
+        canvas.drawPath(path, paint);
+    }
+
+    private static void fill(Canvas canvas, Paint paint, Path path, int color) {
+        if (path == null) {
+            return;
         }
-        path.close();
-        canvas.drawPath(path, paint);
-        canvas.restore();
-    }
-
-    /** A needle that pivots on the middle of a gauge rather than on the dial. */
-    private static void needle(Canvas canvas, Paint paint, float cx, float cy, float angle,
-                               float length, float tail, float width, int color) {
-        canvas.save();
-        canvas.rotate(angle, cx, cy);
         paint.reset();
         paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);
-        Path path = new Path();
-        path.moveTo(cx - width, cy + tail);
-        path.lineTo(cx - width * 0.35f, cy - length);
-        path.lineTo(cx + width * 0.35f, cy - length);
-        path.lineTo(cx + width, cy + tail);
-        path.close();
         canvas.drawPath(path, paint);
-        canvas.restore();
     }
 
-    private static void triangle(Canvas canvas, Paint paint, float cx, float cy, float size,
-                                 float angle, int color) {
-        canvas.save();
-        canvas.rotate(angle, cx, cy);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(color);
-        Path path = new Path();
-        path.moveTo(cx, cy + size);
-        path.lineTo(cx - size * 0.75f, cy - size * 0.7f);
-        path.lineTo(cx + size * 0.75f, cy - size * 0.7f);
-        path.close();
-        canvas.drawPath(path, paint);
-        canvas.restore();
-    }
-
-    private static void text(Canvas canvas, Paint paint, String value, float cx, float cy,
-                             float size, int color, Typeface typeface, float spacing) {
+    /** Baseline at {@code y}, centred on {@code x}, exactly where the reference dial puts its text. */
+    private static void label(Canvas canvas, Paint paint, String value, float x, float y,
+                              float size, int color) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
         paint.reset();
         paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(size);
         paint.setColor(color);
-        paint.setTypeface(typeface);
-        paint.setLetterSpacing(spacing);
-        canvas.drawText(value, cx, cy + size * 0.35f, paint);
-        paint.setLetterSpacing(0f);
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        canvas.drawText(value, x, y, paint);
     }
 
-    // ---------------------------------------------------------------- faces
-
-    /**
-     * The segmented panel from the mock: battery at the top, the brand under it, the time across the
-     * middle, then the day and today's steps.
-     */
-    static void drawDash(Canvas canvas, Paint paint, float cx, float cy, float r,
-                         Calendar calendar, WatchData data, boolean twentyFour, int accent) {
-        fillCarbon(canvas, paint, cx, cy, r);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(r * 0.012f);
-        paint.setColor(0xFF05070A);
-        canvas.drawCircle(cx, cy, r * 0.988f, paint);
-        for (int i = 0; i < 12; i++) {
-            double angle = Math.toRadians(i * 30);
-            float x = cx + (float) Math.sin(angle) * r * 0.94f;
-            float y = cy - (float) Math.cos(angle) * r * 0.94f;
-            triangle(canvas, paint, x, y, r * 0.035f, (float) (i * 30), 0xFFE8EDF2);
-        }
-
-        text(canvas, paint, batteryLabel(data), cx, cy - r * 0.74f, r * 0.11f, accent,
-                Typeface.create("sans-serif-medium", Typeface.BOLD), 0.04f);
-        drawWordmark(canvas, paint, cx, cy - r * 0.46f, r * 0.62f, RED, 0xFF9AA6B2);
-
-        String time = clockText(calendar, twentyFour);
-        float height = fit(r * 0.40f, r * 1.24f, segmentsWidth(time, r * 0.40f, r * 0.04f));
-        drawSegmentsCentered(canvas, paint, time, cx, cy - r * 0.26f, height,
-                accent, withAlpha(accent, 0x1E));
-
-        String day = upper(new java.text.SimpleDateFormat("EEE d MMM", Locale.getDefault())
-                .format(calendar.getTime()));
-        text(canvas, paint, day, cx, cy + r * 0.34f, r * 0.115f, withAlpha(accent, 0xD8),
-                Typeface.create("sans-serif-condensed", Typeface.BOLD), 0.10f);
-
-        if (data.steps >= 0) {
-            text(canvas, paint, String.valueOf(data.steps), cx, cy + r * 0.60f, r * 0.14f,
-                    withAlpha(CHROME, 0xCC), Typeface.create("sans-serif-medium", Typeface.NORMAL),
-                    0.06f);
-        }
-    }
-
-    /**
-     * The richer panel: a date band, the time down to the second, the two moments the sun crosses
-     * the horizon, the brand, a gauge for the battery and the weather along the bottom.
-     */
-    static void drawField(Canvas canvas, Paint paint, float cx, float cy, float r,
-                          Calendar calendar, WatchData data, boolean twentyFour, int accent) {
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFF04060A);
-        canvas.drawCircle(cx, cy, r, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        for (int ring = 0; ring < 3; ring++) {
-            paint.setStrokeWidth(r * 0.006f);
-            paint.setColor(withAlpha(CHROME, 0x30 - ring * 8));
-            canvas.drawCircle(cx, cy, r * (0.99f - ring * 0.02f), paint);
-        }
-
-        String day = upper(new java.text.SimpleDateFormat("EEEE d MMMM", Locale.getDefault())
-                .format(calendar.getTime()));
-        text(canvas, paint, day, cx, cy - r * 0.72f, r * 0.085f, 0xFFB7C2CD,
-                Typeface.create("sans-serif-condensed", Typeface.BOLD), 0.08f);
-        if (data.steps >= 0) {
-            text(canvas, paint, "STEPS " + data.steps, cx, cy - r * 0.54f,
-                    r * 0.08f, withAlpha(accent, 0xCC),
-                    Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.04f);
-        }
-
-        int hour = calendar.get(Calendar.HOUR_OF_DAY);
-        int minute = calendar.get(Calendar.MINUTE);
-        int second = calendar.get(Calendar.SECOND);
-        String clock = twentyFour
-                ? String.format(Locale.US, "%02d:%02d:%02d", hour, minute, second)
-                : String.format(Locale.US, "%d:%02d:%02d", hour % 12 == 0 ? 12 : hour % 12,
-                        minute, second);
-        float height = fit(r * 0.28f, r * 1.50f, segmentsWidth(clock, r * 0.28f, r * 0.028f));
-        drawSegmentsCentered(canvas, paint, clock, cx, cy - r * 0.40f, height, accent,
-                withAlpha(accent, 0x1A));
-
-        if (data.sunrise != null || data.sunset != null) {
-            String sun = (data.sunrise == null ? "--:--" : data.sunrise)
-                    + "   /   " + (data.sunset == null ? "--:--" : data.sunset);
-            text(canvas, paint, sun, cx, cy + r * 0.06f, r * 0.12f, 0xFFDCE4EC,
-                    Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.04f);
-            paint.reset();
-            paint.setAntiAlias(true);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFFFC94D);
-            canvas.drawCircle(cx - r * 0.46f, cy + r * 0.105f, r * 0.042f, paint);
-            paint.setColor(0xFF8FB7E8);
-            canvas.drawCircle(cx + r * 0.44f, cy + r * 0.105f, r * 0.042f, paint);
-        }
-
-        drawBadge(canvas, paint, cx, cy + r * 0.32f, r * 0.18f, CHROME, 0xFF04060A);
-        text(canvas, paint, "HONDA", cx, cy + r * 0.52f, r * 0.105f, RED,
-                Typeface.create("sans-serif-condensed", Typeface.BOLD), 0.16f);
-
-        if (data.battery >= 0) {
-            gauge(canvas, paint, cx - r * 0.60f, cy + r * 0.28f, r * 0.19f,
-                    data.battery / 100.0, "BATT", String.valueOf(data.battery) + "%", accent);
-        }
-
-        String sky = weatherLine(data);
-        if (sky != null) {
-            text(canvas, paint, sky, cx, cy + r * 0.74f, r * 0.095f, 0xFFDCE4EC,
-                    Typeface.create("sans-serif-condensed", Typeface.BOLD), 0.06f);
-        }
-    }
-
-    /** Place, sky and temperature on one line, so the bottom of the dial stays inside its chord. */
-    private static String weatherLine(WatchData data) {
-        StringBuilder line = new StringBuilder();
-        appendWeather(line, data.place);
-        appendWeather(line, data.condition);
-        appendWeather(line, data.temperature);
-        return line.length() == 0 ? null : line.toString();
-    }
-
-    private static void appendWeather(StringBuilder line, String part) {
-        if (part == null || part.trim().isEmpty()) {
+    /** A rectangle cut from the reference artwork, placed on the dial at its own aspect. */
+    private static void artwork(Canvas canvas, Paint paint, Context context, int slot,
+                                int left, int top, int right, int bottom, float x, float y,
+                                float width) {
+        Bitmap source = bitmapFor(context, slot);
+        if (source == null || right <= left || bottom <= top || width <= 0f) {
             return;
         }
-        if (line.length() > 0) {
-            line.append("  ·  ");
-        }
-        line.append(part.trim());
+        float height = width * (bottom - top) / (float) (right - left);
+        // The filter a face set to recolour the artwork has to survive the draw, so nothing here resets.
+        paint.setStyle(Paint.Style.FILL);
+        paint.setAntiAlias(true);
+        paint.setFilterBitmap(true);
+        paint.setStrokeWidth(0f);
+        paint.setTextSkewX(0f);
+        paint.setColor(WHITE);
+        canvas.drawBitmap(source, new Rect(left, top, right, bottom),
+                new RectF(x, y, x + width, y + height), paint);
     }
 
-    /** The white dial: a knurled bezel with minute numbers, triangle markers and the plate at 12. */
-    static void drawTrack(Canvas canvas, Paint paint, float cx, float cy, float r,
-                          Calendar calendar, WatchData data) {
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFF22262A);
-        canvas.drawCircle(cx, cy, r, paint);
-        paint.setColor(PAPER);
-        canvas.drawCircle(cx, cy, r * 0.80f, paint);
-
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(r * 0.006f);
-        paint.setColor(0xFF9AA3AD);
-        canvas.drawCircle(cx, cy, r * 0.995f, paint);
-        canvas.drawCircle(cx, cy, r * 0.80f, paint);
-        for (int i = 0; i < 60; i++) {
-            double angle = Math.toRadians(i * 6);
-            boolean five = i % 5 == 0;
-            if (five) {
-                triangle(canvas, paint, cx + (float) Math.sin(angle) * r * 0.955f,
-                        cy - (float) Math.cos(angle) * r * 0.955f, r * 0.024f, i * 6,
-                        i == 0 ? RED : 0xFFB8C1CB);
-            } else {
-                paint.reset();
-                paint.setAntiAlias(true);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(r * 0.006f);
-                paint.setColor(0xFF7A828B);
-                canvas.drawLine(cx + (float) Math.sin(angle) * r * 0.945f,
-                        cy - (float) Math.cos(angle) * r * 0.945f,
-                        cx + (float) Math.sin(angle) * r * 0.985f,
-                        cy - (float) Math.cos(angle) * r * 0.985f, paint);
+    private static Bitmap bitmapFor(Context context, int slot) {
+        if (slot < 0 || slot >= ART_RES.length) {
+            return null;
+        }
+        if (artCache[slot] == null && !artTried[slot]) {
+            artTried[slot] = true;
+            try {
+                artCache[slot] = BitmapFactory.decodeResource(context.getResources(), ART_RES[slot]);
+            } catch (Exception ignored) {
+                artCache[slot] = null;
             }
         }
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        paint.setTextSize(r * 0.072f);
-        paint.setColor(0xFFE4E9EE);
-        for (int n = 5; n <= 55; n += 5) {
-            if (n == 30) {
-                continue;
+        return artCache[slot];
+    }
+
+    /** The staggered dots behind the two number dials. */
+    private static Path dotGrid() {
+        if (dotGrid == null) {
+            dotGrid = new Path();
+            for (int row = -15; row <= 15; row++) {
+                for (int column = -15; column <= 15; column++) {
+                    float x = column * 10 + (row % 2) * 5;
+                    float y = row * 10;
+                    if (x * x + y * y > 147f * 147f) {
+                        continue;
+                    }
+                    dotGrid.addCircle(x, y, 4, Path.Direction.CW);
+                }
             }
-            double angle = Math.toRadians(n * 6);
-            canvas.drawText(String.valueOf(n),
-                    cx + (float) Math.sin(angle) * r * 0.885f,
-                    cy - (float) Math.cos(angle) * r * 0.885f + r * 0.025f, paint);
         }
-
-        for (int i = 0; i < 12; i++) {
-            double angle = Math.toRadians(i * 30);
-            triangle(canvas, paint, cx + (float) Math.sin(angle) * r * 0.70f,
-                    cy - (float) Math.cos(angle) * r * 0.70f, r * 0.030f, i * 30, INK);
-        }
-
-        drawBadge(canvas, paint, cx, cy - r * 0.34f, r * 0.26f, 0xFFB9C2CB, PAPER);
-        text(canvas, paint, "HONDA", cx, cy - r * 0.10f, r * 0.15f, INK,
-                Typeface.create("sans-serif-condensed", Typeface.BOLD), 0.18f);
-        if (data.battery >= 0) {
-            text(canvas, paint, data.battery + "%", cx - r * 0.46f, cy + r * 0.06f, r * 0.09f,
-                    0xFF3A4148, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.02f);
-        }
-        text(canvas, paint, new java.text.SimpleDateFormat("M/d", Locale.getDefault())
-                .format(calendar.getTime()), cx + r * 0.46f, cy + r * 0.06f, r * 0.09f,
-                0xFF3A4148, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.02f);
-        if (data.steps >= 0) {
-            text(canvas, paint, String.valueOf(data.steps), cx, cy + r * 0.58f, r * 0.10f,
-                    0xFF3A4148, Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.06f);
-        }
-
-        float hourAngle = handAngle(calendar.get(Calendar.HOUR)
-                + calendar.get(Calendar.MINUTE) / 60f, 12f);
-        float minuteAngle = handAngle(calendar.get(Calendar.MINUTE)
-                + calendar.get(Calendar.SECOND) / 60f, 60f);
-        float secondAngle = handAngle(calendar.get(Calendar.SECOND), 60f);
-        hand(canvas, paint, cx, cy, hourAngle, r * 0.42f, r * 0.07f, r * 0.055f, INK, true);
-        hand(canvas, paint, cx, cy, minuteAngle, r * 0.62f, r * 0.08f, r * 0.036f, INK, true);
-        hand(canvas, paint, cx, cy, secondAngle, r * 0.66f, r * 0.14f, r * 0.012f, RED, false);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(INK);
-        canvas.drawCircle(cx, cy, r * 0.045f, paint);
-        paint.setColor(PAPER);
-        canvas.drawCircle(cx, cy, r * 0.018f, paint);
+        return dotGrid;
     }
 
-    /** The sport dial: a red scale, honeycomb centre, block markers, a battery gauge and seconds. */
-    static void drawSport(Canvas canvas, Paint paint, float cx, float cy, float r,
-                          Calendar calendar, WatchData data) {
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFF06080A);
-        canvas.drawCircle(cx, cy, r, paint);
-
-        paint.setShader(new android.graphics.BitmapShader(honeycomb(), Shader.TileMode.REPEAT,
-                Shader.TileMode.REPEAT));
-        canvas.drawCircle(cx, cy, r * 0.80f, paint);
-        paint.setShader(null);
-
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(r * 0.055f);
-        paint.setColor(RED);
-        canvas.drawCircle(cx, cy, r * 0.9725f, paint);
-        for (int i = 0; i < 60; i++) {
-            boolean five = i % 5 == 0;
-            paint.reset();
-            paint.setAntiAlias(true);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(r * (five ? 0.012f : 0.006f));
-            paint.setColor(five ? 0xFFE8EDF2 : withAlpha(RED, 0xBB));
-            double angle = Math.toRadians(i * 6);
-            canvas.drawLine(cx + (float) Math.sin(angle) * r * 0.885f,
-                    cy - (float) Math.cos(angle) * r * 0.885f,
-                    cx + (float) Math.sin(angle) * r * (five ? 0.940f : 0.922f),
-                    cy - (float) Math.cos(angle) * r * (five ? 0.940f : 0.922f), paint);
-        }
-
-        for (int i = 0; i < 12; i++) {
-            if (i == 0) {
-                continue;
+    /** The honeycomb behind the red dial: the cells and their holes, cut once for every frame after. */
+    private static Path[] hexWeave() {
+        if (hexPaths == null) {
+            Path cells = new Path();
+            Path holes = new Path();
+            for (int row = -7; row <= 7; row++) {
+                for (int column = -8; column <= 8; column++) {
+                    float x = column * 13 + (row % 2) * 6;
+                    float y = row * 14;
+                    if (x * x + y * y >= 11700f) {
+                        continue;
+                    }
+                    cells.addCircle(x, y, 7, Path.Direction.CW);
+                    holes.addCircle(x, y, 5, Path.Direction.CW);
+                }
             }
-            double angle = Math.toRadians(i * 30);
-            canvas.save();
-            canvas.rotate((float) (i * 30), cx, cy);
-            paint.reset();
-            paint.setAntiAlias(true);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(i % 3 == 0 ? 0xFFF2F5F8 : withAlpha(0xFFF2F5F8, 0xDD));
-            float w = r * (i % 3 == 0 ? 0.055f : 0.035f);
-            float len = r * (i % 3 == 0 ? 0.115f : 0.085f);
-            canvas.drawRoundRect(new RectF(cx - w / 2f, cy - r * 0.86f, cx + w / 2f,
-                    cy - r * 0.86f + len), w / 3f, w / 3f, paint);
-            canvas.restore();
+            hexPaths = new Path[]{cells, holes};
         }
+        return hexPaths;
+    }
 
-        drawBadge(canvas, paint, cx, cy - r * 0.60f, r * 0.20f, RED, 0xFF06080A);
-
-        if (data.battery >= 0) {
-            subDial(canvas, paint, cx - r * 0.52f, cy - r * 0.05f, r * 0.26f, data.battery);
+    private static ColorMatrixColorFilter graphite() {
+        if (graphite == null) {
+            graphite = new ColorMatrixColorFilter(new float[]{
+                    -1, 1, 0, 0, 255,
+                    -1, 1, 0, 0, 255,
+                    -0.96f, 0.96f, 0, 0, 255,
+                    0, 0, 0, 1, 0
+            });
         }
-
-        int second = calendar.get(Calendar.SECOND);
-        text(canvas, paint, upper(new java.text.SimpleDateFormat("EEE", Locale.getDefault())
-                .format(calendar.getTime())), cx + r * 0.52f, cy - r * 0.02f, r * 0.11f,
-                0xFFE8EDF2, Typeface.create("sans-serif-condensed", Typeface.BOLD), 0.10f);
-        text(canvas, paint, new java.text.SimpleDateFormat("d/M", Locale.getDefault())
-                .format(calendar.getTime()), cx + r * 0.52f, cy + r * 0.16f, r * 0.09f,
-                withAlpha(CHROME, 0xAA), Typeface.create("sans-serif-medium", Typeface.NORMAL),
-                0.06f);
-        text(canvas, paint, String.format(Locale.US, "%02d", second), cx, cy + r * 0.66f,
-                r * 0.15f, 0xFFE8EDF2, Typeface.create("sans-serif-medium", Typeface.NORMAL),
-                0.08f);
-
-        float hourAngle = handAngle(calendar.get(Calendar.HOUR)
-                + calendar.get(Calendar.MINUTE) / 60f, 12f);
-        float minuteAngle = handAngle(calendar.get(Calendar.MINUTE)
-                + calendar.get(Calendar.SECOND) / 60f, 60f);
-        skeleton(canvas, paint, cx, cy, hourAngle, r * 0.46f, r * 0.075f, 0xFFF2F5F8);
-        skeleton(canvas, paint, cx, cy, minuteAngle, r * 0.70f, r * 0.062f, 0xFFF2F5F8);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFE8EDF2);
-        canvas.drawCircle(cx, cy, r * 0.055f, paint);
-        paint.setColor(INK);
-        canvas.drawCircle(cx, cy, r * 0.022f, paint);
+        return graphite;
     }
 
-    /** The wide baton hands the sport dial uses: a body with a slot cut along it. */
-    private static void skeleton(Canvas canvas, Paint paint, float cx, float cy, float angle,
-                                 float length, float width, int color) {
-        canvas.save();
-        canvas.rotate(angle, cx, cy);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(color);
-        RectF body = new RectF(cx - width / 2f, cy - length, cx + width / 2f, cy + width * 0.9f);
-        Path path = new Path();
-        path.addRoundRect(body, width * 0.35f, width * 0.35f, Path.Direction.CW);
-        Path slot = new Path();
-        slot.addRoundRect(new RectF(cx - width * 0.16f, cy - length * 0.78f,
-                cx + width * 0.16f, cy - length * 0.18f), width * 0.16f, width * 0.16f,
-                Path.Direction.CW);
-        path.op(slot, Path.Op.DIFFERENCE);
-        canvas.drawPath(path, paint);
-        canvas.restore();
-    }
+    // ---------------------------------------------------------------- words
 
-    /** The 0-100 dial on the left of the sport face, which carries the battery here. */
-    private static void subDial(Canvas canvas, Paint paint, float cx, float cy, float r,
-                                int percent) {
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFF0A0D10);
-        canvas.drawCircle(cx, cy, r, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(r * 0.10f);
-        paint.setColor(RED);
-        RectF arc = new RectF(cx - r * 0.86f, cy - r * 0.86f, cx + r * 0.86f, cy + r * 0.86f);
-        canvas.drawArc(arc, 120f, 300f, false, paint);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        paint.setTextSize(r * 0.24f);
-        paint.setColor(0xFFC9D2DB);
-        for (int value = 0; value <= 100; value += 20) {
-            float angle = 120f + 300f * value / 100f;
-            double radians = Math.toRadians(angle);
-            canvas.drawText(String.valueOf(value),
-                    cx + (float) Math.cos(radians) * r * 0.62f,
-                    cy + (float) Math.sin(radians) * r * 0.62f + r * 0.08f, paint);
+    /** The phone's language with Latin numerals, so a dial never shows two sets of digits. */
+    private static Locale dialLocale() {
+        Locale base = Locale.getDefault();
+        try {
+            return new Locale.Builder().setLocale(base).setExtension('u', "nu-latn").build();
+        } catch (Exception ignored) {
+            return base;
         }
-        needle(canvas, paint, cx, cy, 120f + 300f * (float) fraction(percent, 100),
-                r * 0.78f, r * 0.18f, r * 0.06f, RED);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFE8EDF2);
-        canvas.drawCircle(cx, cy, r * 0.10f, paint);
     }
 
-    /** The round gauge on the field face: a sweep for the battery and the number inside it. */
-    private static void gauge(Canvas canvas, Paint paint, float cx, float cy, float r,
-                              double level, String caption, String value, int accent) {
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(r * 0.10f);
-        paint.setColor(withAlpha(CHROME, 0x2A));
-        RectF arc = new RectF(cx - r, cy - r, cx + r, cy + r);
-        canvas.drawArc(arc, 135f, 270f, false, paint);
-        paint.setColor(accent);
-        canvas.drawArc(arc, 135f, 270f * (float) level, false, paint);
-        text(canvas, paint, value, cx, cy + r * 0.05f, r * 0.42f, 0xFFE8EDF2,
-                Typeface.create("sans-serif-medium", Typeface.NORMAL), 0f);
-        text(canvas, paint, caption, cx, cy + r * 0.62f, r * 0.26f, withAlpha(CHROME, 0x99),
-                Typeface.create("sans-serif", Typeface.NORMAL), 0.08f);
-    }
-
-    private static String batteryLabel(WatchData data) {
-        if (data.battery < 0) {
-            return data.charging ? "…" : "";
+    /** A date or a day name in the language the phone is showing, kept as the dial prints it. */
+    private static String pattern(String shape, Calendar calendar) {
+        Locale locale = dialLocale();
+        String cacheKey = shape + '@' + locale;
+        SimpleDateFormat format = formats.get(cacheKey);
+        if (format == null) {
+            format = new SimpleDateFormat(shape, locale);
+            formats.put(cacheKey, format);
         }
-        return data.battery + "%";
+        format.setTimeZone(calendar.getTimeZone());
+        return upper(format.format(calendar.getTime()));
     }
 
-    static String upper(String value) {
-        return value == null ? "" : value.toUpperCase(Locale.getDefault());
-    }
-
-    private static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | (Math.max(0, Math.min(255, alpha)) << 24);
+    /** The short numeric date in the order the phone's region writes it, not the order the photo did. */
+    private static String numericDate(Calendar calendar) {
+        try {
+            String shape = android.text.format.DateFormat
+                    .getBestDateTimePattern(dialLocale(), "Md");
+            return pattern(shape, calendar);
+        } catch (Exception ignored) {
+            return pattern("MM/dd", calendar);
+        }
     }
 }

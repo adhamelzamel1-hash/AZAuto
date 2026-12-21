@@ -24,13 +24,13 @@ public final class CarClockView extends View {
             0xFF7DE9FF
     };
 
-    /** Two dials per style; the names live in FACE_LABELS in the same order. */
-    private static final int ANALOG_FACE_COUNT = 2;
-    private static final int DIGITAL_FACE_COUNT = 2;
+    /** The dials with hands, then the dials with numbers; FACE_LABELS lists them in the same order. */
+    private static final int ANALOG_FACE_COUNT = HondaFaces.ANALOG_FACES.length;
+    private static final int DIGITAL_FACE_COUNT = HondaFaces.DIGITAL_FACES.length;
     /** The names a person sees, in the language the phone is set to. */
     private static final int[] FACE_LABELS = {
-            R.string.clock_face_track, R.string.clock_face_sport,
-            R.string.clock_face_dash, R.string.clock_face_field
+            R.string.clock_face_classic, R.string.clock_face_sport,
+            R.string.clock_face_wing, R.string.clock_face_ice, R.string.clock_face_power
     };
     private static final int[] THEME_LABELS = {
             R.string.clock_theme_midnight, R.string.clock_theme_ember, R.string.clock_theme_forest,
@@ -46,7 +46,7 @@ public final class CarClockView extends View {
     private static final String KEY_VISIBLE = "visible";
     /** Bumped when the faces change, so an old index cannot land on an unrelated new dial. */
     private static final String KEY_FACE_GEN = "face_generation";
-    private static final int FACE_GENERATION = 2;
+    private static final int FACE_GENERATION = 3;
 
     /** What the head unit shows where the clock lives. */
     public static final int STYLE_HIDDEN = 0;
@@ -280,20 +280,10 @@ public final class CarClockView extends View {
         Path clip = new Path();
         clip.addCircle(cx, cy, dial, Path.Direction.CW);
         canvas.clipPath(clip);
-        WatchData data = WatchData.current();
-        if (analog) {
-            if (analogFace == 1) {
-                HondaFaces.drawSport(canvas, paint, cx, cy, dial, calendar, data);
-            } else {
-                HondaFaces.drawTrack(canvas, paint, cx, cy, dial, calendar, data);
-            }
-        } else if (digitalFace == 1) {
-            HondaFaces.drawField(canvas, paint, cx, cy, dial, calendar, data,
-                    twentyFour, accent());
-        } else {
-            HondaFaces.drawDash(canvas, paint, cx, cy, dial, calendar, data,
-                    twentyFour, accent());
-        }
+        int[] ids = analog ? HondaFaces.ANALOG_FACES : HondaFaces.DIGITAL_FACES;
+        int face = ids[Math.floorMod(analog ? analogFace : digitalFace, ids.length)];
+        HondaFaces.drawFace(getContext(), canvas, paint, face, calendar, cx, cy, dial,
+                WatchData.current(), twentyFour, accent());
         canvas.restoreToCount(save);
     }
 }

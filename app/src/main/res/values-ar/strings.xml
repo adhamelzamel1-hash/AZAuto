@@ -499,10 +499,12 @@
     <string name="clock_theme_title">لون الساعة</string>
     <string name="clock_option_hidden">مخفية</string>
     <string name="clock_steps_permission">اسمح للساعة بعدّ الخطوات</string>
-    <string name="clock_face_track">حلبة</string>
-    <string name="clock_face_sport">رياضي</string>
-    <string name="clock_face_dash">لوحة القيادة</string>
-    <string name="clock_face_field">حقل</string>
+    <string name="clock_face_classic">كلاسيكية</string>
+    <string name="clock_face_sport">رياضية حمراء</string>
+    <string name="clock_face_wing">جناح فضي</string>
+    <string name="clock_face_ice">رقمية جليدية</string>
+    <string name="clock_face_power">طاقة بسيطة</string>
+    <string name="clock_seconds_unit">ث</string>
     <string name="clock_theme_midnight">منتصف الليل</string>
     <string name="clock_theme_ember">جمرة</string>
     <string name="clock_theme_forest">غابة</string>

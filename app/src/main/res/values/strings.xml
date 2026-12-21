@@ -528,10 +528,12 @@
     <string name="clock_theme_title">Colour</string>
     <string name="clock_option_hidden">Hidden</string>
     <string name="clock_steps_permission">Let the clock count steps</string>
-    <string name="clock_face_track">Track</string>
-    <string name="clock_face_sport">Sport</string>
-    <string name="clock_face_dash">Dash</string>
-    <string name="clock_face_field">Field</string>
+    <string name="clock_face_classic">Classic</string>
+    <string name="clock_face_sport">Red Sport</string>
+    <string name="clock_face_wing">Silver Wing</string>
+    <string name="clock_face_ice">Ice Digital</string>
+    <string name="clock_face_power">Power Minimal</string>
+    <string name="clock_seconds_unit">sec</string>
     <string name="clock_theme_midnight">Midnight</string>
     <string name="clock_theme_ember">Ember</string>
     <string name="clock_theme_forest">Forest</string>
