@@ -119,7 +119,8 @@ public final class CarDisplayActivity extends LocaleActivity {
         }
         boolean structural = now.arranged != draft.arranged;
         stored = now;
-        draft = now;
+        // A separate copy: sharing one object would make every later edit look already applied.
+        draft = CarDisplayDraft.capture(this);
         if (structural) {
             rebuildPreview();
         } else {
