@@ -25,6 +25,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
@@ -190,6 +191,7 @@ public final class CarMediaBrowser {
     /** The street limit the map last answered with, or zero to keep the manual one on the sign. */
     private int mapLimitKmh;
     private SharedPreferences speedPrefs;
+    private SharedPreferences libraryPrefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener drivingChanged =
             (source, key) -> applyDriving();
     private CarClockView clockView;
@@ -228,6 +230,7 @@ public final class CarMediaBrowser {
     private View youtubeFullscreenView;
     private FrameLayout youtubeFullscreenOverlay;
     private View historyActionsOverlay;
+    private View shelfOverlay;
     private WebChromeClient.CustomViewCallback youtubeFullscreenCallback;
     private boolean youtubeSiteMode = true;
     private EditText youtubeTextBuffer;
@@ -296,7 +299,17 @@ public final class CarMediaBrowser {
         layoutPrefs.registerOnSharedPreferenceChangeListener(layoutChanged);
         speedPrefs = activity.getSharedPreferences(CarSpeedPrefs.PREFS, Context.MODE_PRIVATE);
         speedPrefs.registerOnSharedPreferenceChangeListener(drivingChanged);
+        libraryPrefs = activity.getSharedPreferences(LibraryPrefs.PREFS, Context.MODE_PRIVATE);
+        libraryPrefs.registerOnSharedPreferenceChangeListener(collectionsChanged);
     }
+
+    /** A shelf edited on the phone shows on the idle car home without reopening the screen. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener collectionsChanged =
+            (source, key) -> {
+                if (key == null || LibraryPrefs.KEY_COLLECTIONS.equals(key)) {
+                    renderHeroHistory();
+                }
+            };
 
     /** The clock is styled from the phone menu. Hiding it leaves its column standing so the
      *  cards keep the width they have with the clock shown, and the scene fills the space. */
@@ -687,7 +700,8 @@ public final class CarMediaBrowser {
             return;
         }
         CarHomeBlocks.renderHistory(activity, homeParts, homeBlocksHost,
-                CarHomeBlocks.Cards.stored(activity), mediaHistory.load());
+                CarHomeBlocks.Cards.stored(activity), mediaHistory.load(),
+                LibraryPrefs.loadCollections(activity));
     }
 
     /**
@@ -769,11 +783,166 @@ public final class CarMediaBrowser {
         historyActionsOverlay = null;
     }
 
+    /**
+     * A shelf the viewer built on the phone, opened on the car as the list it holds. Only identities
+     * the history still knows can be played here, so a row the phone would mark as gone is simply
+     * not offered; the shelf itself on the phone keeps it until the viewer removes it there.
+     */
+    private void showShelf(String groupId) {
+        if (root == null || shelfOverlay != null) {
+            return;
+        }
+        MediaCollections.Group group = MediaCollections.find(
+                LibraryPrefs.loadCollections(activity), groupId);
+        if (group == null) {
+            return;
+        }
+        Map<String, MediaHistory.Entry> known = new HashMap<>();
+        for (MediaHistory.Entry entry : mediaHistory.load()) {
+            if (!known.containsKey(entry.id)) {
+                known.put(entry.id, entry);
+            }
+        }
+        List<MediaHistory.Entry> items = new ArrayList<>();
+        for (String key : group.keys) {
+            MediaHistory.Entry entry = known.get(key);
+            if (entry != null) {
+                items.add(entry);
+            }
+        }
+
+        FrameLayout scrim = new FrameLayout(activity);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setClickable(true);
+        scrim.setOnClickListener(v -> hideShelf());
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiKit.shape(glassSurface(), dp(16), dp(1), withAlpha(0xFFFFFF, 26)));
+        int inset = dp(16);
+        card.setPadding(inset, inset, inset, inset);
+
+        TextView title = UiKit.text(activity, group.name, 16,
+                Theme.color(activity, R.color.deck_text), true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(title, UiKit.fullWidth(activity));
+
+        if (items.isEmpty()) {
+            TextView empty = UiKit.text(activity, getStringSafe(group.keys.isEmpty()
+                    ? R.string.collections_items_empty : R.string.collections_missing), 12,
+                    Theme.color(activity, R.color.deck_muted), false);
+            empty.setPadding(0, dp(10), 0, dp(4));
+            card.addView(empty, UiKit.fullWidth(activity));
+        } else {
+            LinearLayout rows = new LinearLayout(activity);
+            rows.setOrientation(LinearLayout.VERTICAL);
+            for (int index = 0; index < items.size(); index++) {
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                rowParams.bottomMargin = dp(4);
+                rows.addView(shelfRow(items, index), rowParams);
+            }
+            ScrollView scroll = new ScrollView(activity);
+            scroll.setVerticalScrollBarEnabled(false);
+            scroll.addView(rows, new ScrollView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Math.min(dp(240), items.size() * dp(44)));
+            scrollParams.topMargin = dp(10);
+            card.addView(scroll, scrollParams);
+        }
+
+        Button close = UiKit.button(activity, getStringSafe(R.string.history_dismiss),
+                UiKit.ButtonStyle.SECONDARY);
+        close.setOnClickListener(v -> hideShelf());
+        LinearLayout.LayoutParams closeParams = UiKit.fullWidth(activity);
+        closeParams.topMargin = dp(10);
+        card.addView(close, closeParams);
+
+        int side = dp(34);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        cardParams.setMargins(side, 0, side, 0);
+        scrim.addView(card, cardParams);
+        root.addView(scrim, frameParams());
+        scrim.bringToFront();
+        shelfOverlay = scrim;
+    }
+
+    /** One playable row of a shelf, drawn the way the history rows are. */
+    private View shelfRow(List<MediaHistory.Entry> items, int position) {
+        MediaHistory.Entry entry = items.get(position);
+        LinearLayout row = UiKit.row(activity);
+        row.setPadding(dp(6), dp(4), dp(6), dp(4));
+        row.setBackground(UiKit.ripple(glassSurface(),
+                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
+                withAlpha(0xFFFFFF, 26), dp(1)));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> playShelf(items, position));
+
+        int tint = Theme.color(activity, R.color.deck_accent);
+        TextView glyph = UiKit.text(activity, "\u25B6", 12, tint, true);
+        glyph.setGravity(Gravity.CENTER);
+        glyph.setBackground(UiKit.shape(UiKit.withAlpha(tint, 40), dp(7), 0, 0));
+        LinearLayout.LayoutParams glyphParams = new LinearLayout.LayoutParams(dp(26), dp(26));
+        glyphParams.setMarginEnd(dp(8));
+        row.addView(glyph, glyphParams);
+
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView name = UiKit.text(activity, entry.title, 12.5f,
+                Theme.color(activity, R.color.deck_text), true);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        texts.addView(name, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        String subtitle = entry.subtitle == null ? "" : entry.subtitle;
+        if (!subtitle.isEmpty()) {
+            TextView caption = UiKit.text(activity, subtitle, 9.5f,
+                    Theme.color(activity, R.color.deck_muted), false);
+            caption.setSingleLine(true);
+            caption.setEllipsize(TextUtils.TruncateAt.END);
+            texts.addView(caption, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return row;
+    }
+
+    /** The shelf plays as one queue from the row that was tapped, exactly as the phone plays it. */
+    private void playShelf(List<MediaHistory.Entry> items, int position) {
+        List<DeckItem> queue = new ArrayList<>(items.size());
+        for (MediaHistory.Entry entry : items) {
+            queue.add(entry.toDeckItem());
+        }
+        int start = Math.max(0, Math.min(position, queue.size() - 1));
+        hideShelf();
+        callback.playQueue(queue, start, false);
+    }
+
+    private void hideShelf() {
+        if (shelfOverlay == null) {
+            return;
+        }
+        root.removeView(shelfOverlay);
+        shelfOverlay = null;
+    }
+
     private String getStringSafe(int resource) {
         return activity.getString(resource);
     }
 
     public boolean handleBack() {
+        if (shelfOverlay != null) {
+            hideShelf();
+            return true;
+        }
         if (historyActionsOverlay != null) {
             hideHistoryActions();
             return true;
@@ -878,8 +1047,7 @@ public final class CarMediaBrowser {
         }
     }
 
-    private View createHomeView() {
-        FrameLayout backdrop = new FrameLayout(activity);
+    private View createHomeView() {        FrameLayout backdrop = new FrameLayout(activity);
         homeScene = new CarSceneView(activity);
         backdrop.addView(homeScene, frameParams());
         backdrop.addView(CarHomeBlocks.scrim(activity), frameParams());
@@ -1119,6 +1287,11 @@ public final class CarMediaBrowser {
         @Override
         public void showHistoryActions(MediaHistory.Entry entry) {
             CarMediaBrowser.this.showHistoryActions(entry);
+        }
+
+        @Override
+        public void openShelf(String shelfId) {
+            CarMediaBrowser.this.showShelf(shelfId);
         }
     };
 

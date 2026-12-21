@@ -361,7 +361,8 @@ public final class CarDisplayActivity extends LocaleActivity {
         // Nothing plays in a preview, so the hero shows the same thing the car shows when idle.
         CarHomeBlocks.setMediaVisible(parts, false);
         parts.heroTime.setText("");
-        CarHomeBlocks.renderHistory(carContext, parts, previewHost, cards, history);
+        CarHomeBlocks.renderHistory(carContext, parts, previewHost, cards, history,
+                LibraryPrefs.loadCollections(this));
         parts.clockCard.setVisibility(
                 draft.clockStyle == CarClockView.STYLE_HIDDEN ? View.INVISIBLE : View.VISIBLE);
         parts.clock.previewStyle(draft.clockStyle);
@@ -458,6 +459,10 @@ public final class CarDisplayActivity extends LocaleActivity {
 
         @Override
         public void showHistoryActions(MediaHistory.Entry entry) {
+        }
+
+        @Override
+        public void openShelf(String shelfId) {
         }
     };
 

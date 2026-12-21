@@ -40,6 +40,8 @@ final class CarHomeBlocks {
         void playHistory(List<DeckItem> queue, int position, boolean loop);
 
         void showHistoryActions(MediaHistory.Entry entry);
+
+        void openShelf(String shelfId);
     }
 
     /**
@@ -370,10 +372,12 @@ final class CarHomeBlocks {
     /**
      * The history the hero card carries: what is part-watched, then what was finished most recently.
      * The two switches are separate because a person may want one and not the other, and an entry
-     * that is neither is left out rather than shown twice.
+     * that is neither is left out rather than shown twice. The shelves the viewer built on the
+     * phone ride underneath as one scrollable strip, so any number of them fits the card.
      */
     static void renderHistory(Context context, Parts parts, Host host, Cards cards,
-                              List<MediaHistory.Entry> entries) {
+                              List<MediaHistory.Entry> entries,
+                              List<MediaCollections.Group> shelves) {
         LinearLayout holder = parts.heroHistory;
         if (holder == null) {
             return;
@@ -394,34 +398,78 @@ final class CarHomeBlocks {
         if (!cards.recent) {
             recent.clear();
         }
-        if (continuing.isEmpty() && recent.isEmpty()) {
+        boolean hasHistory = !continuing.isEmpty() || !recent.isEmpty();
+        boolean hasShelves = shelves != null && !shelves.isEmpty();
+        if (!hasHistory && !hasShelves) {
             holder.setVisibility(View.GONE);
             return;
         }
-        List<MediaHistory.Entry> shown = new ArrayList<>(continuing);
-        shown.addAll(recent);
-        List<DeckItem> queue = new ArrayList<>(shown.size());
-        for (MediaHistory.Entry entry : shown) {
-            queue.add(entry.toDeckItem());
-        }
-        if (!continuing.isEmpty()) {
-            addHistoryHeader(context, parts,
-                    context.getString(R.string.car_continue_watching).toUpperCase(
-                            Locale.getDefault()), true);
-            for (int index = 0; index < continuing.size(); index++) {
-                holder.addView(historyRow(context, host, continuing.get(index), index, queue));
+        if (hasHistory) {
+            List<MediaHistory.Entry> shown = new ArrayList<>(continuing);
+            shown.addAll(recent);
+            List<DeckItem> queue = new ArrayList<>(shown.size());
+            for (MediaHistory.Entry entry : shown) {
+                queue.add(entry.toDeckItem());
+            }
+            if (!continuing.isEmpty()) {
+                addHistoryHeader(context, parts,
+                        context.getString(R.string.car_continue_watching).toUpperCase(
+                                Locale.getDefault()), true);
+                for (int index = 0; index < continuing.size(); index++) {
+                    holder.addView(historyRow(context, host, continuing.get(index), index,
+                            queue));
+                }
+            }
+            if (!recent.isEmpty()) {
+                addHistoryHeader(context, parts,
+                        context.getString(R.string.car_recently_watched).toUpperCase(
+                                Locale.getDefault()), continuing.isEmpty());
+                for (int index = 0; index < recent.size(); index++) {
+                    holder.addView(historyRow(context, host, recent.get(index),
+                            continuing.size() + index, queue));
+                }
             }
         }
-        if (!recent.isEmpty()) {
-            addHistoryHeader(context, parts,
-                    context.getString(R.string.car_recently_watched).toUpperCase(
-                            Locale.getDefault()), continuing.isEmpty());
-            for (int index = 0; index < recent.size(); index++) {
-                holder.addView(historyRow(context, host, recent.get(index),
-                        continuing.size() + index, queue));
-            }
+        if (hasShelves) {
+            addShelfStrip(context, parts, host, shelves, !hasHistory);
         }
         holder.setVisibility(View.VISIBLE);
+    }
+
+    /** The viewer's own shelves, one chip each, scrolling sideways when they outgrow the card. */
+    private static void addShelfStrip(Context context, Parts parts, Host host,
+                                      List<MediaCollections.Group> shelves, boolean first) {
+        addHistoryHeader(context, parts,
+                context.getString(R.string.collections_title).toUpperCase(Locale.getDefault()),
+                first);
+        LinearLayout chips = UiKit.row(context);
+        int accent = Theme.color(context, R.color.deck_accent);
+        for (MediaCollections.Group group : shelves) {
+            String label = group.name + " \u00B7 "
+                    + context.getString(R.string.collections_count, group.keys.size());
+            TextView chip = UiKit.text(context, label, 11.5f, accent, true);
+            chip.setSingleLine(true);
+            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6));
+            chip.setBackground(UiKit.ripple(UiKit.withAlpha(accent, 34),
+                    Theme.color(context, R.color.deck_surface_elevated), dp(context, 9),
+                    accent, dp(context, 1)));
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            chip.setOnClickListener(v -> host.openShelf(group.id));
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            chipParams.setMarginEnd(dp(context, 6));
+            chips.addView(chip, chipParams);
+        }
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(chips, new android.widget.HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        scrollParams.bottomMargin = dp(context, 4);
+        parts.heroHistory.addView(scroll, scrollParams);
     }
 
     /** An episode that was started and not finished is the one worth offering again. */

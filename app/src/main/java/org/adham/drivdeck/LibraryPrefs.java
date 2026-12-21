@@ -19,11 +19,12 @@ import java.util.Set;
  * identifiers, custom names and quality choices only; never stream URLs or credentials.
  */
 public final class LibraryPrefs {
-    private static final String PREFS = "azauto_library_prefs_v1";
+    public static final String PREFS = "azauto_library_prefs_v1";
     private static final String KEY_SOURCES = "sources";
     private static final String KEY_FALLBACK = "quality_fallback";
     private static final String KEY_FAV_GROUPS = "fav_groups";
-    private static final String KEY_COLLECTIONS = "media_collections";
+    /** Public so a screen showing shelves can refresh the moment the phone edits one. */
+    public static final String KEY_COLLECTIONS = "media_collections";
     private static final String KEY_EPG_REMINDERS = "epg_reminders";
 
     private LibraryPrefs() {
