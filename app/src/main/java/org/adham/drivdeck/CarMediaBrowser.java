@@ -1424,7 +1424,12 @@ public final class CarMediaBrowser {
             tickerDurationMs = Math.max(1800L, (long) (5200L / Math.max(0.25f, style.speed)));
             homeTicker.setTranslationX(0f);
             homeTicker.setAlpha(0f);
-            homeTicker.animate().alpha(1f).setDuration(260L).start();
+            long fade = UiKit.animDuration(activity, 260L);
+            if (fade > 0L) {
+                homeTicker.animate().alpha(1f).setDuration(fade).start();
+            } else {
+                homeTicker.setAlpha(1f);
+            }
             tickerStartedAt = SystemClock.uptimeMillis();
             tickerRunning = true;
             homeTicker.postOnAnimation(tickerStep);

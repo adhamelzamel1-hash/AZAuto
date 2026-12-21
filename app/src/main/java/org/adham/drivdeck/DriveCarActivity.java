@@ -306,6 +306,7 @@ public final class DriveCarActivity extends CarActivity {
         CarDiagnostics.log(this, "car display " + metrics.widthPixels + "x"
                 + metrics.heightPixels + " dpi " + metrics.densityDpi + " density "
                 + metrics.density + " uiScale " + scale);
+        UiKit.markCarContext(this);
         UiKit.setUiScale(this, scale);
         CarDisplayPrefs.noteViewport(this, metrics.widthPixels, metrics.heightPixels,
                 metrics.densityDpi, metrics.density, scale);

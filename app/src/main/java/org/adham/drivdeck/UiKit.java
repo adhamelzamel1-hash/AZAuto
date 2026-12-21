@@ -27,8 +27,29 @@ import android.widget.TextView;
 public final class UiKit {
     private static final java.util.WeakHashMap<Context, Float> UI_SCALES =
             new java.util.WeakHashMap<>();
+    /** Contexts that draw the car display, which keeps its own look and size. */
+    private static final java.util.WeakHashMap<Context, Boolean> CAR_CONTEXTS =
+            new java.util.WeakHashMap<>();
 
     private UiKit() {
+    }
+
+    public static void markCarContext(Context context) {
+        if (context != null) {
+            CAR_CONTEXTS.put(context, Boolean.TRUE);
+        }
+    }
+
+    public static boolean isCarContext(Context context) {
+        return context != null && CAR_CONTEXTS.containsKey(context);
+    }
+
+    /** How long an animation of {@code baseMs} runs under the viewer's motion choices. */
+    public static long animDuration(Context context, long baseMs) {
+        if (isCarContext(context)) {
+            return baseMs;
+        }
+        return AppearancePrefs.animDuration(context, baseMs);
     }
 
     public static void setUiScale(Context context, float scale) {
@@ -53,7 +74,7 @@ public final class UiKit {
         Context context = view.getContext();
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                 size * context.getResources().getDisplayMetrics().scaledDensity
-                        * uiScale(context));
+                        * uiScale(context) * Theme.fontScale(context));
     }
 
     public enum ButtonStyle {
@@ -92,11 +113,26 @@ public final class UiKit {
         return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
     }
 
-    public static GradientDrawable appBackground(Context context) {
-        if (Theme.isDark(context)) {
-            return gradient(new int[]{0xFF0B1324, 0xFF05070C});
+    public static android.graphics.drawable.Drawable appBackground(Context context) {
+        if (!isCarContext(context)) {
+            android.graphics.drawable.Drawable picture =
+                    AppearancePrefs.wallpaperDrawable(context);
+            if (picture != null) {
+                return picture;
+            }
         }
-        return gradient(new int[]{0xFFF8FAFD, 0xFFEAF1F8});
+        if (Theme.isDark(context)) {
+            int[] colors = isCarContext(context)
+                    ? new int[]{0xFF0B1324, 0xFF05070C}
+                    : AppearancePrefs.gradientColors(context, true,
+                            new int[]{0xFF0B1324, 0xFF05070C});
+            return gradient(colors);
+        }
+        int[] colors = isCarContext(context)
+                ? new int[]{0xFFF8FAFD, 0xFFEAF1F8}
+                : AppearancePrefs.gradientColors(context, false,
+                        new int[]{0xFFF8FAFD, 0xFFEAF1F8});
+        return gradient(colors);
     }
 
     public static GradientDrawable heroBackground(Context context, int radiusDp) {

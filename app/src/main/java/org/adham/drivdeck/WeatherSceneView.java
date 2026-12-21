@@ -140,7 +140,12 @@ public final class WeatherSceneView extends View {
             invalidate();
         }
         if (getAlpha() == 0f) {
-            animate().alpha(1f).setDuration(650).start();
+            long fade = UiKit.animDuration(getContext(), 650L);
+            if (fade > 0L) {
+                animate().alpha(1f).setDuration(fade).start();
+            } else {
+                setAlpha(1f);
+            }
         }
         startAnimating();
     }

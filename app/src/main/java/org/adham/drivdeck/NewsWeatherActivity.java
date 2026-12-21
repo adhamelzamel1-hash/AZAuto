@@ -659,7 +659,12 @@ public final class NewsWeatherActivity extends LocaleActivity {
         weatherScrim.setAlpha(Math.min(1f, presentation.overlay));
         if (!weatherSceneShown) {
             weatherSceneShown = true;
-            weatherScrim.animate().alpha(weatherScrim.getAlpha()).setDuration(650).start();
+            long fade = UiKit.animDuration(this, 650L);
+            if (fade > 0L) {
+                weatherScrim.animate().alpha(weatherScrim.getAlpha()).setDuration(fade).start();
+            } else {
+                weatherScrim.setAlpha(weatherScrim.getAlpha());
+            }
         }
     }
 

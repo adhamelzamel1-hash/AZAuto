@@ -37,11 +37,28 @@ public final class Theme {
         generation++;
     }
 
+    public static void bumpGeneration() {
+        generation++;
+    }
+
     public static int getGeneration() {
         return generation;
     }
 
+    /** How much phone text grows or shrinks; the car display keeps its own size. */
+    public static float fontScale(Context context) {
+        if (UiKit.isCarContext(context)) {
+            return 1f;
+        }
+        return AppearancePrefs.fontScale(context);
+    }
+
     public static boolean isDark(Context context) {
+        // A dark palette picked in Appearance replaces the automatic light look on the phone.
+        if (!UiKit.isCarContext(context)
+                && !AppearancePrefs.THEME_DEFAULT.equals(AppearancePrefs.variant(context))) {
+            return true;
+        }
         String mode = mode(context);
         if (NIGHT.equals(mode)) {
             return true;
@@ -62,11 +79,15 @@ public final class Theme {
     }
 
     public static int color(Context context, int resource) {
-        if (isDark(context)) {
-            return context.getColor(resource);
+        boolean dark = isDark(context);
+        int base = dark ? context.getColor(resource) : dayColor(resource);
+        if (base == 0) {
+            base = context.getColor(resource);
         }
-        int day = dayColor(resource);
-        return day != 0 ? day : context.getColor(resource);
+        if (!UiKit.isCarContext(context)) {
+            base = AppearancePrefs.themedColor(context, resource, dark, base);
+        }
+        return base;
     }
 
     private static int dayColor(int resource) {
@@ -111,8 +132,9 @@ public final class Theme {
         if (window == null) {
             return;
         }
-        window.setStatusBarColor(color(activity, R.color.deck_background));
-        window.setNavigationBarColor(color(activity, R.color.deck_background));
+        int bar = color(activity, R.color.deck_background) | 0xFF000000;
+        window.setStatusBarColor(bar);
+        window.setNavigationBarColor(bar);
         WindowInsetsController controller = window.getDecorView().getWindowInsetsController();
         if (controller != null) {
             int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS

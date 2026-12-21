@@ -245,6 +245,7 @@ public final class CarDisplayActivity extends LocaleActivity {
         CarDisplayPrefs.Viewport viewport = viewportFor();
         carContext = new CarDressed(this, viewport,
                 previewArabic ? new Locale("ar") : Locale.ENGLISH);
+        UiKit.markCarContext(carContext);
         UiKit.setUiScale(carContext, viewport.uiScale);
         parts = CarHomeBlocks.build(carContext, previewHost);
         View layout = draft.arranged
