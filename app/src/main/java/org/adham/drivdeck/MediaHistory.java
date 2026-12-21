@@ -157,7 +157,7 @@ public final class MediaHistory {
         setWatched(id, true);
     }
 
-    /** Clears the mark and the position, so the item is offered from the start again. */
+    /** Clears the mark and leaves the position where it was, so the item resumes where it stopped. */
     public synchronized void markUnwatched(String id) {
         setWatched(id, false);
     }
@@ -173,8 +173,10 @@ public final class MediaHistory {
             if (!entry.id.equals(id)) {
                 continue;
             }
+            // The mark carries the finished state on its own. Overwriting the position here would
+            // throw away the place someone stopped at just because they said they were done.
             entries.set(i, new Entry(entry.id, entry.title, entry.subtitle, entry.uri, entry.kind,
-                    watched ? 1f : 0f, System.currentTimeMillis(), watched));
+                    entry.fraction, System.currentTimeMillis(), watched));
             changed = true;
             break;
         }

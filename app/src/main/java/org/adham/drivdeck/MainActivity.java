@@ -335,6 +335,14 @@ public final class MainActivity extends LocaleActivity {
         storageParams.topMargin = dp(12);
         content.addView(storage, storageParams);
 
+        Button history = UiKit.button(this, getString(R.string.history_open),
+                UiKit.ButtonStyle.SECONDARY);
+        history.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, HistoryActivity.class)));
+        LinearLayout.LayoutParams historyParams = UiKit.fullWidth(this);
+        historyParams.topMargin = dp(10);
+        content.addView(history, historyParams);
+
         TextView creator = UiKit.muted(this, getString(R.string.created_by));
         creator.setTextSize(11);
         creator.setGravity(android.view.Gravity.CENTER);
