@@ -614,6 +614,13 @@
     <string name="speed_offset_raise">Korrektur erhöhen</string>
     <string name="speed_limit">Tempolimit (km/h)</string>
     <string name="speed_limit_hint">0 = keins</string>
+    <string name="speed_map_limit">Tempolimit aus der Karte</string>
+    <string name="speed_map_note">Liest das Tempolimit der Straße aus OpenStreetMap und zeigt es auf dem Auto-Schild. Straßen ohne eingetragenes Limit behalten das manuelle Limit oben. Braucht Internet während der Fahrt. © OpenStreetMap-Mitwirkende</string>
+    <string name="speed_map_now">Kartenlimit jetzt</string>
+    <string name="speed_map_off">aus</string>
+    <string name="speed_map_loading">wird geladen…</string>
+    <string name="speed_map_unmapped">hier kein Limit eingetragen</string>
+    <string name="speed_map_unavailable">Karte gerade nicht erreichbar</string>
     <string name="speed_beep">Piepen bei Überschreitung</string>
     <string name="speed_enabled">An</string>
     <string name="speed_disabled">Aus</string>

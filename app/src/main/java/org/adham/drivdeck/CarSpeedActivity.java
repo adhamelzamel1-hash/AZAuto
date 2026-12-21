@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
@@ -30,17 +31,22 @@ public final class CarSpeedActivity extends LocaleActivity {
         @Override
         public void run() {
             showSpeed();
+            feedMapLimit();
+            showMapLimit();
             main.postDelayed(this, 1000L);
         }
     };
 
     private TextView liveChip;
     private TextView beepChip;
+    private TextView mapChip;
+    private TextView mapValue;
     private TextView nowValue;
     private TextView offsetValue;
     private EditText limitInput;
     private Button permission;
     private CarMotion motion;
+    private MapSpeedLimit mapLimit;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,6 +77,8 @@ public final class CarSpeedActivity extends LocaleActivity {
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
         card.addView(limitRow(), UiKit.fullWidth(this));
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
+        card.addView(mapLimitBlock(), UiKit.fullWidth(this));
+        card.addView(UiKit.divider(this), UiKit.fullWidth(this));
         addToggle(card, getString(R.string.speed_beep),
                 () -> CarSpeedPrefs.beep(this), on -> CarSpeedPrefs.setBeep(this, on),
                 chip -> beepChip = chip);
@@ -98,18 +106,19 @@ public final class CarSpeedActivity extends LocaleActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        refresh();
         if (CarMotion.available(this)) {
             motion = new CarMotion(this);
             motion.start();
             main.postDelayed(poll, 600L);
         }
+        refresh();
         showSpeed();
     }
 
     @Override
     protected void onPause() {
         main.removeCallbacks(poll);
+        stopMapLimit();
         if (motion != null) {
             motion.stop();
             motion = null;
@@ -128,6 +137,9 @@ public final class CarSpeedActivity extends LocaleActivity {
         boolean live = CarSpeedPrefs.live(this);
         label(liveChip, live);
         label(beepChip, CarSpeedPrefs.beep(this));
+        if (mapChip != null) {
+            label(mapChip, CarSpeedPrefs.mapLimit(this));
+        }
         permission.setVisibility(CarMotion.available(this) ? View.GONE : View.VISIBLE);
         if (offsetValue != null) {
             int offset = CarSpeedPrefs.offset(this);
@@ -135,6 +147,88 @@ public final class CarSpeedActivity extends LocaleActivity {
             offsetValue.setTextColor(Theme.color(this,
                     offset == 0 ? R.color.deck_text : R.color.deck_accent));
         }
+        syncMapLimit();
+        showMapLimit();
+    }
+
+    /**
+     * The map limit switch, the number the map is giving right now and a note on where that comes
+     * from. The lookup runs here too, while the screen is open, so the street can be checked before
+     * getting on the road.
+     */
+    private View mapLimitBlock() {
+        LinearLayout whole = new LinearLayout(this);
+        whole.setOrientation(LinearLayout.VERTICAL);
+        addToggle(whole, getString(R.string.speed_map_limit),
+                () -> CarSpeedPrefs.mapLimit(this), on -> CarSpeedPrefs.setMapLimit(this, on),
+                chip -> mapChip = chip);
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, 0, 0, UiKit.dp(this, 4));
+        line.addView(UiKit.text(this, getString(R.string.speed_map_now), 14,
+                Theme.color(this, R.color.deck_muted), false), UiKit.weighted(this));
+        mapValue = UiKit.text(this, "", 14, Theme.color(this, R.color.deck_muted), true);
+        line.addView(mapValue, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        whole.addView(line, UiKit.fullWidth(this));
+        TextView note = UiKit.muted(this, getString(R.string.speed_map_note));
+        note.setPadding(0, UiKit.dp(this, 2), 0, UiKit.dp(this, 8));
+        whole.addView(note, UiKit.fullWidth(this));
+        return whole;
+    }
+
+    private void syncMapLimit() {
+        boolean wanted = CarSpeedPrefs.mapLimit(this) && motion != null;
+        if (wanted && mapLimit == null) {
+            mapLimit = new MapSpeedLimit(this);
+            mapLimit.setListener(this::showMapLimit);
+            mapLimit.start();
+        } else if (!wanted) {
+            stopMapLimit();
+        }
+    }
+
+    private void stopMapLimit() {
+        if (mapLimit != null) {
+            mapLimit.stop();
+            mapLimit = null;
+        }
+    }
+
+    private void feedMapLimit() {
+        if (mapLimit == null || motion == null || Double.isNaN(motion.latitude())) {
+            return;
+        }
+        mapLimit.observe(motion.latitude(), motion.longitude(), SystemClock.uptimeMillis());
+    }
+
+    private void showMapLimit() {
+        if (mapValue == null) {
+            return;
+        }
+        int color = R.color.deck_muted;
+        String text;
+        if (!CarSpeedPrefs.mapLimit(this)) {
+            text = getString(R.string.speed_map_off);
+        } else if (mapLimit == null) {
+            text = getString(R.string.speed_no_fix);
+        } else {
+            int status = mapLimit.status();
+            if (status == MapSpeedLimit.KNOWN) {
+                text = mapLimit.limit() + " km/h";
+                color = R.color.deck_accent;
+            } else if (status == MapSpeedLimit.UNMAPPED) {
+                text = getString(R.string.speed_map_unmapped);
+            } else if (status == MapSpeedLimit.UNAVAILABLE) {
+                text = getString(R.string.speed_map_unavailable);
+            } else if (status == MapSpeedLimit.LOADING) {
+                text = getString(R.string.speed_map_loading);
+            } else {
+                text = getString(R.string.speed_no_fix);
+            }
+        }
+        mapValue.setText(text);
+        mapValue.setTextColor(Theme.color(this, color));
     }
 
     private void showSpeed() {

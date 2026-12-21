@@ -35,14 +35,35 @@ public final class CarMotion implements CarSceneView.SpeedSource {
     private final Runnable check = this::checkAlive;
     private LocationManager manager;
     private double lastKmh;
+    private double lastLatitude = Double.NaN;
+    private double lastLongitude = Double.NaN;
+    private FixListener fixListener;
     private long lastFixAt;
     private long lastSampleAt;
     private long nextCheck = WATCH_MS;
     private int reRegisters;
     private boolean running;
 
+    /** Told where the phone is on every fix, for whoever needs the position and not just the speed. */
+    public interface FixListener {
+        void onFix(double latitude, double longitude);
+    }
+
     public CarMotion(Context context) {
         this.context = context;
+    }
+
+    public void setFixListener(FixListener listener) {
+        fixListener = listener;
+    }
+
+    /** The place of the latest fix, or NaN before the first one arrives. */
+    public double latitude() {
+        return lastLatitude;
+    }
+
+    public double longitude() {
+        return lastLongitude;
     }
 
     public static boolean available(Context context) {
@@ -139,6 +160,9 @@ public final class CarMotion implements CarSceneView.SpeedSource {
         lastByProvider.clear();
         running = false;
         lastKmh = 0;
+        lastLatitude = Double.NaN;
+        lastLongitude = Double.NaN;
+        fixListener = null;
         lastFixAt = 0;
         reRegisters = 0;
         nextCheck = WATCH_MS;
@@ -161,6 +185,13 @@ public final class CarMotion implements CarSceneView.SpeedSource {
     }
 
     private void onFix(Location location) {
+        if (!Double.isNaN(location.getLatitude()) && !Double.isNaN(location.getLongitude())) {
+            lastLatitude = location.getLatitude();
+            lastLongitude = location.getLongitude();
+            if (fixListener != null) {
+                fixListener.onFix(lastLatitude, lastLongitude);
+            }
+        }
         String provider = location.getProvider() == null ? "" : location.getProvider();
         Location before = lastByProvider.get(provider);
         lastByProvider.put(provider, location);

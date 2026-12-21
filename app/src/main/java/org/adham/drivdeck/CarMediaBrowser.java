@@ -185,6 +185,9 @@ public final class CarMediaBrowser {
     private LinearLayout heroHistory;
     private CarSceneView homeScene;
     private CarMotion carMotion;
+    private MapSpeedLimit mapLimit;
+    /** The street limit the map last answered with, or zero to keep the manual one on the sign. */
+    private int mapLimitKmh;
     private SharedPreferences speedPrefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener drivingChanged =
             (source, key) -> applyDriving();
@@ -332,12 +335,21 @@ public final class CarMediaBrowser {
     /**
      * Puts the driving settings on the scene: whether it follows the real car, what the limit is,
      * and whether the phone is listening to the GPS at all. Off, the scene cruises as it always did.
+     * With the map option on, a street limit from OpenStreetMap stands in for the manual one until
+     * the map has nothing for the road under the car.
      */
     private void applyDriving() {
         boolean live = CarSpeedPrefs.live(activity);
+        boolean mapped = live && CarSpeedPrefs.mapLimit(activity);
+        if (mapped) {
+            ensureMapLimit();
+        } else {
+            stopMapLimit();
+        }
         if (homeScene != null) {
             homeScene.setLive(live, live ? ensureMotion() : null);
-            homeScene.setSpeed(CarSpeedPrefs.limit(activity), live, CarSpeedPrefs.beep(activity));
+            int limit = mapped && mapLimitKmh > 0 ? mapLimitKmh : CarSpeedPrefs.limit(activity);
+            homeScene.setSpeed(limit, live, CarSpeedPrefs.beep(activity));
             homeScene.setAlertListener(live ? this::warnOverLimit : null);
         }
         if (!live) {
@@ -347,14 +359,50 @@ public final class CarMediaBrowser {
         }
     }
 
+    private void ensureMapLimit() {
+        if (mapLimit == null) {
+            mapLimit = new MapSpeedLimit(activity);
+            mapLimit.setListener(this::onMapLimitChanged);
+            mapLimit.start();
+        }
+        if (carMotion != null && !Double.isNaN(carMotion.latitude())) {
+            mapLimit.observe(carMotion.latitude(), carMotion.longitude(),
+                    SystemClock.uptimeMillis());
+        }
+    }
+
+    /** A fresh street limit moves the sign: the map's number when there is one, else the manual. */
+    private void onMapLimitChanged() {
+        int next = mapLimit == null ? 0 : mapLimit.limit();
+        if (next == mapLimitKmh) {
+            return;
+        }
+        mapLimitKmh = next;
+        applyDriving();
+    }
+
+    private void stopMapLimit() {
+        if (mapLimit != null) {
+            mapLimit.stop();
+            mapLimit = null;
+        }
+        mapLimitKmh = 0;
+    }
+
     private CarMotion ensureMotion() {
         if (carMotion == null) {
             carMotion = new CarMotion(activity);
         }
+        carMotion.setFixListener((latitude, longitude) -> {
+            if (mapLimit != null) {
+                mapLimit.observe(latitude, longitude, SystemClock.uptimeMillis());
+            }
+        });
         return carMotion;
     }
 
     private void stopMotion() {
+        stopMapLimit();
         if (carMotion != null) {
             carMotion.stop();
             carMotion = null;

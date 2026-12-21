@@ -643,6 +643,13 @@
     <string name="speed_offset_raise">Raise the correction</string>
     <string name="speed_limit">Speed limit (km/h)</string>
     <string name="speed_limit_hint">0 = none</string>
+    <string name="speed_map_limit">Speed limit from the map</string>
+    <string name="speed_map_note">Reads the street’s speed limit from OpenStreetMap and puts it on the car sign. A street without a mapped limit keeps the manual limit above. Uses the internet while driving. © OpenStreetMap contributors</string>
+    <string name="speed_map_now">Map limit now</string>
+    <string name="speed_map_off">off</string>
+    <string name="speed_map_loading">checking…</string>
+    <string name="speed_map_unmapped">no limit mapped here</string>
+    <string name="speed_map_unavailable">map not reachable right now</string>
     <string name="speed_beep">Beep when over it</string>
     <string name="speed_enabled">On</string>
     <string name="speed_disabled">Off</string>

@@ -17,6 +17,7 @@ public final class CarSpeedPrefs {
     private static final String LIMIT = "speed_limit_kmh";
     private static final String BEEP = "speed_beep";
     private static final String OFFSET = "speed_offset_kmh";
+    private static final String MAP = "speed_map_limit";
 
     private CarSpeedPrefs() {
     }
@@ -28,6 +29,18 @@ public final class CarSpeedPrefs {
 
     public static void setLive(Context context, boolean live) {
         preferences(context).edit().putBoolean(LIVE, live).apply();
+    }
+
+    /**
+     * Take the limit on the car sign from the street's mapped speed limit instead of the number
+     * typed in by hand. Off by default, and a street without a mapped limit keeps the manual one.
+     */
+    public static boolean mapLimit(Context context) {
+        return preferences(context).getBoolean(MAP, false);
+    }
+
+    public static void setMapLimit(Context context, boolean on) {
+        preferences(context).edit().putBoolean(MAP, on).apply();
     }
 
     /** The limit in km/h, or zero for no sign at all. */

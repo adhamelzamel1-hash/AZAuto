@@ -614,6 +614,13 @@
     <string name="speed_offset_raise">زيادة التصحيح</string>
     <string name="speed_limit">الحد الأقصى (كم/س)</string>
     <string name="speed_limit_hint">0 = بدون</string>
+    <string name="speed_map_limit">حد السرعة من الخريطة</string>
+    <string name="speed_map_note">يقرأ حد سرعة الشارع من OpenStreetMap ويحطه على لافتة شاشة السيارة. الشارع اللي مالهوش حد مسجّل بيفضل عليه الحد اليدوي اللي فوق. بيستخدم الإنترنت أثناء السواقة. © مساهمو OpenStreetMap</string>
+    <string name="speed_map_now">حد الخريطة الآن</string>
+    <string name="speed_map_off">مقفول</string>
+    <string name="speed_map_loading">بيشوف…</string>
+    <string name="speed_map_unmapped">مفيش حد مسجل للشارع ده</string>
+    <string name="speed_map_unavailable">الخريطة مش متاحة دلوقتي</string>
     <string name="speed_beep">تنبيه صوتي عند التجاوز</string>
     <string name="speed_enabled">شغّال</string>
     <string name="speed_disabled">مقفول</string>
