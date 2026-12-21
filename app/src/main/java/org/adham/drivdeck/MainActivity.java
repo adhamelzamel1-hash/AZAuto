@@ -352,6 +352,14 @@ public final class MainActivity extends LocaleActivity {
         playbackParams.topMargin = dp(12);
         content.addView(playback, playbackParams);
 
+        Button profiles = UiKit.button(this, getString(R.string.profiles_open),
+                UiKit.ButtonStyle.SECONDARY);
+        profiles.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, ProfilesActivity.class)));
+        LinearLayout.LayoutParams profilesParams = UiKit.fullWidth(this);
+        profilesParams.topMargin = dp(10);
+        content.addView(profiles, profilesParams);
+
         Button history = UiKit.button(this, getString(R.string.history_open),
                 UiKit.ButtonStyle.SECONDARY);
         history.setOnClickListener(v -> startActivity(

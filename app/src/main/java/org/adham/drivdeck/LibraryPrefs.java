@@ -256,6 +256,38 @@ public final class LibraryPrefs {
         prefs(context).edit().putString(KEY_SOURCES, all.toString()).apply();
     }
 
+    /** Providers that have any stored organisation or visibility choice. */
+    public static List<String> sourceIds(Context context) {
+        List<String> ids = new ArrayList<>();
+        Iterator<String> keys = root(context).keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            if (key != null && !key.isEmpty()) {
+                ids.add(key);
+            }
+        }
+        return ids;
+    }
+
+    /** Replaces only the hidden-channel and hidden-category lists of one provider. */
+    public static synchronized void replaceHidden(Context context, String id,
+                                                 List<String> channelIds,
+                                                 List<String> categoryIds) {
+        if (id == null || id.isEmpty()) {
+            return;
+        }
+        JSONObject data = source(context, id);
+        writeList(data, "hidden", channelIds);
+        writeList(data, "hiddenCategories", categoryIds);
+        if (data.length() == 0) {
+            JSONObject all = root(context);
+            all.remove(id);
+            prefs(context).edit().putString(KEY_SOURCES, all.toString()).apply();
+            return;
+        }
+        store(context, id, data);
+    }
+
     public static boolean isFallbackEnabled(Context context) {
         return prefs(context).getBoolean(KEY_FALLBACK, false);
     }

@@ -77,6 +77,52 @@ final class LocalMediaLibrary {
         preferences(context).edit().remove(KEY_FOLDER).remove(KEY_FOLDER_NAME).apply();
     }
 
+    /**
+     * Restores a folder saved in a profile. A folder the app may no longer read (its permission
+     * was granted on another install) is refused rather than crashing, and the current choice
+     * stays. An empty address returns to all videos.
+     */
+    static boolean restoreFolder(Context context, String uriText, String name) {
+        String value = uriText == null ? "" : uriText.trim();
+        if (value.isEmpty()) {
+            if (getSelectedFolder(context) != null) {
+                useAllVideos(context);
+            }
+            return true;
+        }
+        if (!value.startsWith("content://") || value.contains(" ")) {
+            return false;
+        }
+        Uri folder = Uri.parse(value);
+        Uri current = getSelectedFolder(context);
+        if (folder.equals(current)) {
+            return true;
+        }
+        boolean readable = false;
+        for (android.content.UriPermission permission
+                : context.getContentResolver().getPersistedUriPermissions()) {
+            if (permission.isReadPermission() && folder.equals(permission.getUri())) {
+                readable = true;
+                break;
+            }
+        }
+        if (!readable) {
+            return false;
+        }
+        String label = name == null ? "" : name.trim();
+        if (label.isEmpty()) {
+            label = readFolderName(context, folder);
+        }
+        preferences(context).edit()
+                .putString(KEY_FOLDER, folder.toString())
+                .putString(KEY_FOLDER_NAME, label)
+                .apply();
+        if (current != null) {
+            releaseFolderPermission(context, current);
+        }
+        return true;
+    }
+
     static List<LocalVideo> load(Context context) throws Exception {
         Uri folder = getSelectedFolder(context);
         return folder == null ? loadAllVideos(context) : loadFolder(context, folder);
