@@ -765,6 +765,21 @@ public final class CarMediaBrowser {
         if (newsView != null && newsView.getVisibility() == View.VISIBLE) {
             loadNewsWeather();
         }
+        applyDriving();
+    }
+
+    /**
+     * Re-arms the live driving reading whenever the car screen comes back to the front. onStop
+     * stops the location request, and a screen that was only hidden can come back without a stop,
+     * so the resume is the one place both returns pass through.
+     */
+    public void onResume() {
+        if (homeView != null) {
+            applyDriving();
+        }
+        if (carMotion != null) {
+            carMotion.wake();
+        }
     }
 
     public boolean refreshLocalFolderIfChanged() {
@@ -907,6 +922,9 @@ public final class CarMediaBrowser {
         homeView = createHomeView();
         homeView.setVisibility(visibility);
         content.addView(homeView, Math.max(0, index), frameParams());
+        if (visibility == View.VISIBLE && CarSpeedPrefs.live(activity)) {
+            ensureMotion().start();
+        }
     }
 
     private LinearLayout buildRail() {

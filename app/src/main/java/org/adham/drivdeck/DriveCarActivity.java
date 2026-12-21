@@ -436,6 +436,14 @@ public final class DriveCarActivity extends CarActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (browser != null) {
+            browser.onResume();
+        }
+    }
+
+    @Override
     public void onStop() {
         CarDiagnostics.log(this, "DriveCarActivity.onStop");
         CarSessionState.carVisible = false;
