@@ -1570,7 +1570,7 @@ public final class CarMediaBrowser {
         });
         Button refresh = UiKit.button(activity, activity.getString(R.string.local_refresh),
                 UiKit.ButtonStyle.SECONDARY);
-        refresh.setOnClickListener(v -> loadLocalVideos());
+        refresh.setOnClickListener(v -> loadLocalVideos(true));
         LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(0, dp(48), 1.4f);
         chooseParams.setMargins(0, 0, dp(3), dp(6));
         actions.addView(chooseFolder, chooseParams);
@@ -1606,7 +1606,8 @@ public final class CarMediaBrowser {
             java.util.List<DeckItem> queue = new ArrayList<>(localVideos.size());
             for (LocalVideo video : localVideos) {
                 queue.add(new DeckItem("local-" + video.id, video.name, video.getDetail(),
-                        video.uri.toString(), DeckItem.Kind.LOCAL));
+                        video.uri.toString(), DeckItem.Kind.LOCAL, null,
+                        LocalLibraryPrefs.subtitleConfigsFor(activity, video)));
             }
             callback.playQueue(queue, position, false);
         });
@@ -2296,6 +2297,10 @@ public final class CarMediaBrowser {
     }
 
     private void loadLocalVideos() {
+        loadLocalVideos(false);
+    }
+
+    private void loadLocalVideos(boolean forceScan) {
         boolean selectedFolder = LocalMediaLibrary.getSelectedFolder(activity) != null;
         if (!selectedFolder && !LocalMediaLibrary.hasVideoPermission(activity)) {
             localStatus.setText(R.string.local_permission_denied);
@@ -2304,9 +2309,10 @@ public final class CarMediaBrowser {
         final int generation = ++localLoadGeneration;
         localStatus.setText(R.string.local_loading);
         executor.execute(() -> {
-            List<LocalVideo> loaded = new ArrayList<>();
+            List<LocalVideo> loaded;
             try {
-                loaded.addAll(LocalMediaLibrary.load(activity));
+                List<LocalVideo> cached = forceScan ? null : LocalMediaLibrary.loadCached(activity);
+                loaded = cached != null ? cached : LocalMediaLibrary.load(activity);
             } catch (Exception error) {
                 handler.post(() -> {
                     if (generation == localLoadGeneration) {
@@ -2317,18 +2323,20 @@ public final class CarMediaBrowser {
                 });
                 return;
             }
+            List<LocalVideo> visible = LocalLibrary.applyVisibility(
+                    loaded, LocalLibraryPrefs.hiddenFolders(activity));
             handler.post(() -> {
                 if (generation != localLoadGeneration) {
                     return;
                 }
                 localVideos.clear();
-                localVideos.addAll(loaded);
+                localVideos.addAll(visible);
                 localAdapter.notifyDataSetChanged();
-                if (loaded.isEmpty()) {
+                if (visible.isEmpty()) {
                     localStatus.setText(selectedFolder
                             ? R.string.local_folder_empty : R.string.local_empty);
                 } else {
-                    localStatus.setText(activity.getString(R.string.local_loaded, loaded.size()));
+                    localStatus.setText(activity.getString(R.string.local_loaded, visible.size()));
                 }
             });
         });

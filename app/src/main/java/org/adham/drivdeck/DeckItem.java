@@ -24,19 +24,27 @@ public final class DeckItem {
     public final String uri;
     public final Kind kind;
     public final ArrayList<String> alternates;
+    public final ArrayList<MediaItem.SubtitleConfiguration> subtitles;
 
     public DeckItem(String id, String title, String subtitle, String uri, Kind kind) {
-        this(id, title, subtitle, uri, kind, null);
+        this(id, title, subtitle, uri, kind, null, null);
     }
 
     public DeckItem(String id, String title, String subtitle, String uri, Kind kind,
                     ArrayList<String> alternates) {
+        this(id, title, subtitle, uri, kind, alternates, null);
+    }
+
+    public DeckItem(String id, String title, String subtitle, String uri, Kind kind,
+                    ArrayList<String> alternates,
+                    ArrayList<MediaItem.SubtitleConfiguration> subtitles) {
         this.id = id;
         this.title = title;
         this.subtitle = subtitle;
         this.uri = uri;
         this.kind = kind;
         this.alternates = alternates == null ? new ArrayList<>() : new ArrayList<>(alternates);
+        this.subtitles = subtitles == null ? new ArrayList<>() : new ArrayList<>(subtitles);
     }
 
     public static DeckItem demo(Context context) {
@@ -58,10 +66,13 @@ public final class DeckItem {
             extras.putStringArrayList(EXTRA_ALTERNATES, new ArrayList<>(alternates));
             metadata.setExtras(extras);
         }
-        return new MediaItem.Builder()
+        MediaItem.Builder builder = new MediaItem.Builder()
                 .setMediaId(id)
                 .setUri(uri)
-                .setMediaMetadata(metadata.build())
-                .build();
+                .setMediaMetadata(metadata.build());
+        if (!subtitles.isEmpty()) {
+            builder.setSubtitleConfigurations(subtitles);
+        }
+        return builder.build();
     }
 }

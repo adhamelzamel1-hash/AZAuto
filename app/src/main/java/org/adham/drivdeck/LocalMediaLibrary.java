@@ -13,7 +13,6 @@ import android.provider.MediaStore;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -123,9 +122,21 @@ final class LocalMediaLibrary {
         return true;
     }
 
+    static String signature(Context context) {
+        Uri folder = getSelectedFolder(context);
+        return folder == null ? "@all" : folder.toString();
+    }
+
+    /** Returns the cached listing for the current selection, or null when it is missing or stale. */
+    static List<LocalVideo> loadCached(Context context) {
+        return LocalLibraryPrefs.loadIndex(context, signature(context));
+    }
+
     static List<LocalVideo> load(Context context) throws Exception {
         Uri folder = getSelectedFolder(context);
-        return folder == null ? loadAllVideos(context) : loadFolder(context, folder);
+        List<LocalVideo> loaded = folder == null ? loadAllVideos(context) : loadFolder(context, folder);
+        LocalLibraryPrefs.saveIndex(context, signature(context), loaded);
+        return loaded;
     }
 
     private static List<LocalVideo> loadAllVideos(Context context) {
@@ -134,7 +145,10 @@ final class LocalMediaLibrary {
                 MediaStore.Video.Media._ID,
                 MediaStore.Video.Media.DISPLAY_NAME,
                 MediaStore.Video.Media.DURATION,
-                MediaStore.Video.Media.SIZE
+                MediaStore.Video.Media.SIZE,
+                MediaStore.Video.Media.RELATIVE_PATH,
+                MediaStore.Video.Media.DATE_ADDED,
+                MediaStore.Video.Media.BUCKET_DISPLAY_NAME
         };
         try (Cursor cursor = context.getContentResolver().query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -149,14 +163,33 @@ final class LocalMediaLibrary {
             int nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
             int durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
             int sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE);
+            int relativeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH);
+            int addedColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED);
+            int bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME);
             while (cursor.moveToNext()) {
                 long id = cursor.getLong(idColumn);
+                String folder = cursor.isNull(relativeColumn) ? "" : cursor.getString(relativeColumn);
+                if (folder == null) {
+                    folder = "";
+                }
+                while (folder.endsWith("/")) {
+                    folder = folder.substring(0, folder.length() - 1);
+                }
+                if (folder.isEmpty()) {
+                    String bucket = cursor.isNull(bucketColumn) ? "" : cursor.getString(bucketColumn);
+                    folder = bucket == null ? "" : bucket;
+                }
+                long addedAt = cursor.getLong(addedColumn) * 1000L;
+                String name = cursor.getString(nameColumn);
                 videos.add(new LocalVideo(
                         Long.toString(id),
-                        cursor.getString(nameColumn),
+                        name == null ? Long.toString(id) : name,
                         ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id),
                         cursor.getLong(durationColumn),
-                        cursor.getLong(sizeColumn)));
+                        cursor.getLong(sizeColumn),
+                        folder,
+                        addedAt,
+                        null));
             }
         }
         return videos;
@@ -164,21 +197,28 @@ final class LocalMediaLibrary {
 
     private static List<LocalVideo> loadFolder(Context context, Uri folder) {
         List<LocalVideo> videos = new ArrayList<>();
-        ArrayDeque<Uri> pending = new ArrayDeque<>();
+        ArrayDeque<Object[]> pending = new ArrayDeque<>();
         Set<String> visited = new HashSet<>();
-        pending.add(DocumentsContract.buildChildDocumentsUriUsingTree(
-                folder, DocumentsContract.getTreeDocumentId(folder)));
+        pending.add(new Object[]{
+                DocumentsContract.buildChildDocumentsUriUsingTree(
+                        folder, DocumentsContract.getTreeDocumentId(folder)),
+                ""});
         String[] projection = {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
-                DocumentsContract.Document.COLUMN_SIZE
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED
         };
         while (!pending.isEmpty()) {
-            Uri children = pending.removeFirst();
+            Object[] job = pending.removeFirst();
+            Uri children = (Uri) job[0];
+            String path = (String) job[1];
             if (!visited.add(children.toString())) {
                 continue;
             }
+            List<LocalVideo.Subtitle> directorySubtitles = new ArrayList<>();
+            List<Object[]> directoryVideos = new ArrayList<>();
             try (Cursor cursor = context.getContentResolver().query(
                     children, projection, null, null, null)) {
                 if (cursor == null) {
@@ -192,6 +232,8 @@ final class LocalMediaLibrary {
                         DocumentsContract.Document.COLUMN_MIME_TYPE);
                 int sizeColumn = cursor.getColumnIndexOrThrow(
                         DocumentsContract.Document.COLUMN_SIZE);
+                int modifiedColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED);
                 while (cursor.moveToNext()) {
                     String documentId = cursor.getString(idColumn);
                     String name = cursor.getString(nameColumn);
@@ -199,19 +241,48 @@ final class LocalMediaLibrary {
                     Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(
                             folder, documentId);
                     if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
-                        pending.addLast(DocumentsContract.buildChildDocumentsUriUsingTree(
-                                folder, documentId));
+                        String childName = name == null || name.isEmpty() ? documentId : name;
+                        String childPath = path.isEmpty() ? childName : path + "/" + childName;
+                        pending.addLast(new Object[]{
+                                DocumentsContract.buildChildDocumentsUriUsingTree(folder, documentId),
+                                childPath});
                     } else if (isVideo(name, mimeType)) {
-                        videos.add(new LocalVideo(documentId,
+                        directoryVideos.add(new Object[]{
+                                documentId,
                                 name == null || name.isEmpty() ? documentId : name,
                                 documentUri,
-                                0,
-                                cursor.getLong(sizeColumn)));
+                                cursor.getLong(sizeColumn),
+                                cursor.getLong(modifiedColumn)});
+                    } else if (LocalLibrary.isSubtitleFile(name, mimeType)) {
+                        directorySubtitles.add(new LocalVideo.Subtitle(
+                                name == null || name.isEmpty() ? documentId : name,
+                                documentUri.toString(),
+                                ""));
                     }
                 }
             }
+            for (Object[] row : directoryVideos) {
+                String documentId = (String) row[0];
+                String name = (String) row[1];
+                Uri documentUri = (Uri) row[2];
+                long size = (Long) row[3];
+                long modified = (Long) row[4];
+                List<LocalVideo.Subtitle> matched = new ArrayList<>();
+                for (LocalVideo.Subtitle candidate : directorySubtitles) {
+                    if (LocalLibrary.subtitleBaseMatches(name, candidate.name)) {
+                        matched.add(new LocalVideo.Subtitle(
+                                candidate.name,
+                                candidate.uri,
+                                LocalLibrary.subtitleLanguage(candidate.name,
+                                        LocalLibrary.baseName(name))));
+                    }
+                }
+                videos.add(new LocalVideo(documentId, name, documentUri, 0L, size,
+                        path, modified, matched));
+            }
         }
-        videos.sort(Comparator.comparing(video -> video.name.toLowerCase(Locale.getDefault())));
+        videos.sort((a, b) -> a.name.toLowerCase(Locale.getDefault())
+                .compareTo(b.name.toLowerCase(Locale.getDefault())));
         return videos;
     }
 
