@@ -62,7 +62,7 @@ public final class NewsSettings {
     /** Roughly a minute of speech, which is as long as a headline list should be read for. */
     public static final int MAX_SPOKEN_CHARS = 900;
 
-    private static final String PREFS = "azauto_news_v1";
+    static final String PREFS = "azauto_news_v1";
     private static final String KEY_CATEGORIES = "categories";
     private static final String KEY_FEEDS = "custom_feeds";
     private static final String KEY_FEED_ORDER = "feed_order";
@@ -560,6 +560,20 @@ public final class NewsSettings {
                 .putBoolean(KEY_TIME, value.showTime)
                 .putInt(KEY_MODE, value.rotate ? TICKER_ROTATE : TICKER_SCROLL)
                 .apply();
+    }
+
+    /**
+     * Keys that change how the ticker looks. Read history and saved articles share this file
+     * and are written while the ticker runs, so a listener must ignore them.
+     */
+    public static boolean isTickerStyleKey(String key) {
+        if (key == null) {
+            return true;
+        }
+        return KEY_SPEED.equals(key) || KEY_TEXT.equals(key) || KEY_COLOR.equals(key)
+                || KEY_BACKGROUND.equals(key) || KEY_SPACING.equals(key)
+                || KEY_SEPARATOR.equals(key) || KEY_SOURCE.equals(key)
+                || KEY_TIME.equals(key) || KEY_MODE.equals(key);
     }
 
     /**

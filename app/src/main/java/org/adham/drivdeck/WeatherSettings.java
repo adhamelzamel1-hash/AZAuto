@@ -59,7 +59,7 @@ public final class WeatherSettings {
     private static final int[] REFRESH_MINUTES = {15, 30, 60, 180, 360};
     private static final int DEFAULT_REFRESH = 30;
 
-    private static final String PREFS = "azauto_weather_v1";
+    static final String PREFS = "azauto_weather_v1";
     private static final String KEY_AUTO_LOCATION = "automatic_location";
     private static final String KEY_CITIES = "cities";
     private static final String KEY_SELECTED_CITY = "selected_city";

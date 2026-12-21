@@ -192,8 +192,18 @@ public final class CarMediaBrowser {
     private int mapLimitKmh;
     private SharedPreferences speedPrefs;
     private SharedPreferences libraryPrefs;
+    private SharedPreferences newsPrefs;
+    private SharedPreferences weatherPrefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener drivingChanged =
             (source, key) -> applyDriving();
+    private final SharedPreferences.OnSharedPreferenceChangeListener tickerStyleChanged =
+            (source, key) -> {
+                if (NewsSettings.isTickerStyleKey(key)) {
+                    handler.post(this::applyTickerStyle);
+                }
+            };
+    private final SharedPreferences.OnSharedPreferenceChangeListener weatherLookChanged =
+            (source, key) -> handler.post(this::applyWeatherLook);
     private CarClockView clockView;
     private View clockCard;
     private boolean nowHasMedia;
@@ -301,6 +311,10 @@ public final class CarMediaBrowser {
         speedPrefs.registerOnSharedPreferenceChangeListener(drivingChanged);
         libraryPrefs = activity.getSharedPreferences(LibraryPrefs.PREFS, Context.MODE_PRIVATE);
         libraryPrefs.registerOnSharedPreferenceChangeListener(collectionsChanged);
+        newsPrefs = activity.getSharedPreferences(NewsSettings.PREFS, Context.MODE_PRIVATE);
+        newsPrefs.registerOnSharedPreferenceChangeListener(tickerStyleChanged);
+        weatherPrefs = activity.getSharedPreferences(WeatherSettings.PREFS, Context.MODE_PRIVATE);
+        weatherPrefs.registerOnSharedPreferenceChangeListener(weatherLookChanged);
     }
 
     /** A shelf edited on the phone shows on the idle car home without reopening the screen. */
@@ -317,6 +331,27 @@ public final class CarMediaBrowser {
         if (clockCard != null) {
             clockCard.setVisibility(CarClockView.style(activity) == CarClockView.STYLE_HIDDEN
                     ? View.INVISIBLE : View.VISIBLE);
+        }
+    }
+
+    /**
+     * Restyles the ticker on the home screen the moment the phone menu applies a new look.
+     * Restarting the crawl only moves the running ticker; playback lives in the service.
+     */
+    private void applyTickerStyle() {
+        if (homeParts == null || homeView == null) {
+            return;
+        }
+        CarHomeBlocks.applyTickerStyle(activity, homeParts, NewsSettings.ticker(activity));
+        if (homeTickerCard != null && homeTickerCard.getVisibility() == View.VISIBLE) {
+            startNewsTicker();
+        }
+    }
+
+    /** Weather look applies repaint the running scene without disturbing anything else. */
+    private void applyWeatherLook() {
+        if (homeScene != null) {
+            homeScene.apply(WeatherSettings.presentation(activity));
         }
     }
 
@@ -1034,6 +1069,13 @@ public final class CarMediaBrowser {
         cardPrefs.unregisterOnSharedPreferenceChangeListener(cardsChanged);
         layoutPrefs.unregisterOnSharedPreferenceChangeListener(layoutChanged);
         speedPrefs.unregisterOnSharedPreferenceChangeListener(drivingChanged);
+        libraryPrefs.unregisterOnSharedPreferenceChangeListener(collectionsChanged);
+        if (newsPrefs != null) {
+            newsPrefs.unregisterOnSharedPreferenceChangeListener(tickerStyleChanged);
+        }
+        if (weatherPrefs != null) {
+            weatherPrefs.unregisterOnSharedPreferenceChangeListener(weatherLookChanged);
+        }
         stopMotion();
         handler.removeCallbacksAndMessages(null);
         stopNewsTicker();

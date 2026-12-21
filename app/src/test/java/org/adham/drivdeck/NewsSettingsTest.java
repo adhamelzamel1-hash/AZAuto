@@ -266,6 +266,21 @@ public final class NewsSettingsTest {
         assertFalse(spoken.contains("Headline number 59"));
     }
 
+    @Test
+    public void onlyStyleKeysRestartTheTickerWhileItRuns() {
+        for (String key : Arrays.asList("speed_percent", "text_percent", "text_color",
+                "background_percent", "spacing_dp", "separator", "show_source", "show_time",
+                "ticker_mode")) {
+            assertTrue(key, NewsSettings.isTickerStyleKey(key));
+        }
+        assertTrue(NewsSettings.isTickerStyleKey(null));
+        for (String key : Arrays.asList("last_shown", "read_links", "saved_articles",
+                "custom_feeds", "categories", "feed_order", "blocked_keywords",
+                "priority_keywords", "language_mode")) {
+            assertFalse(key, NewsSettings.isTickerStyleKey(key));
+        }
+    }
+
     private static NewsSettings.Category category(String id) {
         for (NewsSettings.Category category : NewsSettings.CATEGORIES) {
             if (category.id.equals(id)) {
