@@ -53,6 +53,7 @@ public final class CarDisplayActivity extends LocaleActivity {
     private TextView status;
     private Button apply;
     private final List<Chips> groups = new ArrayList<>();
+    private final List<Runnable> toggles = new ArrayList<>();
 
     private int viewportChoice;
     private boolean previewArabic;
@@ -106,11 +107,14 @@ public final class CarDisplayActivity extends LocaleActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (stored == null) {
+        if (stored == null || parts == null) {
             return;
         }
         CarDisplayDraft now = CarDisplayDraft.capture(this);
         if (now.changedKeys(stored).isEmpty()) {
+            // Nothing on the car moved, but a sub-screen can still have changed its own face or
+            // theme, and the preview has to show the ones the person just picked.
+            rebuildPreview();
             return;
         }
         boolean structural = now.arranged != draft.arranged;
@@ -150,9 +154,10 @@ public final class CarDisplayActivity extends LocaleActivity {
         List<String> labels = new ArrayList<>();
         CarDisplayPrefs.Viewport seen = CarDisplayPrefs.detectedViewport(this);
         labels.add(seen == null ? getString(R.string.car_display_viewport_none)
-                : getString(R.string.car_display_viewport_detected, seen.widthPx, seen.heightPx));
+                : getString(R.string.car_display_viewport_detected,
+                        dim(seen.widthPx, seen.heightPx)));
         for (int[] size : SIZES) {
-            labels.add(String.format(Locale.US, "%d \u00D7 %d", size[0], size[1]));
+            labels.add(dim(size[0], size[1]));
         }
         sizes.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 labels));
@@ -184,6 +189,7 @@ public final class CarDisplayActivity extends LocaleActivity {
                 }).row, 4);
 
         previewBox = new FrameLayout(this);
+        previewBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         previewBox.setBackground(UiKit.shape(
                 UiKit.withAlpha(Theme.color(this, R.color.deck_muted), 0x18), dp(12), dp(1),
                 Theme.color(this, R.color.deck_border)));
@@ -214,6 +220,14 @@ public final class CarDisplayActivity extends LocaleActivity {
     }
 
     /**
+     * Width by height, always the same way round: the marks hold the run in reading order so an
+     * Arabic paragraph cannot turn 800 by 480 into 480 by 800.
+     */
+    private static String dim(int widthPx, int heightPx) {
+        return String.format(Locale.US, "\u200E%d \u00D7 %d\u200E", widthPx, heightPx);
+    }
+
+    /**
      * Builds the dashboard again at the size the box has. The head unit's own pixel size is laid out
      * whole and then shrunk, so the cards keep the proportions the car gives them rather than being
      * redrawn smaller.
@@ -241,6 +255,8 @@ public final class CarDisplayActivity extends LocaleActivity {
         still(home);
 
         float fit = width / (float) viewport.widthPx;
+        home.setLayoutDirection(previewArabic
+                ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         home.setPivotX(0f);
         home.setPivotY(0f);
         home.setScaleX(fit);
@@ -251,8 +267,10 @@ public final class CarDisplayActivity extends LocaleActivity {
         ViewGroup.LayoutParams boxParams = previewBox.getLayoutParams();
         boxParams.height = Math.max(dp(72), Math.round(viewport.heightPx * fit));
         previewBox.setLayoutParams(boxParams);
-        previewSize.setText(getString(R.string.car_display_preview_size,
-                viewport.widthPx, viewport.heightPx, viewport.density, viewport.uiScale));
+        previewSize.setText(String.format(Locale.US,
+                getString(R.string.car_display_preview_size),
+                dim(viewport.widthPx, viewport.heightPx), viewport.density,
+                viewport.uiScale));
     }
 
     /** The arrangement the person drew, with the draft's cards switched on and off. */
@@ -448,27 +466,27 @@ public final class CarDisplayActivity extends LocaleActivity {
         LinearLayout card = UiKit.card(this);
         add(card, UiKit.section(this, getString(R.string.car_home_shown_title)), 0);
         add(card, UiKit.muted(this, getString(R.string.home_cards_note)), 2);
-        add(card, switchRow(getString(R.string.home_card_hero), draft.showHero, on -> {
+        add(card, toggleRow(getString(R.string.home_card_hero), () -> draft.showHero, on -> {
             draft.showHero = on;
             changed(false);
         }), 8);
         add(card, UiKit.divider(this), 0);
-        add(card, switchRow(getString(R.string.car_continue_watching), draft.showContinue, on -> {
+        add(card, toggleRow(getString(R.string.car_continue_watching), () -> draft.showContinue, on -> {
             draft.showContinue = on;
             changed(false);
         }), 0);
         add(card, UiKit.divider(this), 0);
-        add(card, switchRow(getString(R.string.car_recently_watched), draft.showRecent, on -> {
+        add(card, toggleRow(getString(R.string.car_recently_watched), () -> draft.showRecent, on -> {
             draft.showRecent = on;
             changed(false);
         }), 0);
         add(card, UiKit.divider(this), 0);
-        add(card, switchRow(getString(R.string.home_card_weather), draft.showWeather, on -> {
+        add(card, toggleRow(getString(R.string.home_card_weather), () -> draft.showWeather, on -> {
             draft.showWeather = on;
             changed(false);
         }), 0);
         add(card, UiKit.divider(this), 0);
-        add(card, switchRow(getString(R.string.home_card_news), draft.showTicker, on -> {
+        add(card, toggleRow(getString(R.string.home_card_news), () -> draft.showTicker, on -> {
             draft.showTicker = on;
             changed(false);
         }), 0);
@@ -479,7 +497,7 @@ public final class CarDisplayActivity extends LocaleActivity {
     private LinearLayout arrangementCard() {
         LinearLayout card = UiKit.card(this);
         add(card, UiKit.section(this, getString(R.string.car_display_arrangement_title)), 0);
-        add(card, switchRow(getString(R.string.car_home_layout_apply), draft.arranged, on -> {
+        add(card, toggleRow(getString(R.string.car_home_layout_apply), () -> draft.arranged, on -> {
             draft.arranged = on;
             changed(true);
         }), 8);
@@ -621,14 +639,14 @@ public final class CarDisplayActivity extends LocaleActivity {
                     changed(false);
                 }).row, 4);
 
-        add(card, switchRow(getString(R.string.news_ticker_show_source), draft.ticker.showSource,
-                on -> {
+        add(card, toggleRow(getString(R.string.news_ticker_show_source),
+                () -> draft.ticker.showSource, on -> {
                     draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, on, null);
                     changed(false);
                 }), 10);
         add(card, UiKit.divider(this), 0);
-        add(card, switchRow(getString(R.string.news_ticker_show_time), draft.ticker.showTime,
-                on -> {
+        add(card, toggleRow(getString(R.string.news_ticker_show_time),
+                () -> draft.ticker.showTime, on -> {
                     draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, null, on);
                     changed(false);
                 }), 0);
@@ -652,10 +670,11 @@ public final class CarDisplayActivity extends LocaleActivity {
             draft.startupDestination = CarDisplayPrefs.DESTINATIONS[picked];
             changed(false);
         }), 8);
-        add(card, switchRow(getString(R.string.car_display_restore), draft.restorePrevious, on -> {
-            draft.restorePrevious = on;
-            changed(false);
-        }), 8);
+        add(card, toggleRow(getString(R.string.car_display_restore), () -> draft.restorePrevious,
+                on -> {
+                    draft.restorePrevious = on;
+                    changed(false);
+                }), 8);
         add(card, UiKit.muted(this, getString(R.string.car_display_restore_note)), 4);
         return card;
     }
@@ -709,6 +728,9 @@ public final class CarDisplayActivity extends LocaleActivity {
         for (Chips group : groups) {
             group.style();
         }
+        for (Runnable style : toggles) {
+            style.run();
+        }
     }
 
     private void add(LinearLayout parent, View child, int topMargin) {
@@ -723,9 +745,42 @@ public final class CarDisplayActivity extends LocaleActivity {
         return view;
     }
 
-    private View switchRow(String label, boolean shown,
+    /**
+     * A switch that reads the draft every time it is pressed or restyled. The screen stays open
+     * across toggles, so the chip has to move with the draft and a second press has to undo the
+     * first rather than repeat it.
+     */
+    private View toggleRow(String label, java.util.function.BooleanSupplier get,
                            java.util.function.Consumer<Boolean> set) {
-        return UiKit.switchRow(this, label, shown, set);
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(10), 0, dp(10));
+        TextView name = UiKit.text(this, label, 15, Theme.color(this, R.color.deck_text), true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.addView(name, UiKit.weighted(this));
+        TextView chip = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_text), false);
+        chip.setGravity(Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setMinHeight(dp(40));
+        chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipParams.setMarginStart(dp(10));
+        line.addView(chip, chipParams);
+        Runnable style = () -> {
+            boolean on = get.getAsBoolean();
+            int tint = Theme.color(this, on ? R.color.deck_accent : R.color.deck_muted);
+            chip.setText(getString(on ? R.string.home_card_showing : R.string.home_card_hidden));
+            chip.setTextColor(tint);
+            chip.getPaint().setFakeBoldText(on);
+            chip.setBackground(UiKit.ripple(UiKit.withAlpha(tint, on ? 46 : 26),
+                    Theme.color(this, R.color.deck_border), dp(12), tint, dp(1)));
+        };
+        chip.setOnClickListener(v -> set.accept(!get.getAsBoolean()));
+        toggles.add(style);
+        style.run();
+        return line;
     }
 
     /** A caption that keeps saying the number its slider is on, and moves the draft as it slides. */
@@ -772,6 +827,7 @@ public final class CarDisplayActivity extends LocaleActivity {
     /** The same chips in rows of three, for a choice whose names are longer than the row. */
     private View wrappedChips(String[] labels, int start, java.util.function.IntConsumer picked) {
         Chips group = chips(labels, start, picked);
+        group.row.removeAllViews();
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         LinearLayout line = null;
@@ -925,6 +981,10 @@ public final class CarDisplayActivity extends LocaleActivity {
             super(base, base.getTheme());
             Configuration config = new Configuration(base.getResources().getConfiguration());
             config.setLocale(language);
+            // Resources takes density from the configuration, not from the metrics handed to it.
+            config.densityDpi = viewport.densityDpi;
+            config.screenWidthDp = Math.round(viewport.widthPx / viewport.density);
+            config.screenHeightDp = Math.round(viewport.heightPx / viewport.density);
             DisplayMetrics metrics = new DisplayMetrics();
             metrics.setTo(base.getResources().getDisplayMetrics());
             metrics.widthPixels = viewport.widthPx;

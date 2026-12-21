@@ -900,11 +900,11 @@
     <string name="car_display_preview_note">The real cards, drawn with your screen\u2019s own sizes.</string>
     <string name="car_display_viewport_title">Screen to preview</string>
     <string name="car_display_viewport_none">No head unit seen yet</string>
-    <string name="car_display_viewport_detected">Your head unit, %1$d \u00D7 %2$d</string>
+    <string name="car_display_viewport_detected">Your head unit, %1$s</string>
     <string name="car_display_language_title">Preview language</string>
     <string name="car_display_language_arabic">\u0639\u0631\u0628\u064A</string>
     <string name="car_display_language_english">English</string>
-    <string name="car_display_preview_size">%1$d \u00D7 %2$d px \u00B7 density %3$.1f \u00B7 interface scale %4$.2f</string>
+    <string name="car_display_preview_size">%1$s px \u00B7 density %2$.1f \u00B7 interface scale %3$.2f</string>
     <string name="car_display_arrangement_title">Where the cards sit</string>
     <string name="car_display_arrangement_note">On, the car lays the cards out the way you drew them. Off, it uses its own home screen.</string>
     <string name="car_display_open_arrangement">Arrange the cards</string>

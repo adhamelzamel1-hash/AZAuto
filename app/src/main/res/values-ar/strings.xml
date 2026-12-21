@@ -870,11 +870,11 @@
     <string name="car_display_preview_note">دي البطاقات نفسها، بمقاسات شاشتك الحقيقية.</string>
     <string name="car_display_viewport_title">الشاشة اللي هتتعاين</string>
     <string name="car_display_viewport_none">الشاشة لسه ما اتصلتش</string>
-    <string name="car_display_viewport_detected">شاشة عربيتك %1$d \u00D7 %2$d</string>
+    <string name="car_display_viewport_detected">شاشة عربيتك %1$s</string>
     <string name="car_display_language_title">لغة المعاينة</string>
     <string name="car_display_language_arabic">عربي</string>
     <string name="car_display_language_english">English</string>
-    <string name="car_display_preview_size">%1$d \u00D7 %2$d بكسل \u00B7 الكثافة %3$.1f \u00B7 مقياس الواجهة %4$.2f</string>
+    <string name="car_display_preview_size">%1$s بكسل \u00B7 الكثافة %2$.1f \u00B7 مقياس الواجهة %3$.2f</string>
     <string name="car_display_arrangement_title">مكان البطاقات</string>
     <string name="car_display_arrangement_note">لو مفتوح، العربية ترتّب البطاقات زي ما رسمتها. لو مقفول، ترجع للشاشة الرئيسية بتاعتها.</string>
     <string name="car_display_open_arrangement">رتّب البطاقات</string>

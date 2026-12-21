@@ -870,11 +870,11 @@
     <string name="car_display_preview_note">Dieselben Karten, in den Gr\u00F6\u00DFen deines Bildschirms.</string>
     <string name="car_display_viewport_title">Vorschau-Bildschirm</string>
     <string name="car_display_viewport_none">Noch kein Head-Unit gesehen</string>
-    <string name="car_display_viewport_detected">Dein Head-Unit, %1$d \u00D7 %2$d</string>
+    <string name="car_display_viewport_detected">Dein Head-Unit, %1$s</string>
     <string name="car_display_language_title">Sprache der Vorschau</string>
     <string name="car_display_language_arabic">عربي</string>
     <string name="car_display_language_english">English</string>
-    <string name="car_display_preview_size">%1$d \u00D7 %2$d px \u00B7 Dichte %3$.1f \u00B7 Oberfl\u00E4che %4$.2f</string>
+    <string name="car_display_preview_size">%1$s px \u00B7 Dichte %2$.1f \u00B7 Oberfl\u00E4che %3$.2f</string>
     <string name="car_display_arrangement_title">Wo die Karten stehen</string>
     <string name="car_display_arrangement_note">An legt das Auto die Karten wie von dir gezeichnet ab. Aus nutzt wieder seinen normalen Startbildschirm.</string>
     <string name="car_display_open_arrangement">Karten anordnen</string>
