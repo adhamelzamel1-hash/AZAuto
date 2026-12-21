@@ -180,6 +180,25 @@ public final class PlaybackService extends MediaSessionService {
     };
 
     /**
+     * Diagnostics only: playback state number, whether it is playing, and the item title. Returns
+     * null when the service was never started, so reading it never wakes playback just to look.
+     */
+    static String[] diagnosticsSnapshot() {
+        PlaybackService service = instance;
+        if (service == null || service.player == null) {
+            return null;
+        }
+        ExoPlayer player = service.player;
+        String title = "";
+        MediaItem item = player.getCurrentMediaItem();
+        if (item != null && item.mediaMetadata != null && item.mediaMetadata.title != null) {
+            title = item.mediaMetadata.title.toString();
+        }
+        return new String[]{String.valueOf(player.getPlaybackState()),
+                String.valueOf(player.isPlaying()), title};
+    }
+
+    /**
      * Re-applies the viewer's language, speed and remembered track choices to the live player,
      * so a change made on the phone takes effect without restarting the stream.
      */

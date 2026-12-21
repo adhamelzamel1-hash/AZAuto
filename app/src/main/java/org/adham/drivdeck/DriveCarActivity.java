@@ -315,6 +315,9 @@ public final class DriveCarActivity extends CarActivity {
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
         appRoot = root;
+        root.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> CarDisplayPrefs.noteRenderingArea(
+                DriveCarActivity.this, right - left, bottom - top));
         root.setBackgroundColor(Theme.color(this, R.color.deck_background));
         browser = new CarMediaBrowser(this, new CarMediaBrowser.Callback() {
             @Override

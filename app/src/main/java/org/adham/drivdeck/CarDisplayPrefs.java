@@ -25,6 +25,7 @@ public final class CarDisplayPrefs {
     private static final String KEY_RESTORE = "restore_previous";
     private static final String KEY_LAST = "last_destination";
     private static final String KEY_VIEWPORT = "detected_viewport";
+    private static final String KEY_AREA = "rendering_area";
 
     private CarDisplayPrefs() {
     }
@@ -154,6 +155,38 @@ public final class CarDisplayPrefs {
 
     public static Viewport detectedViewport(Context context) {
         return Viewport.parse(preferences(context).getString(KEY_VIEWPORT, ""));
+    }
+
+    /** The size the car screen actually laid the app out in, as {width, height} px, or null. */
+    public static int[] renderingArea(Context context) {
+        String stored = preferences(context).getString(KEY_AREA, "");
+        if (stored == null || stored.isEmpty()) {
+            return null;
+        }
+        String[] parts = stored.split(",");
+        if (parts.length != 2) {
+            return null;
+        }
+        try {
+            int width = Integer.parseInt(parts[0].trim());
+            int height = Integer.parseInt(parts[1].trim());
+            return width > 0 && height > 0 ? new int[]{width, height} : null;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Written when the car screen lays out, so diagnostics can report the real drawing area. */
+    public static void noteRenderingArea(Context context, int widthPx, int heightPx) {
+        if (widthPx <= 0 || heightPx <= 0) {
+            return;
+        }
+        String value = widthPx + "," + heightPx;
+        SharedPreferences prefs = preferences(context);
+        if (value.equals(prefs.getString(KEY_AREA, ""))) {
+            return;
+        }
+        prefs.edit().putString(KEY_AREA, value).apply();
     }
 
     /** Written every time the car screen starts, so the preview follows the head unit it saw. */

@@ -17,13 +17,18 @@ final class CarDiagnostics {
     private CarDiagnostics() {
     }
 
+    /** Where the run log lives, shared with the storage screen and the diagnostic screen. */
+    static File logFile(Context context) {
+        File dir = context.getExternalFilesDir(null);
+        return new File(dir != null ? dir : context.getFilesDir(), FILE_NAME);
+    }
+
     static void log(Context context, String message) {
         String line = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
                 .format(new Date()) + " " + message;
         Log.i(TAG, line);
         try {
-            File dir = context.getExternalFilesDir(null);
-            File file = new File(dir != null ? dir : context.getFilesDir(), FILE_NAME);
+            File file = logFile(context);
             if (file.length() > MAX_BYTES) {
                 //noinspection ResultOfMethodCallIgnored
                 file.delete();
@@ -31,6 +36,18 @@ final class CarDiagnostics {
             FileWriter writer = new FileWriter(file, true);
             writer.write(line + "\n");
             writer.close();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Forgets the recorded run lines; the log starts again with the next launch. */
+    static void clear(Context context) {
+        try {
+            File file = logFile(context);
+            if (file.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
         } catch (Exception ignored) {
         }
     }

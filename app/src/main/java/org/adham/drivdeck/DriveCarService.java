@@ -48,6 +48,7 @@ public final class DriveCarService extends CarActivityService {
             CarSessionState.connectionGeneration++;
             CarSessionState.lastCarMessage = "Car service bound";
             if (newSession) {
+                DiagnosticsStore.noteBound(this);
                 scheduleAutoStart();
             }
         }
@@ -63,6 +64,7 @@ public final class DriveCarService extends CarActivityService {
         CarSessionState.connectionGeneration++;
         CarSessionState.lastCarMessage = "Car service rebound";
         if (newSession) {
+            DiagnosticsStore.noteBound(this);
             scheduleAutoStart();
         }
     }
@@ -74,6 +76,7 @@ public final class DriveCarService extends CarActivityService {
         CarSessionState.serviceBound = false;
         CarSessionState.carVisible = false;
         CarSessionState.lastCarMessage = "Car service unbound";
+        DiagnosticsStore.noteUnbound(this);
         return super.onUnbind(intent);
     }
 
@@ -84,6 +87,7 @@ public final class DriveCarService extends CarActivityService {
         CarSessionState.serviceBound = false;
         CarSessionState.carVisible = false;
         CarSessionState.lastCarMessage = "Car service stopped";
+        DiagnosticsStore.noteUnbound(this);
         super.onDestroy();
     }
 

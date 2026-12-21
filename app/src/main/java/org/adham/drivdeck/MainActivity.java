@@ -344,6 +344,14 @@ public final class MainActivity extends LocaleActivity {
         storageParams.topMargin = dp(12);
         content.addView(storage, storageParams);
 
+        Button diagnostics = UiKit.button(this, getString(R.string.diag_open),
+                UiKit.ButtonStyle.SECONDARY);
+        diagnostics.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, DiagnosticsActivity.class)));
+        LinearLayout.LayoutParams diagnosticsParams = UiKit.fullWidth(this);
+        diagnosticsParams.topMargin = dp(10);
+        content.addView(diagnostics, diagnosticsParams);
+
         Button playback = UiKit.button(this, getString(R.string.playback_open),
                 UiKit.ButtonStyle.SECONDARY);
         playback.setOnClickListener(v -> startActivity(
