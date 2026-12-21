@@ -815,12 +815,12 @@ public final class CarSceneView extends View {
 
     private void drawTreeRow(Canvas canvas, float base, float scale, float spacing,
                              float parallax, int salt) {
+        // The car faces left, so the tarmac and the verge both slide to the right.
         float shift = travel * parallax;
-        int first = (int) Math.floor(shift / spacing) - 1;
-        int across = (int) (STAGE_WIDTH / spacing) + 3;
-        for (int i = 0; i < across; i++) {
-            int index = first + i;
-            float x = index * spacing - shift;
+        int first = (int) Math.floor((-shift - 30f) / spacing);
+        int last = (int) Math.ceil((STAGE_WIDTH - shift + 30f) / spacing);
+        for (int index = first; index <= last; index++) {
+            float x = index * spacing + shift;
             if (x < -30 || x > STAGE_WIDTH + 30) {
                 continue;
             }
