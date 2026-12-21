@@ -1269,4 +1269,35 @@
     <string name="local_subtitles_languages_label">لغات الترجمة حسب الأولوية</string>
     <string name="local_subtitles_languages_hint">ar, en</string>
     <string name="local_subtitles_note">تُكتشف ملفات الترجمة المحفوظة بجوار الفيديو داخل المجلد المختار تلقائيًا. الاختيار التلقائي يتبع ترتيب اللغات أعلاه؛ اضغط طويلًا على فيديو لفرض ملف ترجمة معيّن أو إيقافها لذلك الفيديو.</string>
+    <string name="iptv_retry_download">إعادة محاولة التحميل</string>
+    <string name="iptv_cancel_download">إلغاء التحميل</string>
+    <string name="iptv_cancel_download_confirm">إلغاء تحميل %1$s؟ سيتم حذف الملف غير المكتمل.</string>
+    <string name="download_cancelled">تم إلغاء التحميل</string>
+    <string name="iptv_clear_downloads">مسح المنتهية</string>
+    <string name="download_clear_title">مسح التحميلات المنتهية</string>
+    <string name="download_clear_message">إزالة التحميلات المنتهية من هذه القائمة؟ الملفات المحمّلة تبقى على جهازك.</string>
+    <string name="download_cleared">تم مسح التحميلات المنتهية</string>
+    <string name="download_settings_title">إعدادات التحميل</string>
+    <string name="download_settings_concurrent_label">عدد التحميلات في نفس الوقت (1–5)</string>
+    <string name="download_settings_concurrent_hint">3</string>
+    <string name="download_settings_wifi">التحميل عبر Wi-Fi فقط</string>
+    <string name="download_settings_limit_label">حد المساحة بالميجابايت (0 = بدون حد)</string>
+    <string name="download_settings_limit_hint">0</string>
+    <string name="download_settings_notifications">إظهار إشعار عند انتهاء التحميل</string>
+    <string name="download_settings_note">المستخدم للتحميلات: %1$s · المساحة المتاحة: %2$s</string>
+    <string name="download_settings_limit_now">حد المساحة: %1$s</string>
+    <string name="download_settings_saved">تم حفظ إعدادات التحميل</string>
+    <string name="download_queued">في الانتظار</string>
+    <string name="download_waiting_wifi">بانتظار Wi-Fi</string>
+    <string name="download_waiting_storage_limit">في الانتظار: تم الوصول لحد المساحة</string>
+    <string name="download_progress">%1$d%% · %2$s / %3$s</string>
+    <string name="download_progress_unknown">تم تحميل %1$s</string>
+    <string name="download_eta">متبقي %1$s</string>
+    <string name="download_summary_active">%1$d قيد التحميل</string>
+    <string name="download_summary_queued">%1$d في الانتظار</string>
+    <string name="download_summary_offline">%1$s محفوظة بدون إنترنت</string>
+    <string name="download_summary_waiting_wifi">التحميلات الجديدة بانتظار Wi-Fi</string>
+    <string name="download_summary_waiting_storage">التحميلات الجديدة بانتظار المساحة: تم الوصول للحد</string>
+    <string name="download_low_storage_now">المساحة المتاحة منخفضة (%1$s). قد يفشل التحميل حتى يتم توفير مساحة.</string>
+    <string name="download_retry_unavailable">لا يمكن إعادة محاولة هذا التحميل لأن رابطه غير محفوظ. حمّله مرة أخرى.</string>
 </resources>

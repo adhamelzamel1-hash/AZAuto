@@ -2748,7 +2748,11 @@ public final class CarMediaBrowser {
                         break;
                     }
                     case DOWNLOADS:
-                        loaded.addAll(repository.loadDownloads());
+                        for (IptvRepository.DownloadItem download : repository.loadDownloads()) {
+                            if (download.downloadId >= 0L) {
+                                loaded.add(download);
+                            }
+                        }
                         break;
                     default:
                         break;

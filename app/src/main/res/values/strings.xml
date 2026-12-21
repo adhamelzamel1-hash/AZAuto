@@ -1299,4 +1299,35 @@
     <string name="local_subtitles_languages_label">Subtitle languages in order of preference</string>
     <string name="local_subtitles_languages_hint">ar, en</string>
     <string name="local_subtitles_note">Subtitles saved next to a video inside a chosen folder are detected automatically. Automatic choice follows the language order above; long-press a video to force a subtitle file or turn them off for that video.</string>
+    <string name="iptv_retry_download">Retry download</string>
+    <string name="iptv_cancel_download">Cancel download</string>
+    <string name="iptv_cancel_download_confirm">Cancel the download of %1$s? The unfinished file is removed.</string>
+    <string name="download_cancelled">Download cancelled</string>
+    <string name="iptv_clear_downloads">Clear finished</string>
+    <string name="download_clear_title">Clear finished downloads</string>
+    <string name="download_clear_message">Remove finished downloads from this list? Downloaded files stay on your device.</string>
+    <string name="download_cleared">Finished downloads cleared</string>
+    <string name="download_settings_title">Download settings</string>
+    <string name="download_settings_concurrent_label">Downloads at the same time (1–5)</string>
+    <string name="download_settings_concurrent_hint">3</string>
+    <string name="download_settings_wifi">Download over Wi-Fi only</string>
+    <string name="download_settings_limit_label">Storage limit in MB (0 = no limit)</string>
+    <string name="download_settings_limit_hint">0</string>
+    <string name="download_settings_notifications">Show a notification when a download finishes</string>
+    <string name="download_settings_note">Used by downloads: %1$s · Free space: %2$s</string>
+    <string name="download_settings_limit_now">Storage limit: %1$s</string>
+    <string name="download_settings_saved">Download settings saved</string>
+    <string name="download_queued">Queued</string>
+    <string name="download_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="download_waiting_storage_limit">Waiting: storage limit reached</string>
+    <string name="download_progress">%1$d%% · %2$s / %3$s</string>
+    <string name="download_progress_unknown">%1$s downloaded</string>
+    <string name="download_eta">%1$s left</string>
+    <string name="download_summary_active">%1$d active</string>
+    <string name="download_summary_queued">%1$d queued</string>
+    <string name="download_summary_offline">%1$s saved offline</string>
+    <string name="download_summary_waiting_wifi">New downloads wait for Wi-Fi</string>
+    <string name="download_summary_waiting_storage">New downloads wait: storage limit reached</string>
+    <string name="download_low_storage_now">Free space is low (%1$s). Downloads may fail until space is freed.</string>
+    <string name="download_retry_unavailable">This download cannot be retried because its link is not saved. Download it again.</string>
 </resources>

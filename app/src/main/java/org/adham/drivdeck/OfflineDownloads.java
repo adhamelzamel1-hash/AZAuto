@@ -8,6 +8,7 @@ import android.os.Environment;
 
 import java.io.File;
 import java.net.URI;
+import java.util.List;
 import java.util.Locale;
 
 public final class OfflineDownloads {
@@ -32,15 +33,112 @@ public final class OfflineDownloads {
         }
     }
 
+    static final long PENDING_ID = -1L;
+    static final long FAILED_ID = -2L;
+
+    private static final class Prepared {
+        final File destination;
+        final String mimeType;
+
+        Prepared(File destination, String mimeType) {
+            this.destination = destination;
+            this.mimeType = mimeType;
+        }
+    }
+
     private OfflineDownloads() {
+    }
+
+    /**
+     * Validates the request and returns a task that waits in the app queue (downloadId -1).
+     * {@link DownloadQueue} decides when it is handed to the system download service.
+     */
+    public static IptvRepository.DownloadItem createPending(Context context,
+                                                            IptvParser.Channel channel,
+                                                            IptvSource source) throws Exception {
+        Prepared prepared = prepare(context, channel, source);
+        return new IptvRepository.DownloadItem(PENDING_ID, source.id, channel.id, channel.name,
+                channel.group, prepared.destination.getAbsolutePath(), prepared.mimeType,
+                channel.uri, System.currentTimeMillis());
+    }
+
+    /** Starts a queued task in the system download service. */
+    public static IptvRepository.DownloadItem startTask(Context context,
+                                                        IptvRepository.DownloadItem task,
+                                                        boolean wifiOnly,
+                                                        boolean notify) throws Exception {
+        String extension = extension(task.url);
+        if (extension == null) {
+            throw new IllegalArgumentException(
+                    "Only direct MP4, MKV, and WebM files can be downloaded");
+        }
+        if (!urlAllowed(context, task.url, task.sourceId)) {
+            throw new IllegalArgumentException("This download URL is not allowed for the source");
+        }
+        File destination = new File(task.filePath);
+        File directory = destination.getParentFile();
+        if (directory == null) {
+            throw new IllegalStateException("External storage is unavailable");
+        }
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw new IllegalStateException("Could not create the download folder");
+        }
+        DownloadManager manager = (DownloadManager) context.getSystemService(
+                Context.DOWNLOAD_SERVICE);
+        if (manager == null) {
+            throw new IllegalStateException("Download service is unavailable");
+        }
+        String mime = task.mimeType == null || task.mimeType.isEmpty()
+                ? mimeType(extension) : task.mimeType;
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(task.url));
+        request.setTitle(task.title);
+        request.setDescription(task.subtitle);
+        request.setMimeType(mime);
+        request.setNotificationVisibility(notify
+                ? DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                : DownloadManager.Request.VISIBILITY_HIDDEN);
+        request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_MOVIES,
+                destination.getName());
+        request.setAllowedOverMetered(!wifiOnly);
+        request.setAllowedOverRoaming(false);
+        long id = manager.enqueue(request);
+        return new IptvRepository.DownloadItem(id, task.sourceId, task.mediaId, task.title,
+                task.subtitle, task.filePath, mime, task.url,
+                task.queuedAt > 0L ? task.queuedAt : System.currentTimeMillis());
     }
 
     public static IptvRepository.DownloadItem enqueue(Context context,
                                                        IptvParser.Channel channel,
                                                        IptvSource source) throws Exception {
+        Prepared prepared = prepare(context, channel, source);
+        String extension = extension(channel.uri);
+        DownloadManager manager = (DownloadManager) context.getSystemService(
+                Context.DOWNLOAD_SERVICE);
+        if (manager == null) {
+            throw new IllegalStateException("Download service is unavailable");
+        }
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(channel.uri));
+        request.setTitle(channel.name);
+        request.setDescription(channel.group);
+        request.setMimeType(prepared.mimeType);
+        request.setNotificationVisibility(
+                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_MOVIES,
+                prepared.destination.getName());
+        request.setAllowedOverMetered(true);
+        request.setAllowedOverRoaming(false);
+        long id = manager.enqueue(request);
+        return new IptvRepository.DownloadItem(id, source.id, channel.id, channel.name,
+                channel.group, prepared.destination.getAbsolutePath(), prepared.mimeType,
+                channel.uri, System.currentTimeMillis());
+    }
+
+    private static Prepared prepare(Context context, IptvParser.Channel channel,
+                                    IptvSource source) throws Exception {
         String extension = extension(channel.uri);
         if (extension == null) {
-            throw new IllegalArgumentException("Only direct MP4, MKV, and WebM files can be downloaded");
+            throw new IllegalArgumentException(
+                    "Only direct MP4, MKV, and WebM files can be downloaded");
         }
         URI uri = URI.create(channel.uri);
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
@@ -57,25 +155,58 @@ public final class OfflineDownloads {
         String filename = safeName(channel.name) + "-" + Integer.toHexString(channel.id.hashCode())
                 + "." + extension;
         File destination = new File(directory, filename);
-        DownloadManager manager = (DownloadManager) context.getSystemService(
-                Context.DOWNLOAD_SERVICE);
-        if (manager == null) {
-            throw new IllegalStateException("Download service is unavailable");
+        return new Prepared(destination, mimeType(extension));
+    }
+
+    private static boolean urlAllowed(Context context, String url, String sourceId) {
+        try {
+            URI uri = URI.create(url);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+            if (scheme.equals("https")) {
+                return true;
+            }
+            if (!scheme.equals("http")) {
+                return false;
+            }
+            List<IptvSource> sources = new IptvRepository(context).load();
+            for (IptvSource source : sources) {
+                if (source.id.equals(sourceId)) {
+                    return source.allowHttp;
+                }
+            }
+        } catch (Exception ignored) {
         }
-        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(channel.uri));
-        request.setTitle(channel.name);
-        request.setDescription(channel.group);
-        request.setMimeType(mimeType(extension));
-        request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_MOVIES, filename);
-        request.setAllowedOverMetered(true);
-        request.setAllowedOverRoaming(false);
-        long id = manager.enqueue(request);
-        return new IptvRepository.DownloadItem(id, source.id, channel.id, channel.name,
-                channel.group, destination.getAbsolutePath(), mimeType(extension));
+        return false;
+    }
+
+    /** Stable list id for a download task, kept the same while a queued task starts. */
+    static String channelId(IptvRepository.DownloadItem item) {
+        if (item.queuedAt > 0L) {
+            return "dl-" + item.queuedAt + "-" + item.mediaId;
+        }
+        return Long.toString(item.downloadId);
+    }
+
+    static String taskKey(IptvRepository.DownloadItem item) {
+        if (item.queuedAt > 0L) {
+            return "q:" + item.queuedAt + ":" + item.mediaId;
+        }
+        return "id:" + item.downloadId;
+    }
+
+    static boolean sameTask(IptvRepository.DownloadItem first,
+                            IptvRepository.DownloadItem second) {
+        return first != null && second != null
+                && taskKey(first).equals(taskKey(second));
     }
 
     public static State query(Context context, IptvRepository.DownloadItem item) {
+        if (item.downloadId == FAILED_ID) {
+            return new State(Status.FAILED, 0, 0);
+        }
+        if (item.downloadId < 0L) {
+            return new State(Status.QUEUED, 0, 0);
+        }
         DownloadManager manager = (DownloadManager) context.getSystemService(
                 Context.DOWNLOAD_SERVICE);
         if (manager == null) {
@@ -112,6 +243,9 @@ public final class OfflineDownloads {
         } catch (Exception ignored) {
             return new State(Status.FAILED, 0, 0);
         }
+        if (item.downloadId < 0L) {
+            return new State(Status.QUEUED, 0, 0);
+        }
         return new File(item.filePath).exists() ? new State(Status.COMPLETE, 0, 0)
                 : new State(Status.MISSING, 0, 0);
     }
@@ -119,7 +253,7 @@ public final class OfflineDownloads {
     public static void delete(Context context, IptvRepository.DownloadItem item) {
         DownloadManager manager = (DownloadManager) context.getSystemService(
                 Context.DOWNLOAD_SERVICE);
-        if (manager != null) {
+        if (manager != null && item.downloadId >= 0L) {
             manager.remove(item.downloadId);
         }
         File file = new File(item.filePath);

@@ -38,9 +38,12 @@ import java.net.UnknownHostException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
@@ -58,6 +61,17 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Map<String, long[]> downloadRateSamples = new HashMap<>();
+    private volatile String downloadsSummary = "";
+    private final Runnable downloadsTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (mode != Mode.DOWNLOADS) {
+                return;
+            }
+            refreshDownloads();
+        }
+    };
     private final List<IptvSource> sources = new ArrayList<>();
     private final List<IptvParser.Channel> allChannels = new ArrayList<>();
     private final List<IptvParser.Channel> organizedChannels = new ArrayList<>();
@@ -100,6 +114,12 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
     private Button favouriteButton;
     private Button downloadSelectedButton;
     private Button deleteDownloadButton;
+    private Button retryDownloadButton;
+    private Button cancelDownloadButton;
+    private Button downloadSettingsButton;
+    private Button clearDownloadsButton;
+    private LinearLayout downloadActionRow;
+    private LinearLayout downloadManageRow;
     private Button backToSeriesButton;
     private String editingId;
     private boolean loadingForm;
@@ -405,6 +425,30 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         deleteDownloadButton.setOnClickListener(v -> deleteSelectedDownload());
         deleteDownloadButton.setVisibility(View.GONE);
         browserCard.addView(deleteDownloadButton, UiKit.fullWidth(this, 46));
+
+        downloadActionRow = UiKit.row(this);
+        retryDownloadButton = UiKit.button(this, getString(R.string.iptv_retry_download),
+                UiKit.ButtonStyle.SECONDARY);
+        retryDownloadButton.setOnClickListener(v -> retrySelectedDownload());
+        cancelDownloadButton = UiKit.button(this, getString(R.string.iptv_cancel_download),
+                UiKit.ButtonStyle.DANGER);
+        cancelDownloadButton.setOnClickListener(v -> cancelSelectedDownload());
+        downloadActionRow.addView(retryDownloadButton, UiKit.weighted(this));
+        downloadActionRow.addView(cancelDownloadButton, UiKit.weighted(this));
+        downloadActionRow.setVisibility(View.GONE);
+        browserCard.addView(downloadActionRow, UiKit.fullWidth(this));
+
+        downloadManageRow = UiKit.row(this);
+        downloadSettingsButton = UiKit.button(this,
+                getString(R.string.download_settings_title), UiKit.ButtonStyle.SECONDARY);
+        downloadSettingsButton.setOnClickListener(v -> showDownloadSettings());
+        clearDownloadsButton = UiKit.button(this, getString(R.string.iptv_clear_downloads),
+                UiKit.ButtonStyle.SECONDARY);
+        clearDownloadsButton.setOnClickListener(v -> confirmClearFinished());
+        downloadManageRow.addView(downloadSettingsButton, UiKit.weighted(this));
+        downloadManageRow.addView(clearDownloadsButton, UiKit.weighted(this));
+        downloadManageRow.setVisibility(View.GONE);
+        browserCard.addView(downloadManageRow, UiKit.fullWidth(this));
 
         channelAdapter = new ArrayAdapter<IptvParser.Channel>(this, 0, visibleChannels) {
             @Override
@@ -892,17 +936,12 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         int generation = ++libraryGeneration;
         backToSeriesButton.setVisibility(android.view.View.GONE);
         status.setText(R.string.iptv_loading_downloads);
+        handler.removeCallbacks(downloadsTicker);
         executor.execute(() -> {
             try {
-                List<IptvRepository.DownloadItem> loaded = repository.loadDownloads();
-                List<IptvParser.Channel> channels = new ArrayList<>();
-                for (IptvRepository.DownloadItem download : loaded) {
-                    OfflineDownloads.State state = OfflineDownloads.query(this, download);
-                    String uri = state.status == OfflineDownloads.Status.COMPLETE
-                            ? Uri.fromFile(new File(download.filePath)).toString() : "";
-                    channels.add(new IptvParser.Channel(Long.toString(download.downloadId),
-                            download.title, downloadStatusText(state), "", uri, ""));
-                }
+                downloadRateSamples.clear();
+                List<IptvRepository.DownloadItem> loaded = DownloadQueue.pump(this);
+                List<IptvParser.Channel> channels = buildDownloadChannels(loaded);
                 handler.post(() -> {
                     if (generation != libraryGeneration || mode != Mode.DOWNLOADS) {
                         return;
@@ -910,13 +949,228 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                     downloads.clear();
                     downloads.addAll(loaded);
                     showChannels(channels, R.string.iptv_downloads_loaded);
+                    status.setText(downloadsSummary.isEmpty()
+                            ? getString(R.string.iptv_downloads_loaded, loaded.size())
+                            : downloadsSummary);
                     setCategories(new ArrayList<>(), R.string.iptv_all_downloads, false);
+                    scheduleDownloadsTick(generation);
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_load_failed,
                         safeError(e))));
             }
         });
+    }
+
+    private void scheduleDownloadsTick(int generation) {
+        handler.removeCallbacks(downloadsTicker);
+        handler.postDelayed(() -> {
+            if (generation == libraryGeneration && mode == Mode.DOWNLOADS) {
+                refreshDownloads();
+            }
+        }, 1000L);
+    }
+
+    private void refreshDownloads() {
+        if (mode != Mode.DOWNLOADS) {
+            return;
+        }
+        int generation = libraryGeneration;
+        executor.execute(() -> {
+            if (generation != libraryGeneration || mode != Mode.DOWNLOADS) {
+                return;
+            }
+            try {
+                List<IptvRepository.DownloadItem> loaded = DownloadQueue.pump(this);
+                List<IptvParser.Channel> channels = buildDownloadChannels(loaded);
+                handler.post(() -> {
+                    if (generation != libraryGeneration || mode != Mode.DOWNLOADS) {
+                        return;
+                    }
+                    applyDownloadsUpdate(loaded, channels);
+                    scheduleDownloadsTick(generation);
+                });
+            } catch (Exception e) {
+                handler.post(() -> {
+                    if (generation == libraryGeneration && mode == Mode.DOWNLOADS) {
+                        scheduleDownloadsTick(generation);
+                    }
+                });
+            }
+        });
+    }
+
+    private List<IptvParser.Channel> buildDownloadChannels(
+            List<IptvRepository.DownloadItem> loaded) {
+        boolean wifiOnly = DownloadQueue.wifiOnly(this);
+        long used = DownloadQueue.usedMediaBytes(this);
+        int limitMb = DownloadQueue.storageLimitMb(this);
+        String hold = DownloadQueue.holdReason(wifiOnly, DownloadQueue.isUnmetered(this), used,
+                limitMb);
+        long now = System.currentTimeMillis();
+        int active = 0;
+        int waiting = 0;
+        int failed = 0;
+        long offlineBytes = 0L;
+        List<IptvParser.Channel> channels = new ArrayList<>();
+        Set<String> liveKeys = new HashSet<>();
+        for (IptvRepository.DownloadItem download : loaded) {
+            String key = OfflineDownloads.taskKey(download);
+            liveKeys.add(key);
+            OfflineDownloads.State state = OfflineDownloads.query(this, download);
+            switch (state.status) {
+                case RUNNING:
+                case PAUSED:
+                    active++;
+                    break;
+                case QUEUED:
+                    waiting++;
+                    break;
+                case FAILED:
+                    failed++;
+                    break;
+                case COMPLETE:
+                    offlineBytes += new File(download.filePath).length();
+                    break;
+                default:
+                    break;
+            }
+            String detail = downloadStatusText(download, state, hold, now, key);
+            String uri = state.status == OfflineDownloads.Status.COMPLETE
+                    ? Uri.fromFile(new File(download.filePath)).toString() : "";
+            channels.add(new IptvParser.Channel(OfflineDownloads.channelId(download),
+                    download.title, detail, "", uri, ""));
+        }
+        downloadRateSamples.keySet().retainAll(liveKeys);
+        List<String> parts = new ArrayList<>();
+        if (active > 0) {
+            parts.add(getString(R.string.download_summary_active, active));
+        }
+        if (waiting > 0) {
+            parts.add(getString(R.string.download_summary_queued, waiting));
+        }
+        if (offlineBytes > 0L) {
+            parts.add(getString(R.string.download_summary_offline,
+                    DownloadPolicy.formatBytes(offlineBytes)));
+        }
+        if (waiting > 0 && DownloadQueue.HOLD_WIFI.equals(hold)) {
+            parts.add(getString(R.string.download_summary_waiting_wifi));
+        }
+        if (waiting > 0 && DownloadQueue.HOLD_STORAGE_LIMIT.equals(hold)) {
+            parts.add(getString(R.string.download_summary_waiting_storage));
+        }
+        long free = DownloadQueue.freeBytes(this);
+        if (free > 0L && DownloadPolicy.lowStorage(free)) {
+            parts.add(getString(R.string.download_low_storage_now,
+                    DownloadPolicy.formatBytes(free)));
+        }
+        StringBuilder summary = new StringBuilder();
+        for (String part : parts) {
+            if (summary.length() > 0) {
+                summary.append(" · ");
+            }
+            summary.append(part);
+        }
+        downloadsSummary = summary.toString();
+        return channels;
+    }
+
+    private String downloadStatusText(IptvRepository.DownloadItem item,
+                                      OfflineDownloads.State state, String hold, long now,
+                                      String key) {
+        switch (state.status) {
+            case QUEUED:
+                if (DownloadQueue.HOLD_WIFI.equals(hold)) {
+                    return getString(R.string.download_waiting_wifi);
+                }
+                if (DownloadQueue.HOLD_STORAGE_LIMIT.equals(hold)) {
+                    return getString(R.string.download_waiting_storage_limit);
+                }
+                return getString(R.string.download_queued);
+            case RUNNING: {
+                long speed = sampleSpeed(key, state.downloadedBytes, now);
+                String progress = state.totalBytes > 0L
+                        ? getString(R.string.download_progress,
+                                DownloadPolicy.progressPercent(state.downloadedBytes,
+                                        state.totalBytes),
+                                DownloadPolicy.formatBytes(state.downloadedBytes),
+                                DownloadPolicy.formatBytes(state.totalBytes))
+                        : getString(R.string.download_progress_unknown,
+                                DownloadPolicy.formatBytes(state.downloadedBytes));
+                String text = getString(R.string.iptv_download_running) + " · " + progress;
+                if (speed > 0L) {
+                    text += " · " + DownloadPolicy.formatSpeed(speed);
+                    long eta = DownloadPolicy.etaSeconds(state.totalBytes,
+                            state.downloadedBytes, speed);
+                    if (eta >= 0L) {
+                        text += " · " + getString(R.string.download_eta,
+                                DownloadPolicy.formatEta(eta));
+                    }
+                }
+                return text;
+            }
+            case PAUSED: {
+                downloadRateSamples.remove(key);
+                String text = getString(R.string.iptv_download_paused);
+                if (state.totalBytes > 0L && state.downloadedBytes > 0L) {
+                    text += " · " + DownloadPolicy.progressPercent(state.downloadedBytes,
+                            state.totalBytes) + "%";
+                }
+                return text;
+            }
+            case COMPLETE: {
+                downloadRateSamples.remove(key);
+                long size = new File(item.filePath).length();
+                return size > 0L
+                        ? getString(R.string.iptv_download_complete) + " · "
+                                + DownloadPolicy.formatBytes(size)
+                        : getString(R.string.iptv_download_complete);
+            }
+            case MISSING:
+                downloadRateSamples.remove(key);
+                return getString(R.string.iptv_download_missing);
+            case FAILED:
+            default:
+                downloadRateSamples.remove(key);
+                return getString(R.string.iptv_download_failed_status);
+        }
+    }
+
+    private long sampleSpeed(String key, long downloaded, long now) {
+        long[] previous = downloadRateSamples.get(key);
+        downloadRateSamples.put(key, new long[]{downloaded, now});
+        if (previous == null) {
+            return 0L;
+        }
+        return DownloadPolicy.speedBytesPerSecond(downloaded, previous[0], now - previous[1]);
+    }
+
+    private void applyDownloadsUpdate(List<IptvRepository.DownloadItem> loaded,
+                                      List<IptvParser.Channel> channels) {
+        String previousId = selectedChannel != null ? selectedChannel.id : null;
+        int previousTop = channelList.getFirstVisiblePosition();
+        downloads.clear();
+        downloads.addAll(loaded);
+        allChannels.clear();
+        allChannels.addAll(channels);
+        rebuildOrganizedChannels();
+        applyFilter();
+        if (previousId != null) {
+            for (int i = 0; i < visibleChannels.size(); i++) {
+                IptvParser.Channel channel = visibleChannels.get(i);
+                if (channel.id.equals(previousId)) {
+                    selectedChannel = channel;
+                    selectedDownload = findDownload(channel);
+                    channelList.setItemChecked(i, true);
+                    break;
+                }
+            }
+        }
+        channelList.setSelectionFromTop(previousTop, 0);
+        status.setText(downloadsSummary.isEmpty()
+                ? getString(R.string.iptv_downloads_loaded, loaded.size())
+                : downloadsSummary);
+        updateSelectionViews();
     }
 
     private void loadLibrary(IptvSource source, String categoryId, boolean includeCategories) {
@@ -1649,15 +1903,13 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         status.setText(R.string.iptv_starting_download);
         executor.execute(() -> {
             try {
-                IptvRepository.DownloadItem created = OfflineDownloads.enqueue(
+                List<IptvRepository.DownloadItem> updated = DownloadQueue.add(
                         this, channel, source);
-                List<IptvRepository.DownloadItem> updated = repository.loadDownloads();
-                updated.add(created);
-                repository.saveDownloads(updated);
                 handler.post(() -> {
                     downloads.clear();
                     downloads.addAll(updated);
                     status.setText(R.string.iptv_download_started);
+                    updateSelectionViews();
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_download_failed,
@@ -1677,12 +1929,13 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 .setMessage(getString(R.string.iptv_delete_download_confirm, download.title))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> executor.execute(() -> {
-                    OfflineDownloads.delete(this, download);
                     try {
                         List<IptvRepository.DownloadItem> updated = repository.loadDownloads();
                         List<IptvRepository.DownloadItem> kept = new ArrayList<>();
                         for (IptvRepository.DownloadItem item : updated) {
-                            if (item.downloadId != download.downloadId) {
+                            if (OfflineDownloads.sameTask(item, download)) {
+                                OfflineDownloads.delete(this, item);
+                            } else {
                                 kept.add(item);
                             }
                         }
@@ -1735,27 +1988,168 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
 
     private IptvRepository.DownloadItem findDownload(IptvParser.Channel channel) {
         for (IptvRepository.DownloadItem download : downloads) {
-            if (Long.toString(download.downloadId).equals(channel.id)) {
+            if (OfflineDownloads.channelId(download).equals(channel.id)) {
                 return download;
             }
         }
         return null;
     }
 
-    private String downloadStatusText(OfflineDownloads.State state) {
-        switch (state.status) {
-            case RUNNING:
-                return getString(R.string.iptv_download_running);
-            case PAUSED:
-            case QUEUED:
-                return getString(R.string.iptv_download_paused);
-            case COMPLETE:
-                return getString(R.string.iptv_download_complete);
-            case MISSING:
-                return getString(R.string.iptv_download_missing);
-            case FAILED:
-            default:
-                return getString(R.string.iptv_download_failed_status);
+    private void retrySelectedDownload() {
+        if (selectedDownload == null) {
+            status.setText(R.string.iptv_select_item);
+            return;
+        }
+        IptvRepository.DownloadItem download = selectedDownload;
+        if (OfflineDownloads.extension(download.url) == null) {
+            status.setText(R.string.download_retry_unavailable);
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                downloadRateSamples.remove(OfflineDownloads.taskKey(download));
+                List<IptvRepository.DownloadItem> updated = DownloadQueue.retry(this, download);
+                List<IptvParser.Channel> channels = buildDownloadChannels(updated);
+                handler.post(() -> {
+                    if (mode != Mode.DOWNLOADS) {
+                        return;
+                    }
+                    applyDownloadsUpdate(updated, channels);
+                    status.setText(R.string.iptv_download_started);
+                });
+            } catch (Exception e) {
+                handler.post(() -> status.setText(getString(R.string.iptv_download_failed,
+                        safeError(e))));
+            }
+        });
+    }
+
+    private void cancelSelectedDownload() {
+        if (selectedDownload == null) {
+            status.setText(R.string.iptv_select_item);
+            return;
+        }
+        IptvRepository.DownloadItem download = selectedDownload;
+        UiKit.dialog(this)
+                .setTitle(R.string.iptv_cancel_download)
+                .setMessage(getString(R.string.iptv_cancel_download_confirm, download.title))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> executor.execute(() -> {
+                    try {
+                        downloadRateSamples.remove(OfflineDownloads.taskKey(download));
+                        List<IptvRepository.DownloadItem> updated = DownloadQueue.cancel(
+                                this, download);
+                        List<IptvParser.Channel> channels = buildDownloadChannels(updated);
+                        handler.post(() -> {
+                            if (mode != Mode.DOWNLOADS) {
+                                return;
+                            }
+                            applyDownloadsUpdate(updated, channels);
+                            status.setText(R.string.download_cancelled);
+                        });
+                    } catch (Exception e) {
+                        handler.post(() -> status.setText(R.string.iptv_save_failed));
+                    }
+                }))
+                .show();
+    }
+
+    private void confirmClearFinished() {
+        UiKit.dialog(this)
+                .setTitle(R.string.download_clear_title)
+                .setMessage(R.string.download_clear_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> executor.execute(() -> {
+                    try {
+                        List<IptvRepository.DownloadItem> kept = DownloadQueue.clearFinished(this);
+                        List<IptvParser.Channel> channels = buildDownloadChannels(kept);
+                        handler.post(() -> {
+                            if (mode != Mode.DOWNLOADS) {
+                                return;
+                            }
+                            applyDownloadsUpdate(kept, channels);
+                            status.setText(R.string.download_cleared);
+                        });
+                    } catch (Exception e) {
+                        handler.post(() -> status.setText(R.string.iptv_save_failed));
+                    }
+                }))
+                .show();
+    }
+
+    private void showDownloadSettings() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+
+        TextView concurrentLabel = UiKit.muted(this,
+                getString(R.string.download_settings_concurrent_label));
+        box.addView(concurrentLabel, UiKit.fullWidth(this));
+        EditText concurrentInput = UiKit.input(this,
+                getString(R.string.download_settings_concurrent_hint), false);
+        concurrentInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        concurrentInput.setText(Integer.toString(DownloadQueue.maxConcurrent(this)));
+        box.addView(concurrentInput, UiKit.fullWidth(this));
+
+        CheckBox wifiOnly = UiKit.checkBox(this, getString(R.string.download_settings_wifi));
+        wifiOnly.setChecked(DownloadQueue.wifiOnly(this));
+        box.addView(wifiOnly, UiKit.fullWidth(this));
+
+        TextView limitLabel = UiKit.muted(this,
+                getString(R.string.download_settings_limit_label));
+        limitLabel.setPadding(0, dp(8), 0, dp(4));
+        box.addView(limitLabel, UiKit.fullWidth(this));
+        EditText limitInput = UiKit.input(this,
+                getString(R.string.download_settings_limit_hint), false);
+        limitInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        limitInput.setText(Integer.toString(DownloadQueue.storageLimitMb(this)));
+        box.addView(limitInput, UiKit.fullWidth(this));
+
+        CheckBox notifyInput = UiKit.checkBox(this,
+                getString(R.string.download_settings_notifications));
+        notifyInput.setChecked(DownloadQueue.notifications(this));
+        box.addView(notifyInput, UiKit.fullWidth(this));
+
+        long used = DownloadQueue.usedMediaBytes(this);
+        long free = DownloadQueue.freeBytes(this);
+        StringBuilder noteText = new StringBuilder(getString(R.string.download_settings_note,
+                DownloadPolicy.formatBytes(used), DownloadPolicy.formatBytes(free)));
+        int limitMb = DownloadQueue.storageLimitMb(this);
+        if (limitMb > 0) {
+            noteText.append("\n").append(getString(R.string.download_settings_limit_now,
+                    DownloadPolicy.formatBytes(DownloadPolicy.limitBytes(limitMb))));
+        }
+        if (free > 0L && DownloadPolicy.lowStorage(free)) {
+            noteText.append("\n").append(getString(R.string.download_low_storage_now,
+                    DownloadPolicy.formatBytes(free)));
+        }
+        TextView note = UiKit.muted(this, noteText.toString());
+        note.setPadding(0, dp(8), 0, 0);
+        box.addView(note, UiKit.fullWidth(this));
+
+        UiKit.dialog(this)
+                .setTitle(R.string.download_settings_title)
+                .setView(box)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    int concurrent = parseInputInt(concurrentInput.getText().toString(),
+                            DownloadPolicy.DEFAULT_CONCURRENT);
+                    int limit = Math.max(0, parseInputInt(limitInput.getText().toString(), 0));
+                    DownloadQueue.setMaxConcurrent(this, concurrent);
+                    DownloadQueue.setWifiOnly(this, wifiOnly.isChecked());
+                    DownloadQueue.setStorageLimitMb(this, limit);
+                    DownloadQueue.setNotifications(this, notifyInput.isChecked());
+                    status.setText(R.string.download_settings_saved);
+                    loadDownloads();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private static int parseInputInt(String value, int fallback) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (Exception e) {
+            return fallback;
         }
     }
 
@@ -1769,6 +2163,8 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             UiKit.setEnabled(favouriteButton, false);
             downloadSelectedButton.setVisibility(android.view.View.GONE);
             deleteDownloadButton.setVisibility(android.view.View.GONE);
+            downloadActionRow.setVisibility(android.view.View.GONE);
+            downloadManageRow.setVisibility(android.view.View.GONE);
             updateOrganizeButtons();
             updateEpgViews();
             return;
@@ -1780,6 +2176,8 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                     : android.view.View.VISIBLE);
             downloadSelectedButton.setVisibility(android.view.View.GONE);
             deleteDownloadButton.setVisibility(android.view.View.GONE);
+            downloadActionRow.setVisibility(android.view.View.GONE);
+            updateDownloadManageRow(downloadsMode);
             UiKit.setEnabled(playSelectedButton, false);
             UiKit.setEnabled(favouriteButton, false);
             updateOrganizeButtons();
@@ -1811,8 +2209,50 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 : android.view.View.GONE);
         deleteDownloadButton.setVisibility(downloadsMode && selectedDownload != null
                 ? android.view.View.VISIBLE : android.view.View.GONE);
+        boolean retryVisible = false;
+        boolean cancelVisible = false;
+        if (downloadsMode && selectedDownload != null) {
+            OfflineDownloads.State selectedState = OfflineDownloads.query(this, selectedDownload);
+            retryVisible = selectedState.status == OfflineDownloads.Status.FAILED
+                    || selectedState.status == OfflineDownloads.Status.MISSING;
+            cancelVisible = selectedState.status == OfflineDownloads.Status.QUEUED
+                    || selectedState.status == OfflineDownloads.Status.RUNNING
+                    || selectedState.status == OfflineDownloads.Status.PAUSED;
+            if (retryVisible && OfflineDownloads.extension(selectedDownload.url) == null) {
+                retryVisible = false;
+            }
+        }
+        retryDownloadButton.setVisibility(retryVisible ? android.view.View.VISIBLE
+                : android.view.View.GONE);
+        cancelDownloadButton.setVisibility(cancelVisible ? android.view.View.VISIBLE
+                : android.view.View.GONE);
+        downloadActionRow.setVisibility(retryVisible || cancelVisible
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+        updateDownloadManageRow(downloadsMode);
         updateOrganizeButtons();
         updateEpgViews();
+    }
+
+    private void updateDownloadManageRow(boolean downloadsMode) {
+        if (downloadManageRow == null) {
+            return;
+        }
+        downloadManageRow.setVisibility(downloadsMode ? android.view.View.VISIBLE
+                : android.view.View.GONE);
+        boolean hasFinished = false;
+        if (downloadsMode) {
+            for (IptvRepository.DownloadItem item : downloads) {
+                OfflineDownloads.State state = OfflineDownloads.query(this, item);
+                if (state.status == OfflineDownloads.Status.COMPLETE
+                        || state.status == OfflineDownloads.Status.MISSING
+                        || state.status == OfflineDownloads.Status.FAILED) {
+                    hasFinished = true;
+                    break;
+                }
+            }
+        }
+        clearDownloadsButton.setVisibility(downloadsMode && hasFinished
+                ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     private void clearSelection() {

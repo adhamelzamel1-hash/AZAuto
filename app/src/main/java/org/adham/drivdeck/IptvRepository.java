@@ -148,9 +148,19 @@ public final class IptvRepository {
         public final String subtitle;
         public final String filePath;
         public final String mimeType;
+        /** Stream address for queued or retryable tasks; empty for older download records. */
+        public final String url;
+        /** When the task entered the app queue; 0 for older download records. */
+        public final long queuedAt;
 
         public DownloadItem(long downloadId, String sourceId, String mediaId, String title,
                             String subtitle, String filePath, String mimeType) {
+            this(downloadId, sourceId, mediaId, title, subtitle, filePath, mimeType, "", 0L);
+        }
+
+        public DownloadItem(long downloadId, String sourceId, String mediaId, String title,
+                            String subtitle, String filePath, String mimeType,
+                            String url, long queuedAt) {
             this.downloadId = downloadId;
             this.sourceId = sourceId;
             this.mediaId = mediaId;
@@ -158,10 +168,12 @@ public final class IptvRepository {
             this.subtitle = subtitle;
             this.filePath = filePath;
             this.mimeType = mimeType;
+            this.url = url == null ? "" : url;
+            this.queuedAt = queuedAt;
         }
 
         public JSONObject toJson() throws JSONException {
-            return new JSONObject()
+            JSONObject json = new JSONObject()
                     .put("downloadId", downloadId)
                     .put("sourceId", sourceId)
                     .put("mediaId", mediaId)
@@ -169,13 +181,21 @@ public final class IptvRepository {
                     .put("subtitle", subtitle)
                     .put("filePath", filePath)
                     .put("mimeType", mimeType);
+            if (!url.isEmpty()) {
+                json.put("url", url);
+            }
+            if (queuedAt > 0L) {
+                json.put("queuedAt", queuedAt);
+            }
+            return json;
         }
 
         public static DownloadItem fromJson(JSONObject json) throws JSONException {
             return new DownloadItem(json.getLong("downloadId"), json.getString("sourceId"),
                     json.getString("mediaId"), json.getString("title"),
                     json.getString("subtitle"), json.getString("filePath"),
-                    json.getString("mimeType"));
+                    json.getString("mimeType"), json.optString("url", ""),
+                    json.optLong("queuedAt", 0L));
         }
     }
 

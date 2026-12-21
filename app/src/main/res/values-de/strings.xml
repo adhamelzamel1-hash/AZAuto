@@ -1269,4 +1269,35 @@
     <string name="local_subtitles_languages_label">Untertitelsprachen nach Priorität</string>
     <string name="local_subtitles_languages_hint">ar, en</string>
     <string name="local_subtitles_note">Untertiteldateien neben einem Video im gewählten Ordner werden automatisch erkannt. Die automatische Wahl folgt der Sprachreihenfolge oben; halte ein Video gedrückt, um eine Untertiteldatei festzulegen oder sie für dieses Video auszuschalten.</string>
+    <string name="iptv_retry_download">Download erneut versuchen</string>
+    <string name="iptv_cancel_download">Download abbrechen</string>
+    <string name="iptv_cancel_download_confirm">Download von %1$s abbrechen? Die unfertige Datei wird entfernt.</string>
+    <string name="download_cancelled">Download abgebrochen</string>
+    <string name="iptv_clear_downloads">Abgeschlossene leeren</string>
+    <string name="download_clear_title">Abgeschlossene Downloads leeren</string>
+    <string name="download_clear_message">Abgeschlossene Downloads aus dieser Liste entfernen? Heruntergeladene Dateien bleiben auf dem Gerät.</string>
+    <string name="download_cleared">Abgeschlossene Downloads geleert</string>
+    <string name="download_settings_title">Download-Einstellungen</string>
+    <string name="download_settings_concurrent_label">Gleichzeitige Downloads (1–5)</string>
+    <string name="download_settings_concurrent_hint">3</string>
+    <string name="download_settings_wifi">Nur über WLAN herunterladen</string>
+    <string name="download_settings_limit_label">Speicherlimit in MB (0 = kein Limit)</string>
+    <string name="download_settings_limit_hint">0</string>
+    <string name="download_settings_notifications">Benachrichtigung anzeigen, wenn ein Download fertig ist</string>
+    <string name="download_settings_note">Von Downloads belegt: %1$s · Freier Speicher: %2$s</string>
+    <string name="download_settings_limit_now">Speicherlimit: %1$s</string>
+    <string name="download_settings_saved">Download-Einstellungen gespeichert</string>
+    <string name="download_queued">In Warteschlange</string>
+    <string name="download_waiting_wifi">Wartet auf WLAN</string>
+    <string name="download_waiting_storage_limit">Wartet: Speicherlimit erreicht</string>
+    <string name="download_progress">%1$d%% · %2$s / %3$s</string>
+    <string name="download_progress_unknown">%1$s heruntergeladen</string>
+    <string name="download_eta">noch %1$s</string>
+    <string name="download_summary_active">%1$d aktiv</string>
+    <string name="download_summary_queued">%1$d in Warteschlange</string>
+    <string name="download_summary_offline">%1$s offline gespeichert</string>
+    <string name="download_summary_waiting_wifi">Neue Downloads warten auf WLAN</string>
+    <string name="download_summary_waiting_storage">Neue Downloads warten: Speicherlimit erreicht</string>
+    <string name="download_low_storage_now">Freier Speicher ist knapp (%1$s). Downloads können fehlschlagen, bis Speicher frei wird.</string>
+    <string name="download_retry_unavailable">Dieser Download kann nicht erneut versucht werden, weil der Link nicht gespeichert ist. Lade ihn erneut.</string>
 </resources>
