@@ -104,7 +104,7 @@ public final class MediaRef {
 
     /** Whether a session is long enough to be worth remembering at all. */
     public static boolean worthRecording(long watchedMillis, float fraction, boolean completed) {
-        return completed || watchedMillis >= MIN_WATCHED_MILLIS || fraction > RESUME_FLOOR;
+        return HistoryPolicy.standard().worthRecording(watchedMillis, fraction, completed);
     }
 
     /**
