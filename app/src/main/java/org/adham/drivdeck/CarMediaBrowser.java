@@ -145,6 +145,7 @@ public final class CarMediaBrowser {
     private final List<TextView> railLabels = new ArrayList<>();
     private boolean railCompact;
     private int railActive = -1;
+    private boolean buildComplete;
     private static final int TAB_HOME = 0;
     private static final int TAB_LIVE = 1;
     private static final int TAB_VOD = 2;
@@ -473,8 +474,9 @@ public final class CarMediaBrowser {
             boolean compact = right - left < dp(520);
             applyRailCompact(compact);
         });
-        setRailActive(TAB_HOME);
+        // Building the screen shows the home view first; that must not count as a visit.
         showHome();
+        buildComplete = true;
         return root;
     }
 
@@ -1026,6 +1028,14 @@ public final class CarMediaBrowser {
     }
 
     private void setRailActive(int tab) {
+        paintRail(tab);
+        // Where the viewer last went is what "open where I left off" reads next time.
+        if (buildComplete) {
+            CarDisplayPrefs.setLastDestination(activity, destinationForTab(tab));
+        }
+    }
+
+    private void paintRail(int tab) {
         railActive = tab;
         int accent = Theme.color(activity, R.color.deck_accent);
         int accentDark = Theme.color(activity, R.color.deck_accent_dark);
@@ -1040,8 +1050,6 @@ public final class CarMediaBrowser {
             railIcons.get(index).setTextColor(active ? accentDark : muted);
             railLabels.get(index).setTextColor(active ? accentDark : muted);
         }
-        // Where the viewer last went is what "open where I left off" reads next time.
-        CarDisplayPrefs.setLastDestination(activity, destinationForTab(tab));
     }
 
     private static String destinationForTab(int tab) {
