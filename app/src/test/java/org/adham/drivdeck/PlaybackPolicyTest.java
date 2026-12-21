@@ -103,6 +103,14 @@ public final class PlaybackPolicyTest {
         assertEquals(PlaybackPrefs.RETRY_STANDARD, PlaybackPrefs.sanitizeRetry("sometimes"));
         assertEquals(PlaybackPrefs.RETRY_PATIENT, PlaybackPrefs.sanitizeRetry("patient"));
         assertEquals(PlaybackPrefs.RETRY_OFF, PlaybackPrefs.sanitizeRetry("off"));
+
+        assertEquals(1f, PlaybackPrefs.sanitizeSpeed(1f), 0f);
+        assertEquals(1.5f, PlaybackPrefs.sanitizeSpeed(1.5f), 0f);
+        assertEquals(0.75f, PlaybackPrefs.sanitizeSpeed(0.75f), 0f);
+        assertEquals(2f, PlaybackPrefs.sanitizeSpeed(2f), 0f);
+        assertEquals(1f, PlaybackPrefs.sanitizeSpeed(3f), 0f);
+        assertEquals(1f, PlaybackPrefs.sanitizeSpeed(Float.NaN), 0f);
+        assertEquals(1f, PlaybackPrefs.sanitizeSpeed(0f), 0f);
     }
 
     @Test

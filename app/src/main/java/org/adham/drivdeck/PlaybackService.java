@@ -12,7 +12,12 @@ import android.util.Log;
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
@@ -167,7 +172,111 @@ public final class PlaybackService extends MediaSessionService {
                 abandonFocus();
             }
         }
+
+        @Override
+        public void onTracksChanged(Tracks tracks) {
+            applyTrackPreferences(tracks);
+        }
     };
+
+    /**
+     * Re-applies the viewer's language, speed and remembered track choices to the live player,
+     * so a change made on the phone takes effect without restarting the stream.
+     */
+    public static void refreshPreferences() {
+        PlaybackService service = instance;
+        if (service == null || service.player == null) {
+            return;
+        }
+        service.applyPlaybackPreferences();
+        service.applyTrackPreferences(service.player.getCurrentTracks());
+    }
+
+    private void applyPlaybackPreferences() {
+        if (player == null) {
+            return;
+        }
+        TrackSelectionParameters.Builder build = player.getTrackSelectionParameters().buildUpon();
+        String audio = PlaybackPrefs.audioLanguage(this);
+        if (audio.isEmpty()) {
+            build.setPreferredAudioLanguage(null);
+        } else {
+            build.setPreferredAudioLanguage(audio);
+        }
+        String text = PlaybackPrefs.textLanguage(this);
+        if (text.isEmpty()) {
+            build.setPreferredTextLanguage(null);
+        } else {
+            build.setPreferredTextLanguage(text);
+        }
+        TrackSelectionParameters desired = build.build();
+        if (!desired.equals(player.getTrackSelectionParameters())) {
+            player.setTrackSelectionParameters(desired);
+        }
+        player.setPlaybackSpeed(PlaybackPrefs.playbackSpeed(this));
+    }
+
+    /**
+     * Layers the global language preferences, the per-title remembered picks and a remembered
+     * "subtitles off" onto the current track groups. Only calls the player when something moved,
+     * because the call itself triggers another onTracksChanged.
+     */
+    private void applyTrackPreferences(Tracks tracks) {
+        if (player == null || tracks == null) {
+            return;
+        }
+        MediaItem current = player.getCurrentMediaItem();
+        String mediaId = current == null || current.mediaId == null ? "" : current.mediaId;
+        String audioKey = PlaybackPrefs.rememberedTrack(this, mediaId, true);
+        String textKey = PlaybackPrefs.rememberedTrack(this, mediaId, false);
+        boolean subtitlesOff = TrackMemory.OFF.equals(textKey);
+
+        TrackSelectionParameters.Builder build = player.getTrackSelectionParameters().buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitlesOff);
+        String audioPref = PlaybackPrefs.audioLanguage(this);
+        if (audioPref.isEmpty()) {
+            build.setPreferredAudioLanguage(null);
+        } else {
+            build.setPreferredAudioLanguage(audioPref);
+        }
+        String textPref = PlaybackPrefs.textLanguage(this);
+        if (textPref.isEmpty()) {
+            build.setPreferredTextLanguage(null);
+        } else {
+            build.setPreferredTextLanguage(textPref);
+        }
+        TrackGroup audioGroup = audioKey.isEmpty() || TrackMemory.OFF.equals(audioKey)
+                ? null : matchingGroup(tracks, C.TRACK_TYPE_AUDIO, audioKey);
+        if (audioGroup != null) {
+            build.addOverride(new TrackSelectionOverride(audioGroup, 0));
+        }
+        TrackGroup textGroup = textKey.isEmpty() || subtitlesOff
+                ? null : matchingGroup(tracks, C.TRACK_TYPE_TEXT, textKey);
+        if (textGroup != null) {
+            build.addOverride(new TrackSelectionOverride(textGroup, 0));
+        }
+        TrackSelectionParameters desired = build.build();
+        if (!desired.equals(player.getTrackSelectionParameters())) {
+            player.setTrackSelectionParameters(desired);
+        }
+    }
+
+    private static TrackGroup matchingGroup(Tracks tracks, int type, String key) {
+        int indexInType = 0;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != type) {
+                continue;
+            }
+            String candidate = TrackMemory.keyFor(group.getTrackFormat(0).language, indexInType);
+            indexInType++;
+            if (group.isSupported() && candidate.equals(key)) {
+                return group.getMediaTrackGroup();
+            }
+        }
+        return null;
+    }
 
     /**
      * Pauses the player once the timer runs out. Returns false when the playback service is
@@ -264,6 +373,7 @@ public final class PlaybackService extends MediaSessionService {
                 .setHandleAudioBecomingNoisy(true)
                 .build();
         player.addListener(playerListener);
+        applyPlaybackPreferences();
         PendingIntent openApp = PendingIntent.getActivity(
                 this,
                 0,

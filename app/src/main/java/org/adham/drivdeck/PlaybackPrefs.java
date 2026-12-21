@@ -25,9 +25,20 @@ public final class PlaybackPrefs {
     public static final String RETRY_PATIENT = "patient";
     public static final String RETRY_OFF = "off";
 
+    public static final float DEFAULT_SPEED = 1f;
+    public static final float[] SPEED_CHOICES = {0.75f, 1f, 1.25f, 1.5f, 2f};
+
     private static final String KEY_RESUME = "resume_mode";
     private static final String KEY_SEEK = "seek_seconds";
     private static final String KEY_RETRY = "retry_mode";
+    private static final String KEY_AUDIO_LANG = "audio_language";
+    private static final String KEY_TEXT_LANG = "text_language";
+    private static final String KEY_SPEED = "playback_speed";
+    private static final String KEY_FILL = "remember_fill";
+    private static final String KEY_FILL_VALUE = "fill_value";
+    private static final String KEY_AUTO_NEXT = "auto_next";
+    private static final String KEY_COUNTDOWN = "next_countdown";
+    private static final String KEY_TRACKS = "remembered_tracks";
 
     private PlaybackPrefs() {
     }
@@ -104,6 +115,121 @@ public final class PlaybackPrefs {
             prefs(context).edit().remove(KEY_RETRY).apply();
         } else {
             prefs(context).edit().putString(KEY_RETRY, clean).apply();
+        }
+    }
+
+    public static float sanitizeSpeed(float speed) {
+        for (float choice : SPEED_CHOICES) {
+            if (Math.abs(choice - speed) < 0.001f) {
+                return choice;
+            }
+        }
+        return DEFAULT_SPEED;
+    }
+
+    public static String audioLanguage(Context context) {
+        return sanitizeLanguage(prefs(context).getString(KEY_AUDIO_LANG, ""));
+    }
+
+    public static void setAudioLanguage(Context context, String tag) {
+        String clean = sanitizeLanguage(tag);
+        if (clean.isEmpty()) {
+            prefs(context).edit().remove(KEY_AUDIO_LANG).apply();
+        } else {
+            prefs(context).edit().putString(KEY_AUDIO_LANG, clean).apply();
+        }
+    }
+
+    public static String textLanguage(Context context) {
+        return sanitizeLanguage(prefs(context).getString(KEY_TEXT_LANG, ""));
+    }
+
+    public static void setTextLanguage(Context context, String tag) {
+        String clean = sanitizeLanguage(tag);
+        if (clean.isEmpty()) {
+            prefs(context).edit().remove(KEY_TEXT_LANG).apply();
+        } else {
+            prefs(context).edit().putString(KEY_TEXT_LANG, clean).apply();
+        }
+    }
+
+    public static float playbackSpeed(Context context) {
+        return sanitizeSpeed(prefs(context).getFloat(KEY_SPEED, DEFAULT_SPEED));
+    }
+
+    public static void setPlaybackSpeed(Context context, float speed) {
+        float clean = sanitizeSpeed(speed);
+        if (clean == DEFAULT_SPEED) {
+            prefs(context).edit().remove(KEY_SPEED).apply();
+        } else {
+            prefs(context).edit().putFloat(KEY_SPEED, clean).apply();
+        }
+    }
+
+    /** Whether the viewer's fit/fill pick should carry over to the next video. Off by default. */
+    public static boolean rememberFill(Context context) {
+        return prefs(context).getBoolean(KEY_FILL, false);
+    }
+
+    public static void setRememberFill(Context context, boolean remember) {
+        if (remember) {
+            prefs(context).edit().putBoolean(KEY_FILL, true).apply();
+        } else {
+            prefs(context).edit().remove(KEY_FILL).apply();
+        }
+    }
+
+    /** The fit/fill pick itself, kept only while remembering is on. False is plain fit. */
+    public static boolean fillValue(Context context) {
+        return prefs(context).getBoolean(KEY_FILL_VALUE, false);
+    }
+
+    public static void setFillValue(Context context, boolean fill) {
+        if (fill) {
+            prefs(context).edit().putBoolean(KEY_FILL_VALUE, true).apply();
+        } else {
+            prefs(context).edit().remove(KEY_FILL_VALUE).apply();
+        }
+    }
+
+    public static boolean autoNext(Context context) {
+        return prefs(context).getBoolean(KEY_AUTO_NEXT, true);
+    }
+
+    public static void setAutoNext(Context context, boolean enabled) {
+        if (enabled) {
+            prefs(context).edit().remove(KEY_AUTO_NEXT).apply();
+        } else {
+            prefs(context).edit().putBoolean(KEY_AUTO_NEXT, false).apply();
+        }
+    }
+
+    public static boolean nextCountdown(Context context) {
+        return prefs(context).getBoolean(KEY_COUNTDOWN, false);
+    }
+
+    public static void setNextCountdown(Context context, boolean enabled) {
+        if (enabled) {
+            prefs(context).edit().putBoolean(KEY_COUNTDOWN, true).apply();
+        } else {
+            prefs(context).edit().remove(KEY_COUNTDOWN).apply();
+        }
+    }
+
+    public static String rememberedTracksJson(Context context) {
+        return prefs(context).getString(KEY_TRACKS, "");
+    }
+
+    public static String rememberedTrack(Context context, String mediaId, boolean audio) {
+        return TrackMemory.get(rememberedTracksJson(context), mediaId, audio);
+    }
+
+    public static void rememberTrack(Context context, String mediaId, boolean audio, String key) {
+        String next = TrackMemory.put(rememberedTracksJson(context), mediaId, audio, key);
+        if (next.isEmpty()) {
+            prefs(context).edit().remove(KEY_TRACKS).apply();
+        } else {
+            prefs(context).edit().putString(KEY_TRACKS, next).apply();
         }
     }
 }

@@ -69,6 +69,9 @@ public final class PlaybackActivity extends LocaleActivity {
 
         buildResumeCard(root);
         buildSeekCard(root);
+        buildLanguageCard(root);
+        buildSpeedCard(root);
+        buildEpisodesCard(root);
         buildRetryCard(root);
         buildSleepCard(root);
 
@@ -118,6 +121,182 @@ public final class PlaybackActivity extends LocaleActivity {
         card.addView(wrappedChips(labels, start, index -> {
             PlaybackPrefs.setSeekSeconds(this, choices[index]);
         }), topMargin(dp(8)));
+    }
+
+    private void buildLanguageCard(LinearLayout root) {
+        LinearLayout card = UiKit.card(this);
+        card.addView(UiKit.section(this, getString(R.string.playback_language_section)),
+                UiKit.fullWidth(this));
+        addCard(root, card);
+        addLanguageRow(card, getString(R.string.playback_audio_language),
+                PlaybackPrefs.audioLanguage(this), true);
+        addLanguageRow(card, getString(R.string.playback_text_language),
+                PlaybackPrefs.textLanguage(this), false);
+        TextView note = UiKit.muted(this, getString(R.string.playback_language_note));
+        LinearLayout.LayoutParams noteParams = topMargin(dp(8));
+        card.addView(note, noteParams);
+    }
+
+    private void addLanguageRow(LinearLayout card, String label, String current, boolean audio) {
+        TextView name = UiKit.text(this, label, 15, Theme.color(this, R.color.deck_text), true);
+        LinearLayout.LayoutParams nameParams = topMargin(dp(12));
+        card.addView(name, nameParams);
+
+        TextView shown = UiKit.text(this, current.isEmpty()
+                ? getString(R.string.playback_language_none) : current, 12,
+                Theme.color(this, R.color.deck_accent), false);
+        LinearLayout.LayoutParams shownParams = topMargin(dp(2));
+        card.addView(shown, shownParams);
+
+        LinearLayout row = UiKit.row(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.EditText input = UiKit.input(this,
+                getString(R.string.playback_language_hint), false);
+        input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setText(current);
+        row.addView(input, UiKit.weighted(this));
+
+        Button save = UiKit.button(this, getString(R.string.playback_language_save),
+                UiKit.ButtonStyle.SECONDARY);
+        save.setTextSize(12);
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        saveParams.setMarginStart(dp(8));
+        row.addView(save, saveParams);
+        LinearLayout.LayoutParams rowParams = topMargin(dp(6));
+        card.addView(row, rowParams);
+
+        save.setOnClickListener(v -> {
+            String typed = input.getText() == null ? "" : input.getText().toString().trim();
+            String clean = PlaybackPrefs.sanitizeLanguage(typed);
+            if (!typed.isEmpty() && clean.isEmpty()) {
+                Toast.makeText(this, getString(R.string.playback_language_invalid),
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (audio) {
+                PlaybackPrefs.setAudioLanguage(this, clean);
+            } else {
+                PlaybackPrefs.setTextLanguage(this, clean);
+            }
+            input.setText(clean);
+            shown.setText(clean.isEmpty()
+                    ? getString(R.string.playback_language_none) : clean);
+            PlaybackService.refreshPreferences();
+            Toast.makeText(this, getString(R.string.playback_language_saved),
+                    Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void buildSpeedCard(LinearLayout root) {
+        LinearLayout card = UiKit.card(this);
+        card.addView(UiKit.section(this, getString(R.string.playback_speed_section)),
+                UiKit.fullWidth(this));
+        float[] choices = PlaybackPrefs.SPEED_CHOICES;
+        String[] labels = new String[choices.length];
+        int start = 0;
+        float current = PlaybackPrefs.playbackSpeed(this);
+        for (int i = 0; i < choices.length; i++) {
+            labels[i] = speedLabel(choices[i]);
+            if (choices[i] == current) {
+                start = i;
+            }
+        }
+        addCard(root, card);
+        card.addView(wrappedChips(labels, start, index -> {
+            PlaybackPrefs.setPlaybackSpeed(this, choices[index]);
+            PlaybackService.refreshPreferences();
+        }), topMargin(dp(8)));
+    }
+
+    private void buildEpisodesCard(LinearLayout root) {
+        LinearLayout card = UiKit.card(this);
+        card.addView(UiKit.section(this, getString(R.string.playback_episodes_section)),
+                UiKit.fullWidth(this));
+        addCard(root, card);
+        card.addView(toggleRow(getString(R.string.playback_auto_next),
+                () -> PlaybackPrefs.autoNext(this), on -> {
+                    PlaybackPrefs.setAutoNext(this, on);
+                    if (!on) {
+                        PlaybackPrefs.setNextCountdown(this, false);
+                    }
+                    refreshToggles();
+                }));
+        addToggle(card, toggleRow(getString(R.string.playback_countdown),
+                () -> PlaybackPrefs.nextCountdown(this), on -> {
+                    PlaybackPrefs.setNextCountdown(this, on);
+                    refreshToggles();
+                }), dp(4));
+        addToggle(card, toggleRow(getString(R.string.playback_remember_fill),
+                () -> PlaybackPrefs.rememberFill(this), on -> {
+                    PlaybackPrefs.setRememberFill(this, on);
+                    refreshToggles();
+                }), dp(4));
+    }
+
+    private final java.util.List<Runnable> toggleStyles = new java.util.ArrayList<>();
+
+    private void refreshToggles() {
+        for (Runnable style : toggleStyles) {
+            style.run();
+        }
+    }
+
+    private void addToggle(LinearLayout card, View row, int topMargin) {
+        LinearLayout.LayoutParams params = topMargin(topMargin);
+        card.addView(row, params);
+    }
+
+    private View toggleRow(String label, java.util.function.BooleanSupplier get,
+                           java.util.function.Consumer<Boolean> changed) {
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(10), 0, dp(10));
+        TextView name = UiKit.text(this, label, 15, Theme.color(this, R.color.deck_text), true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.addView(name, UiKit.weighted(this));
+        TextView chip = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_text), false);
+        chip.setGravity(Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setMinHeight(dp(40));
+        chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipParams.setMarginStart(dp(10));
+        line.addView(chip, chipParams);
+        Runnable style = () -> {
+            boolean on = get.getAsBoolean();
+            int tint = Theme.color(this, on ? R.color.deck_accent : R.color.deck_muted);
+            chip.setText(getString(on ? R.string.playback_toggle_on : R.string.playback_toggle_off));
+            chip.setTextColor(tint);
+            chip.getPaint().setFakeBoldText(on);
+            chip.setBackground(UiKit.ripple(UiKit.withAlpha(tint, on ? 46 : 26),
+                    Theme.color(this, R.color.deck_border), dp(12), tint, dp(1)));
+        };
+        chip.setOnClickListener(v -> {
+            changed.accept(!get.getAsBoolean());
+            style.run();
+        });
+        toggleStyles.add(style);
+        style.run();
+        return line;
+    }
+
+    private static String speedLabel(float speed) {
+        if (Math.abs(speed - Math.round(speed)) < 0.001f) {
+            return Math.round(speed) + "\u00d7";
+        }
+        String text = String.format(java.util.Locale.US, "%.2f", speed);
+        while (text.endsWith("0")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        if (text.endsWith(".")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text + "\u00d7";
     }
 
     private void buildRetryCard(LinearLayout root) {

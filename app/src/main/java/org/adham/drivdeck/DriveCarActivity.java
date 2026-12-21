@@ -23,14 +23,20 @@ import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.Locale;
 
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.session.MediaController;
 
@@ -77,6 +83,13 @@ public final class DriveCarActivity extends CarActivity {
     private TextView resumePromptMessage;
     private String pendingAskId;
     private float pendingAskFraction;
+    private Button playerTracksButton;
+    private View trackPicker;
+    private View countdownPrompt;
+    private TextView countdownMessage;
+    private Runnable countdownTick;
+    private int countdownLeft;
+    private static final int COUNTDOWN_SECONDS = 5;
 
     private FrameLayout appRoot;
     private LinearLayout playerRoot;
@@ -120,6 +133,11 @@ public final class DriveCarActivity extends CarActivity {
                 CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
                 setPlayerChromeVisible(true);
                 recordCarQueueItem(mediaItem.mediaId);
+                hideTrackPicker();
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    String advancedTo = mediaItem.mediaId;
+                    handler.post(() -> onEpisodeAutoAdvanced(advancedTo));
+                }
             }
             updateScreen();
         }
@@ -399,7 +417,7 @@ public final class DriveCarActivity extends CarActivity {
         youtubeFullscreen = false;
         playerSplit = false;
         youtubeSplit = false;
-        playerFill = false;
+        playerFill = PlaybackPrefs.rememberFill(this) && PlaybackPrefs.fillValue(this);
         playerChrome = null;
         youtubeChrome = null;
         playerVideoPane = null;
@@ -521,6 +539,8 @@ public final class DriveCarActivity extends CarActivity {
         carQueueLoop = loop;
         carQueueItems = new java.util.ArrayList<>(items);
         cancelResumePrompt();
+        cancelCountdown();
+        hideTrackPicker();
         pendingResumeId = null;
         if (youtubeSplit) {
             setYoutubeSplit(false);
@@ -559,6 +579,326 @@ public final class DriveCarActivity extends CarActivity {
         }
         float fraction = Math.min(1f, controller.getCurrentPosition() / (float) duration);
         mediaHistory.updateFraction(controller.getCurrentMediaItem().mediaId, fraction);
+    }
+
+    /**
+     * The queue rolled onto the next episode by itself. The default keeps playing it exactly
+     * as before; turning auto-next off holds on the first frame, and the countdown gives the
+     * viewer a few seconds to step in before it starts.
+     */
+    private void onEpisodeAutoAdvanced(String mediaId) {
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null) {
+            return;
+        }
+        MediaItem current = controller.getCurrentMediaItem();
+        if (current == null || !mediaId.equals(current.mediaId)) {
+            return;
+        }
+        if (!PlaybackPrefs.autoNext(this)) {
+            controller.pause();
+            controller.seekTo(0L);
+            return;
+        }
+        if (!PlaybackPrefs.nextCountdown(this)) {
+            return;
+        }
+        controller.pause();
+        controller.seekTo(0L);
+        beginCountdown(current);
+    }
+
+    private void beginCountdown(MediaItem item) {
+        cancelCountdown();
+        if (appRoot == null) {
+            return;
+        }
+        String nextTitle = item.mediaMetadata != null && item.mediaMetadata.title != null
+                ? item.mediaMetadata.title.toString() : "";
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setClickable(true);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiKit.shape(CarHomeBlocks.glassSurface(this), dp(16), dp(1),
+                UiKit.withAlpha(0xFFFFFF, 26)));
+        int inset = dp(16);
+        card.setPadding(inset, inset, inset, inset);
+
+        TextView heading = UiKit.text(this, getString(R.string.playback_next_title), 15,
+                Theme.color(this, R.color.deck_accent), true);
+        card.addView(heading, UiKit.fullWidth(this));
+
+        TextView name = UiKit.text(this, nextTitle, 16, Theme.color(this, R.color.deck_text), true);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setPadding(0, dp(6), 0, 0);
+        card.addView(name, UiKit.fullWidth(this));
+
+        countdownMessage = UiKit.text(this, "", 13, Theme.color(this, R.color.deck_muted), false);
+        countdownMessage.setPadding(0, dp(6), 0, dp(12));
+        card.addView(countdownMessage, UiKit.fullWidth(this));
+
+        LinearLayout buttons = UiKit.row(this);
+        Button now = UiKit.button(this, getString(R.string.playback_play_now),
+                UiKit.ButtonStyle.PRIMARY);
+        now.setOnClickListener(v -> {
+            cancelCountdown();
+            MediaController controller = client == null ? null : client.get();
+            if (controller != null) {
+                controller.play();
+            }
+            renderPlayer();
+        });
+        Button cancel = UiKit.button(this, getString(R.string.playback_cancel),
+                UiKit.ButtonStyle.SECONDARY);
+        cancel.setOnClickListener(v -> {
+            cancelCountdown();
+            renderPlayer();
+        });
+        buttons.addView(now, UiKit.weighted(this));
+        LinearLayout.LayoutParams cancelParams = UiKit.weighted(this);
+        cancelParams.setMarginStart(dp(8));
+        buttons.addView(cancel, cancelParams);
+        card.addView(buttons, UiKit.fullWidth(this));
+
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        cardParams.setMargins(dp(60), 0, dp(60), 0);
+        scrim.addView(card, cardParams);
+        appRoot.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scrim.bringToFront();
+        countdownPrompt = scrim;
+
+        countdownLeft = COUNTDOWN_SECONDS;
+        countdownTick = new Runnable() {
+            @Override
+            public void run() {
+                if (countdownMessage == null) {
+                    return;
+                }
+                if (countdownLeft <= 0) {
+                    cancelCountdown();
+                    MediaController controller = client == null ? null : client.get();
+                    if (controller != null) {
+                        controller.play();
+                    }
+                    renderPlayer();
+                    return;
+                }
+                countdownMessage.setText(getString(R.string.playback_next_in, countdownLeft));
+                countdownLeft--;
+                handler.postDelayed(this, 1000L);
+            }
+        };
+        handler.post(countdownTick);
+    }
+
+    private void cancelCountdown() {
+        if (countdownTick != null) {
+            handler.removeCallbacks(countdownTick);
+            countdownTick = null;
+        }
+        countdownLeft = 0;
+        countdownMessage = null;
+        if (countdownPrompt != null && appRoot != null) {
+            appRoot.removeView(countdownPrompt);
+        }
+        countdownPrompt = null;
+    }
+
+    /** Whether the current stream really offers a choice of audio or subtitle tracks. */
+    private static boolean hasTrackChoices(Tracks tracks) {
+        int choices = 0;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (!group.isSupported()) {
+                continue;
+            }
+            if (group.getType() == C.TRACK_TYPE_AUDIO || group.getType() == C.TRACK_TYPE_TEXT) {
+                choices++;
+            }
+        }
+        return choices >= 2;
+    }
+
+    /**
+     * Lists the audio and subtitle tracks the current stream offers and remembers the pick for
+     * this title, keyed by language (or position when the stream names none) so it comes back
+     * the next time the title plays.
+     */
+    private void showTrackPicker() {
+        hideTrackPicker();
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null || appRoot == null) {
+            return;
+        }
+        MediaItem current = controller.getCurrentMediaItem();
+        if (current == null) {
+            return;
+        }
+        Tracks tracks = controller.getCurrentTracks();
+        String mediaId = current.mediaId == null ? "" : current.mediaId;
+        String audioKey = PlaybackPrefs.rememberedTrack(this, mediaId, true);
+        String textKey = PlaybackPrefs.rememberedTrack(this, mediaId, false);
+
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setClickable(true);
+        scrim.setOnClickListener(v -> hideTrackPicker());
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setClickable(true);
+        card.setBackground(UiKit.shape(CarHomeBlocks.glassSurface(this), dp(16), dp(1),
+                UiKit.withAlpha(0xFFFFFF, 26)));
+        int inset = dp(16);
+        card.setPadding(inset, inset, inset, inset);
+        card.addView(UiKit.text(this, getString(R.string.car_tracks_title), 16,
+                Theme.color(this, R.color.deck_text), true), UiKit.fullWidth(this));
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        int audioIndex = 0;
+        int textIndex = 0;
+        boolean audioHeader = false;
+        boolean textHeader = false;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (!group.isSupported()) {
+                continue;
+            }
+            int type = group.getType();
+            Format format = group.getTrackFormat(0);
+            if (type == C.TRACK_TYPE_AUDIO) {
+                String key = TrackMemory.keyFor(format.language, audioIndex);
+                audioIndex++;
+                if (!audioHeader) {
+                    audioHeader = true;
+                    body.addView(trackSection(getString(R.string.car_tracks_audio)));
+                }
+                boolean on = audioKey.isEmpty() ? group.isSelected() : key.equals(audioKey);
+                String label = trackLabel(format, audioIndex);
+                final String pickKey = key;
+                final TrackGroup pickGroup = group.getMediaTrackGroup();
+                body.addView(trackRow(label, on, () -> chooseTrack(true, pickKey, pickGroup)));
+            } else if (type == C.TRACK_TYPE_TEXT) {
+                String key = TrackMemory.keyFor(format.language, textIndex);
+                textIndex++;
+                if (!textHeader) {
+                    textHeader = true;
+                    body.addView(trackSection(getString(R.string.car_tracks_text)));
+                    body.addView(trackRow(getString(R.string.car_tracks_off),
+                            TrackMemory.OFF.equals(textKey),
+                            () -> chooseTrack(false, TrackMemory.OFF, null)));
+                }
+                boolean on = !textKey.isEmpty() && !TrackMemory.OFF.equals(textKey)
+                        ? textKey.equals(key) : (textKey.isEmpty() && group.isSelected());
+                String label = trackLabel(format, textIndex);
+                final String pickKey = key;
+                final TrackGroup pickGroup = group.getMediaTrackGroup();
+                body.addView(trackRow(label, on, () -> chooseTrack(false, pickKey, pickGroup)));
+            }
+        }
+        if (body.getChildCount() == 0) {
+            body.addView(UiKit.muted(this, getString(R.string.car_tracks_none)));
+        }
+        ScrollView list = new ScrollView(this);
+        list.addView(body, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams listParams = UiKit.fullWidth(this);
+        listParams.topMargin = dp(8);
+        card.addView(list, listParams);
+
+        Button close = UiKit.button(this, getString(R.string.car_tracks_close),
+                UiKit.ButtonStyle.SECONDARY);
+        close.setOnClickListener(v -> hideTrackPicker());
+        LinearLayout.LayoutParams closeParams = UiKit.fullWidth(this);
+        closeParams.topMargin = dp(10);
+        card.addView(close, closeParams);
+
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        cardParams.setMargins(dp(120), dp(24), dp(120), dp(24));
+        scrim.addView(card, cardParams);
+        appRoot.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scrim.bringToFront();
+        trackPicker = scrim;
+    }
+
+    private TextView trackSection(String label) {
+        TextView view = UiKit.text(this, label, 12, Theme.color(this, R.color.deck_accent), true);
+        view.setPadding(0, dp(10), 0, dp(4));
+        return view;
+    }
+
+    private TextView trackRow(String label, boolean on, Runnable pick) {
+        int accent = Theme.color(this, R.color.deck_accent);
+        TextView row = UiKit.text(this, label, 14,
+                on ? accent : Theme.color(this, R.color.deck_text), on);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setSingleLine(true);
+        row.setEllipsize(TextUtils.TruncateAt.END);
+        row.setMinHeight(dp(44));
+        row.setPadding(dp(12), dp(6), dp(12), dp(6));
+        row.setBackground(UiKit.ripple(UiKit.withAlpha(accent, on ? 46 : 0),
+                Theme.color(this, R.color.deck_surface_elevated), dp(12),
+                Theme.color(this, R.color.deck_border), dp(1)));
+        LinearLayout.LayoutParams params = UiKit.fullWidth(this);
+        params.bottomMargin = dp(6);
+        row.setLayoutParams(params);
+        row.setOnClickListener(v -> pick.run());
+        return row;
+    }
+
+    private String trackLabel(Format format, int number) {
+        if (format.label != null && !format.label.trim().isEmpty()) {
+            return format.label.trim();
+        }
+        if (format.language != null && !format.language.trim().isEmpty()) {
+            return format.language.trim().toUpperCase(Locale.US);
+        }
+        return getString(R.string.car_track_n, number);
+    }
+
+    /** Saves the pick for this title first, then moves the live player onto it. */
+    private void chooseTrack(boolean audio, String key, TrackGroup group) {
+        MediaController controller = client == null ? null : client.get();
+        if (controller == null) {
+            hideTrackPicker();
+            return;
+        }
+        MediaItem current = controller.getCurrentMediaItem();
+        if (current != null && current.mediaId != null) {
+            PlaybackPrefs.rememberTrack(this, current.mediaId, audio, key);
+        }
+        TrackSelectionParameters.Builder build = controller.getTrackSelectionParameters()
+                .buildUpon();
+        if (audio) {
+            build.clearOverridesOfType(C.TRACK_TYPE_AUDIO);
+            if (group != null) {
+                build.addOverride(new TrackSelectionOverride(group, 0));
+            }
+        } else {
+            build.clearOverridesOfType(C.TRACK_TYPE_TEXT);
+            build.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, TrackMemory.OFF.equals(key));
+            if (group != null) {
+                build.addOverride(new TrackSelectionOverride(group, 0));
+            }
+        }
+        controller.setTrackSelectionParameters(build.build());
+        hideTrackPicker();
+        renderPlayer();
+    }
+
+    private void hideTrackPicker() {
+        if (trackPicker != null && appRoot != null) {
+            appRoot.removeView(trackPicker);
+        }
+        trackPicker = null;
     }
 
     /** Honours the viewer's resume choice; the default stays the quiet auto-resume. */
@@ -1062,7 +1402,9 @@ public final class DriveCarActivity extends CarActivity {
         forward.setContentDescription(youtube
                 ? getString(R.string.playback_seek_forward, seekStep)
                 : getString(R.string.car_next_item));
-        Button fit = youtube ? null : overlayButton(getString(R.string.car_fit),
+        Button fit = youtube ? null : overlayButton(getString(playerFill
+                ? R.string.car_fill : R.string.car_fit), UiKit.ButtonStyle.SECONDARY);
+        Button tracks = youtube ? null : overlayButton(getString(R.string.car_tracks),
                 UiKit.ButtonStyle.SECONDARY);
         Button split = overlayButton(getString(R.string.car_split),
                 UiKit.ButtonStyle.SECONDARY);
@@ -1074,6 +1416,10 @@ public final class DriveCarActivity extends CarActivity {
         addOverlayButton(row, forward);
         if (fit != null) {
             addOverlayButton(row, fit);
+        }
+        if (tracks != null) {
+            tracks.setVisibility(View.GONE);
+            addOverlayButton(row, tracks);
         }
         addOverlayButton(row, split);
         if (full != null) {
@@ -1140,6 +1486,8 @@ public final class DriveCarActivity extends CarActivity {
             playerSeekBar = seek;
             playPause = play;
             playerFitButton = fit;
+            playerTracksButton = tracks;
+            tracks.setOnClickListener(v -> showTrackPicker());
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
@@ -1171,6 +1519,9 @@ public final class DriveCarActivity extends CarActivity {
             });
             fit.setOnClickListener(v -> {
                 playerFill = !playerFill;
+                if (PlaybackPrefs.rememberFill(this)) {
+                    PlaybackPrefs.setFillValue(this, playerFill);
+                }
                 fit.setText(playerFill ? R.string.car_fill : R.string.car_fit);
                 updateVideoScale();
                 setPlayerChromeVisible(true);
@@ -1254,6 +1605,8 @@ public final class DriveCarActivity extends CarActivity {
     private void stopPlayback() {
         leaveYouTube();
         cancelResumePrompt();
+        cancelCountdown();
+        hideTrackPicker();
         PlaybackService.cancelSleep();
         pendingResumeId = null;
         MediaController controller = client.get();
@@ -1266,6 +1619,8 @@ public final class DriveCarActivity extends CarActivity {
 
     private void showHome() {
         cancelResumePrompt();
+        cancelCountdown();
+        hideTrackPicker();
         if (CarSessionState.youtubeActive) {
             youtubeCommand("if (window.player) player.pauseVideo();");
         }
@@ -1470,7 +1825,14 @@ public final class DriveCarActivity extends CarActivity {
             progress.setText("");
             updatePlayerSeek(0, 0);
             playPause.setText("▶");
+            if (playerTracksButton != null) {
+                playerTracksButton.setVisibility(View.GONE);
+            }
             return;
+        }
+        if (playerTracksButton != null) {
+            playerTracksButton.setVisibility(hasTrackChoices(controller.getCurrentTracks())
+                    ? View.VISIBLE : View.GONE);
         }
         CharSequence itemTitle = item.mediaMetadata.title;
         CharSequence itemSubtitle = item.mediaMetadata.artist;
