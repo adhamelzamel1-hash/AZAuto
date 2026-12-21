@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -323,23 +322,6 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 Toast.makeText(this, R.string.news_speak_unavailable, Toast.LENGTH_SHORT).show();
                 return;
             }
-            speech.setUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override
-                public void onStart(String utteranceId) {
-                }
-
-                @Override
-                public void onDone(String utteranceId) {
-                    speaking = false;
-                    newsSpeak.post(() -> newsSpeak.setText(R.string.news_speak));
-                }
-
-                @Override
-                @Deprecated
-                public void onError(String utteranceId) {
-                    onDone(utteranceId);
-                }
-            });
             speakNow(headlines);
         }));
     }
@@ -355,10 +337,29 @@ public final class NewsWeatherActivity extends LocaleActivity {
         speaking = true;
         newsSpeak.setText(R.string.news_speak_stop);
         speech.speak(headlines, TextToSpeech.QUEUE_FLUSH, null, "azauto-news");
+        handler.removeCallbacks(speechWatch);
+        handler.postDelayed(speechWatch, 500L);
     }
+
+    /** Only alive while the voice is talking, so it gives up the moment it is done. */
+    private final Runnable speechWatch = new Runnable() {
+        @Override
+        public void run() {
+            if (!speaking) {
+                return;
+            }
+            if (speech == null || !speech.isSpeaking()) {
+                speaking = false;
+                newsSpeak.setText(R.string.news_speak);
+                return;
+            }
+            handler.postDelayed(this, 500L);
+        }
+    };
 
     private void stopSpeech() {
         speaking = false;
+        handler.removeCallbacks(speechWatch);
         if (speech != null) {
             speech.stop();
         }
