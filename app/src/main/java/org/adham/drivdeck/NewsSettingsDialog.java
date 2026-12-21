@@ -408,8 +408,7 @@ public final class NewsSettingsDialog {
                         failure = null;
                     } catch (Exception error) {
                         count = 0;
-                        failure = error.getMessage() == null
-                                ? error.getClass().getSimpleName() : error.getMessage();
+                        failure = ErrorText.of(error);
                     }
                     final int headlines = count;
                     final String problem = failure;

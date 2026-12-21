@@ -184,9 +184,7 @@ public final class EpgSheet {
                 outcome = EpgManager.refreshShortForChannel(activity, source, channel);
             }
         } catch (Exception error) {
-            String message = error.getMessage();
-            outcome = EpgManager.RefreshResult.fail(message == null || message.trim().isEmpty()
-                    ? error.getClass().getSimpleName() : message);
+            outcome = EpgManager.RefreshResult.fail(ErrorText.of(error));
         }
         if (Thread.currentThread().isInterrupted()) {
             return;

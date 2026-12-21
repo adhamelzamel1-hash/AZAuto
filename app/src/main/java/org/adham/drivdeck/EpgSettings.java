@@ -129,8 +129,7 @@ public final class EpgSettings {
                         LibraryPrefs.setEpgOffsetMinutes(activity, source.id, minutes);
                         ProviderMaintenance.ensureScheduled(activity);
                     } catch (Exception failure) {
-                        error = failure.getMessage() == null
-                                ? failure.getClass().getSimpleName() : failure.getMessage();
+                        error = ErrorText.of(failure);
                     }
                     final String problem = error;
                     main.post(() -> {

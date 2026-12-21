@@ -108,9 +108,7 @@ public final class ProviderMaintenance {
                     System.currentTimeMillis());
             return RefreshResult.ok(account, -1);
         } catch (Exception error) {
-            String message = error.getMessage();
-            return RefreshResult.fail(message == null ? error.getClass().getSimpleName()
-                    : message);
+            return RefreshResult.fail(ErrorText.of(error));
         }
     }
 

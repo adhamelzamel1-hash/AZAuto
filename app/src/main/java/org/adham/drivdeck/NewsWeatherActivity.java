@@ -511,7 +511,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                 handler.post(() -> {
                     if (generation == loadGeneration) {
                         newsStatus.setText(getString(R.string.news_load_failed,
-                                safeError(error)));
+                                ErrorText.of(error)));
                         newsStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
@@ -606,7 +606,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
                     weather = repository.loadWeather(NewsWeatherActivity.this,
                             latitude, longitude);
                 } catch (Exception error) {
-                    unavailable = getString(R.string.weather_load_failed, safeError(error));
+                    unavailable = getString(R.string.weather_load_failed, ErrorText.of(error));
                 }
             }
             if (weather == null) {
@@ -838,11 +838,6 @@ public final class NewsWeatherActivity extends LocaleActivity {
         } catch (Exception error) {
             Toast.makeText(this, R.string.news_no_browser, Toast.LENGTH_LONG).show();
         }
-    }
-
-    private String safeError(Exception error) {
-        String message = error.getMessage();
-        return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
     }
 
     private int dp(int value) {

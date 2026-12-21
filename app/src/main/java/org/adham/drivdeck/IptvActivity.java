@@ -928,7 +928,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_load_failed,
-                        safeError(e))));
+                        ErrorText.of(e))));
             }
         });
     }
@@ -959,7 +959,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_load_failed,
-                        safeError(e))));
+                        ErrorText.of(e))));
             }
         });
     }
@@ -1250,7 +1250,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             } catch (Exception e) {
                 handler.post(() -> {
                     if (generation == libraryGeneration) {
-                        status.setText(getString(R.string.iptv_load_failed, safeError(e)));
+                        status.setText(getString(R.string.iptv_load_failed, ErrorText.of(e)));
                         loadedCategoryId = null;
                     }
                 });
@@ -1349,7 +1349,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             } catch (Exception e) {
                 handler.post(() -> {
                     if (generation == libraryGeneration) {
-                        status.setText(getString(R.string.iptv_load_failed, safeError(e)));
+                        status.setText(getString(R.string.iptv_load_failed, ErrorText.of(e)));
                     }
                 });
             }
@@ -1516,7 +1516,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                     EpgManager.offsetMillis(this, from.id),
                     EpgManager.providerZone(this, from.id));
         } catch (Exception error) {
-            status.setText(getString(R.string.epg_catchup_failed, safeError(error)));
+            status.setText(getString(R.string.epg_catchup_failed, ErrorText.of(error)));
             return;
         }
         if (url == null || url.isEmpty()) {
@@ -1762,7 +1762,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             return error == null ? getString(R.string.provider_err_response)
                     : error.getClass().getSimpleName();
         }
-        return raw;
+        return ErrorText.sanitize(raw);
     }
 
     private void showAccountInfo(XtreamAccount account) {
@@ -1915,7 +1915,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_download_failed,
-                        safeError(e))));
+                        ErrorText.of(e))));
             }
         });
     }
@@ -2021,7 +2021,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_download_failed,
-                        safeError(e))));
+                        ErrorText.of(e))));
             }
         });
     }
@@ -3252,11 +3252,6 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             }
         }
         return -1;
-    }
-
-    private String safeError(Exception error) {
-        String message = error.getMessage();
-        return message == null ? error.getClass().getSimpleName() : message;
     }
 
     private TextView fieldLabel(String value) {

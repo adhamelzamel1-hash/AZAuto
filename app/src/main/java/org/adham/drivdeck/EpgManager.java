@@ -366,11 +366,8 @@ public final class EpgManager {
         return text.toString();
     }
 
+    /** The failure line the guide keeps: a reason a user can read, without the address behind it. */
     private static String message(Exception error) {
-        String message = error == null ? null : error.getMessage();
-        if (message == null || message.trim().isEmpty()) {
-            return error == null ? "" : error.getClass().getSimpleName();
-        }
-        return message;
+        return error == null ? "" : ErrorText.of(error);
     }
 }

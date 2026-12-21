@@ -864,7 +864,7 @@ public final class YouTubeActivity extends LocaleActivity {
                     loadingSubscriptions = false;
                     if (!destroyed) {
                         accountStatus.setText(getString(R.string.youtube_login_failed,
-                                String.valueOf(error.getMessage())));
+                                ErrorText.of(error)));
                         accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });
@@ -955,7 +955,7 @@ public final class YouTubeActivity extends LocaleActivity {
                 handler.post(() -> {
                     if (!destroyed) {
                         accountStatus.setText(getString(R.string.youtube_login_failed,
-                                String.valueOf(error.getMessage())));
+                                ErrorText.of(error)));
                         accountStatus.setTextColor(Theme.color(this, R.color.deck_danger));
                     }
                 });

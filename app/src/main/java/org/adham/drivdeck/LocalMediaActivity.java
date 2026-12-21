@@ -255,7 +255,7 @@ public final class LocalMediaActivity extends LocaleActivity {
         try {
             startActivityForResult(intent, PICK_FOLDER_REQUEST);
         } catch (Exception error) {
-            status.setText(getString(R.string.local_folder_picker_failed, safeError(error)));
+            status.setText(getString(R.string.local_folder_picker_failed, ErrorText.of(error)));
         }
     }
 
@@ -315,7 +315,7 @@ public final class LocalMediaActivity extends LocaleActivity {
                     if (generation == loadGeneration) {
                         status.setText(selectedFolder && e instanceof SecurityException
                                 ? getString(R.string.local_folder_access_failed)
-                                : getString(R.string.local_load_failed, safeError(e)));
+                                : getString(R.string.local_load_failed, ErrorText.of(e)));
                     }
                 });
                 return;
@@ -958,11 +958,6 @@ public final class LocalMediaActivity extends LocaleActivity {
             Toast.makeText(this, R.string.local_started, Toast.LENGTH_SHORT).show();
             finish();
         });
-    }
-
-    private String safeError(Exception error) {
-        String message = error.getMessage();
-        return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
     }
 
     private int dp(int value) {

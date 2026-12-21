@@ -139,7 +139,7 @@ final class YouTubeAuth {
             socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
             socket.setSoTimeout((int) LOGIN_TIMEOUT_MS);
         } catch (Exception error) {
-            listener.onResult(false, error.getMessage());
+            listener.onResult(false, ErrorText.of(error));
             return;
         }
         server = socket;
@@ -236,7 +236,7 @@ final class YouTubeAuth {
             listener.onResult(false, context.getString(R.string.youtube_login_timeout));
         } catch (Exception error) {
             listener.onResult(false, context.getString(R.string.youtube_login_failed,
-                    String.valueOf(error.getMessage())));
+                    ErrorText.of(error)));
         } finally {
             cancel();
         }
