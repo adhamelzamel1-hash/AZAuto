@@ -63,6 +63,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Map<String, long[]> downloadRateSamples = new HashMap<>();
     private volatile String downloadsSummary = "";
+    private final Runnable filterTick = () -> applyFilter();
     private final Runnable downloadsTicker = new Runnable() {
         @Override
         public void run() {
@@ -371,7 +372,8 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                applyFilter();
+                handler.removeCallbacks(filterTick);
+                handler.postDelayed(filterTick, 180L);
             }
 
             @Override

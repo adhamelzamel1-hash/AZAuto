@@ -46,6 +46,7 @@ public final class LocalMediaActivity extends LocaleActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Runnable filterTick = () -> applyView();
     private final List<LocalVideo> videos = new ArrayList<>();
     private final List<LocalVideo> shown = new ArrayList<>();
     private final Map<String, LocalLibrary.Watch> watch = new HashMap<>();
@@ -121,7 +122,8 @@ public final class LocalMediaActivity extends LocaleActivity {
 
             @Override
             public void afterTextChanged(Editable s) {
-                applyView();
+                handler.removeCallbacks(filterTick);
+                handler.postDelayed(filterTick, 150L);
             }
         });
         LinearLayout.LayoutParams searchParams = UiKit.fullWidth(this);
