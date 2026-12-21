@@ -20,6 +20,7 @@ public final class CarClockActivity extends LocaleActivity {
     private LinearLayout options;
     private CarClockView preview;
     private TextView hiddenNote;
+    private android.widget.Button stepsOption;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,6 +54,14 @@ public final class CarClockActivity extends LocaleActivity {
         options = new LinearLayout(this);
         options.setOrientation(LinearLayout.VERTICAL);
         root.addView(options, UiKit.fullWidth(this));
+
+        stepsOption = UiKit.button(this, getString(R.string.clock_steps_permission),
+                UiKit.ButtonStyle.SECONDARY);
+        stepsOption.setOnClickListener(v -> requestPermissions(
+                new String[]{android.Manifest.permission.ACTIVITY_RECOGNITION}, 44));
+        LinearLayout.LayoutParams stepsParams = UiKit.fullWidth(this);
+        stepsParams.topMargin = UiKit.dp(this, 16);
+        root.addView(stepsOption, stepsParams);
 
         setContentView(scroll);
         UiKit.applySystemBarInsets(scroll);
@@ -95,11 +104,15 @@ public final class CarClockActivity extends LocaleActivity {
             return;
         }
         addSection(getString(R.string.clock_face_title));
-        addChoices(CarClockView.facesFor(style), CarClockView.faceIndex(this, style),
+        addChoices(CarClockView.faceLabels(this, style), CarClockView.faceIndex(this, style),
                 index -> CarClockView.setFaceIndex(this, style, index));
         addSection(getString(R.string.clock_theme_title));
-        addChoices(CarClockView.themes(), CarClockView.themeIndex(this),
+        addChoices(CarClockView.themeLabels(this), CarClockView.themeIndex(this),
                 index -> CarClockView.setThemeIndex(this, index));
+
+        boolean counting = checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        stepsOption.setVisibility(counting ? View.GONE : View.VISIBLE);
     }
 
     private void pick(int style) {
