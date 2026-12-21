@@ -26,7 +26,8 @@ public final class HistoryPolicyTest {
                 0L, base.minWatchedMs);
         assertEquals(0.92f, base.completion, 0.001f);
         assertFalse("a finished film stays in the list", base.dropCompleted);
-        assertFalse("nothing rolls on to the next episode by itself", base.autoAdvance);
+        assertTrue("the car rolls on to the next episode the way its queue always has",
+                base.autoAdvance);
         assertTrue(base.isStandard());
     }
 

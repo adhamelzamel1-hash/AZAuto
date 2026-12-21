@@ -9,7 +9,7 @@ import java.util.List;
  *
  * Every default matches what the app already did before these options existed: thirty rows, every
  * session kept however brief, ninety two percent before an item is finished, finished items kept,
- * and no jumping to the next episode on its own.
+ * and the car rolling on to the next episode in the list the way its queue always has.
  */
 public final class HistoryPolicy {
     public static final int DEFAULT_MAX_ENTRIES = 30;
@@ -28,7 +28,7 @@ public final class HistoryPolicy {
     public final boolean autoAdvance;
 
     private static final HistoryPolicy STANDARD = new HistoryPolicy(DEFAULT_MAX_ENTRIES,
-            DEFAULT_MIN_WATCHED_MS, DEFAULT_COMPLETION, false, false);
+            DEFAULT_MIN_WATCHED_MS, DEFAULT_COMPLETION, false, true);
 
     private HistoryPolicy(int maxEntries, long minWatchedMs, float completion,
                           boolean dropCompleted, boolean autoAdvance) {

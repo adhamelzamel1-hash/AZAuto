@@ -2920,6 +2920,13 @@ public final class CarMediaBrowser {
                 break;
             }
         }
+        if (iptvMode == IptvMode.EPISODES && !HistoryPrefs.continuesToNextEpisode(activity)) {
+            // The viewer turned the roll-on off, so this episode stands alone in the player.
+            DeckItem chosen = queue.get(start);
+            queue.clear();
+            queue.add(chosen);
+            start = 0;
+        }
         callback.playQueue(queue, start, liveChannels && queue.size() > 1);
     }
 

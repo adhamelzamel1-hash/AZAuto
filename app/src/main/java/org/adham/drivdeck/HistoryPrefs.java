@@ -24,7 +24,7 @@ public final class HistoryPrefs {
                 preferences.getInt(IGNORE_SECONDS, 0) * 1_000L,
                 preferences.getInt(DONE_PERCENT, 92) / 100f,
                 preferences.getBoolean(DROP_DONE, false),
-                preferences.getBoolean(NEXT_EPISODE, false));
+                preferences.getBoolean(NEXT_EPISODE, true));
     }
 
     public static void setMaxEntries(Context context, int rows) {
@@ -58,8 +58,9 @@ public final class HistoryPrefs {
         preferences(context).edit().putBoolean(DROP_DONE, drops).apply();
     }
 
+    /** The car has always queued the episodes of a series, so the switch starts on. */
     public static boolean continuesToNextEpisode(Context context) {
-        return preferences(context).getBoolean(NEXT_EPISODE, false);
+        return preferences(context).getBoolean(NEXT_EPISODE, true);
     }
 
     public static void setContinuesToNextEpisode(Context context, boolean continues) {

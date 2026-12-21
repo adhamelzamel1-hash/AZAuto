@@ -69,6 +69,9 @@ public final class HistoryActivity extends LocaleActivity {
                 () -> HistoryPrefs.continuesToNextEpisode(this),
                 on -> HistoryPrefs.setContinuesToNextEpisode(this, on),
                 chip -> nextChip = chip);
+        TextView nextNote = UiKit.muted(this, getString(R.string.history_next_note));
+        nextNote.setPadding(0, 0, 0, UiKit.dp(this, 10));
+        rules.addView(nextNote, UiKit.fullWidth(this));
         root.addView(rules, UiKit.fullWidth(this));
 
         root.addView(UiKit.section(this, getString(R.string.history_entries)));

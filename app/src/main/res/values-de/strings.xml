@@ -118,6 +118,7 @@
     <string name="history_percent">%1$d%%</string>
     <string name="history_drop">Beendete Titel entfernen</string>
     <string name="history_next">Nächste Folge abspielen</string>
+    <string name="history_next_note">Ein: Das Auto spielt am Ende einer Folge die nächste aus der Serienliste ab. Aus: Es bleibt am Ende der gewählten Folge stehen.</string>
     <string name="history_entries">Gemerkte Einträge</string>
     <string name="history_empty">Noch nichts gesehen.</string>
     <string name="history_clear">Verlauf löschen</string>

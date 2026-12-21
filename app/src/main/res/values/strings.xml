@@ -118,6 +118,7 @@
     <string name="history_percent">%1$d%%</string>
     <string name="history_drop">Remove finished titles</string>
     <string name="history_next">Continue to the next episode</string>
+    <string name="history_next_note">On, the car plays the next episode in the series list when one ends. Off, it stops at the end of the episode you chose.</string>
     <string name="history_entries">Saved entries</string>
     <string name="history_empty">Nothing watched yet.</string>
     <string name="history_clear">Clear history</string>

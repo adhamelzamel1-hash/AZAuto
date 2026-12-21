@@ -118,6 +118,7 @@
     <string name="history_percent">%1$d%%</string>
     <string name="history_drop">إزالة العناوين المنتهية</string>
     <string name="history_next">الانتقال للحلقة التالية</string>
+    <string name="history_next_note">لما تكون شغّالة، العربية بتشغّل الحلقة اللي بعدها في قائمة المسلسل أول ما الحلقة تخلص. ولما تكون مقفولة، بتوقف عند آخر الحلقة اللي اخترتها.</string>
     <string name="history_entries">العناوين المحفوظة</string>
     <string name="history_empty">لم تُشاهد شيئًا بعد.</string>
     <string name="history_clear">مسح السجل</string>
