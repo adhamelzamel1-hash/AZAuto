@@ -37,6 +37,7 @@ public final class CarSpeedActivity extends LocaleActivity {
     private TextView liveChip;
     private TextView beepChip;
     private TextView nowValue;
+    private TextView offsetValue;
     private EditText limitInput;
     private Button permission;
     private CarMotion motion;
@@ -65,6 +66,8 @@ public final class CarSpeedActivity extends LocaleActivity {
                 chip -> liveChip = chip);
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
         card.addView(speedRow(), UiKit.fullWidth(this));
+        card.addView(UiKit.divider(this), UiKit.fullWidth(this));
+        card.addView(offsetRow(), UiKit.fullWidth(this));
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
         card.addView(limitRow(), UiKit.fullWidth(this));
         card.addView(UiKit.divider(this), UiKit.fullWidth(this));
@@ -126,6 +129,12 @@ public final class CarSpeedActivity extends LocaleActivity {
         label(liveChip, live);
         label(beepChip, CarSpeedPrefs.beep(this));
         permission.setVisibility(CarMotion.available(this) ? View.GONE : View.VISIBLE);
+        if (offsetValue != null) {
+            int offset = CarSpeedPrefs.offset(this);
+            offsetValue.setText(signed(offset));
+            offsetValue.setTextColor(Theme.color(this,
+                    offset == 0 ? R.color.deck_text : R.color.deck_accent));
+        }
     }
 
     private void showSpeed() {
@@ -180,6 +189,75 @@ public final class CarSpeedActivity extends LocaleActivity {
         line.addView(nowValue, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return line;
+    }
+
+    /**
+     * The gap between the phone's GPS and the car's own dial, stepped by one. Tapping the number
+     * returns it to zero, which is the reading the app used before the option existed.
+     */
+    private View offsetRow() {
+        LinearLayout line = UiKit.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
+        TextView name = UiKit.text(this, getString(R.string.speed_offset), 15,
+                Theme.color(this, R.color.deck_text), true);
+        name.setSingleLine(true);
+        line.addView(name, UiKit.weighted(this));
+
+        int surface = Theme.color(this, R.color.deck_surface_elevated);
+        int text = Theme.color(this, R.color.deck_text);
+        LinearLayout step = new LinearLayout(this);
+        step.setOrientation(LinearLayout.HORIZONTAL);
+        step.setGravity(Gravity.CENTER_VERTICAL);
+
+        Button less = UiKit.circleButton(this, "−", 40, 20, surface, text);
+        less.setContentDescription(getString(R.string.speed_offset_lower));
+        less.setOnClickListener(v -> shiftOffset(-1));
+        step.addView(less);
+
+        offsetValue = UiKit.text(this, signed(CarSpeedPrefs.offset(this)), 16, text, true);
+        offsetValue.setGravity(Gravity.CENTER);
+        offsetValue.setMinWidth(UiKit.dp(this, 46));
+        offsetValue.setOnClickListener(v -> {
+            CarSpeedPrefs.setOffset(this, 0);
+            refresh();
+        });
+        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        valueParams.setMarginStart(UiKit.dp(this, 4));
+        valueParams.setMarginEnd(UiKit.dp(this, 4));
+        step.addView(offsetValue, valueParams);
+
+        Button more = UiKit.circleButton(this, "+", 40, 18, surface, text);
+        more.setContentDescription(getString(R.string.speed_offset_raise));
+        more.setOnClickListener(v -> shiftOffset(1));
+        step.addView(more);
+
+        LinearLayout.LayoutParams stepParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stepParams.setMarginStart(UiKit.dp(this, 10));
+        line.addView(step, stepParams);
+
+        LinearLayout whole = new LinearLayout(this);
+        whole.setOrientation(LinearLayout.VERTICAL);
+        whole.addView(line, UiKit.fullWidth(this));
+        TextView note = UiKit.muted(this, getString(R.string.speed_offset_note));
+        note.setPadding(0, UiKit.dp(this, 2), 0, 0);
+        whole.addView(note, UiKit.fullWidth(this));
+        return whole;
+    }
+
+    private void shiftOffset(int delta) {
+        CarSpeedPrefs.setOffset(this, CarSpeedPrefs.offset(this) + delta);
+        refresh();
+    }
+
+    /** A correction of zero reads as nothing, and a positive one says so with its sign. */
+    private static String signed(int kmh) {
+        if (kmh > 0) {
+            return "+" + kmh;
+        }
+        return String.valueOf(kmh);
     }
 
     private View limitRow() {

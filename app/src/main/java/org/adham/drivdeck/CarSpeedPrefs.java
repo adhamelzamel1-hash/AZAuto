@@ -5,14 +5,18 @@ import android.content.SharedPreferences;
 
 /**
  * Phone-side switches for the live driving scene: the car moving with the real speedometer, the
- * speed readout, and the limit that turns the sign red. All of it stays off until he asks for it,
- * so the scene everyone already has keeps cruising the way it did.
+ * speed readout, the correction that lines that reading up with the car's own dial, and the limit
+ * that turns the sign red. All of it stays off until he asks for it, so the scene everyone already
+ * has keeps cruising the way it did.
  */
 public final class CarSpeedPrefs {
     public static final String PREFS = "car_speed_v1";
+    /** Past this the correction is a mistake in the entry, not a difference between dials. */
+    public static final int MAX_OFFSET = 30;
     private static final String LIVE = "live_driving";
     private static final String LIMIT = "speed_limit_kmh";
     private static final String BEEP = "speed_beep";
+    private static final String OFFSET = "speed_offset_kmh";
 
     private CarSpeedPrefs() {
     }
@@ -41,6 +45,35 @@ public final class CarSpeedPrefs {
 
     public static void setBeep(Context context, boolean beep) {
         preferences(context).edit().putBoolean(BEEP, beep).apply();
+    }
+
+    /**
+     * How far the phone's GPS reading sits from the car's own dial, in km/h. Zero means the
+     * screen shows the receiver's number untouched, which is how it behaved before the option.
+     */
+    public static int offset(Context context) {
+        return clampOffset(preferences(context).getInt(OFFSET, 0));
+    }
+
+    public static void setOffset(Context context, int kmh) {
+        preferences(context).edit().putInt(OFFSET, clampOffset(kmh)).apply();
+    }
+
+    /** A correction large enough to hide the real speed is not a correction. */
+    static int clampOffset(int kmh) {
+        return Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, kmh));
+    }
+
+    /**
+     * The number the car screen shows and the tone listens to. A parked receiver drifts a couple
+     * of kilometres an hour, and adding five to that would have the scene rolling while stopped.
+     */
+    static double corrected(double kmh, int offset) {
+        if (kmh <= 0) {
+            return 0;
+        }
+        double value = kmh + offset;
+        return value < 0 ? 0 : value;
     }
 
     /** A limit outside a plausible road range is treated as no limit. */

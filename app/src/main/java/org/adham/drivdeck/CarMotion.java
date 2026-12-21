@@ -98,7 +98,8 @@ public final class CarMotion implements CarSceneView.SpeedSource {
         if (Double.isNaN(kmh)) {
             return;
         }
-        lastKmh = CarSpeedPrefs.withDeadband(kmh);
+        lastKmh = CarSpeedPrefs.corrected(CarSpeedPrefs.withDeadband(kmh),
+                CarSpeedPrefs.offset(context));
         lastFixAt = SystemClock.elapsedRealtime();
     }
 

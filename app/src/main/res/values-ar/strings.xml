@@ -554,6 +554,10 @@
     <string name="speed_live">متابعة السيارة الحقيقية</string>
     <string name="speed_now">السرعة الآن</string>
     <string name="speed_no_fix">لا يوجد موقع بعد</string>
+    <string name="speed_offset">تصحيح السرعة (كم/س)</string>
+    <string name="speed_offset_note">يزيح قراءة الموقع لتطابق شاشة السيارة عدّاد سيارتك. اضغط الرقم للعودة إلى صفر.</string>
+    <string name="speed_offset_lower">إنقاص التصحيح</string>
+    <string name="speed_offset_raise">زيادة التصحيح</string>
     <string name="speed_limit">الحد الأقصى (كم/س)</string>
     <string name="speed_limit_hint">0 = بدون</string>
     <string name="speed_beep">تنبيه صوتي عند التجاوز</string>

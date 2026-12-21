@@ -554,6 +554,10 @@
     <string name="speed_live">Dem echten Auto folgen</string>
     <string name="speed_now">Tempo jetzt</string>
     <string name="speed_no_fix">noch kein GPS-Wert</string>
+    <string name="speed_offset">Tempo-Korrektur (km/h)</string>
+    <string name="speed_offset_note">Verschiebt den GPS-Wert, damit das Auto-Display zu Ihrem Tacho passt. Zahl antippen für Null.</string>
+    <string name="speed_offset_lower">Korrektur verringern</string>
+    <string name="speed_offset_raise">Korrektur erhöhen</string>
     <string name="speed_limit">Tempolimit (km/h)</string>
     <string name="speed_limit_hint">0 = keins</string>
     <string name="speed_beep">Piepen bei Überschreitung</string>

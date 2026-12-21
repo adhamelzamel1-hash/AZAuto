@@ -583,6 +583,10 @@
     <string name="speed_live">Follow the real car</string>
     <string name="speed_now">Speed now</string>
     <string name="speed_no_fix">no GPS reading yet</string>
+    <string name="speed_offset">Speed correction (km/h)</string>
+    <string name="speed_offset_note">Shifts the GPS reading so the car screen matches your own dial. Tap the number to set it back to zero.</string>
+    <string name="speed_offset_lower">Lower the correction</string>
+    <string name="speed_offset_raise">Raise the correction</string>
     <string name="speed_limit">Speed limit (km/h)</string>
     <string name="speed_limit_hint">0 = none</string>
     <string name="speed_beep">Beep when over it</string>
