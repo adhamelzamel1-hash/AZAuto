@@ -22,7 +22,7 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - أدوات التحكم في المشغّل تختفي تلقائيًا أثناء تشغيل الفيديو.
 - أُزيل زر ملء الشاشة غير الفعّال من مشغّل السيارة، وأزرار شريط يوتيوب في الهاتف تتسع الآن في صفين.
 
-## What's new in the feature expansion / الجديد في موسّع المميزات
+## What's new in 0.7.29 / الجديد في 0.7.29
 
 Everything below is optional and starts switched off or at today's behaviour, so an existing
 install keeps the look, the layout and the preferences it already had until you change them.

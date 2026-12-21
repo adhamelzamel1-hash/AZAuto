@@ -1,7 +1,7 @@
 {
-  "versionCode": 41,
-  "versionName": "0.7.28",
-  "apk": "AZAuto-0.7.28.apk",
-  "sha256": "7901309c5a3083e9cb3be82b5a376e0dec0efcf63f6c1972f1054106aa9c75f8",
-  "notes": "Car home now shows Continue watching and Recently watched above Ready to watch: tap a half-watched video to resume where you left off, with a progress bar and percentage. Steering-wheel and media next/previous buttons now skip through your list (live channels wrap around, local videos stop at the ends). Car IPTV search is now behind a Search button so the channel list shows more rows. The car keyboard shows what you type, playback errors offer a retry, player controls hide automatically while a video plays, the dead Fullscreen button is gone, and the phone YouTube toolbar buttons now fit on two rows."
+  "versionCode": 42,
+  "versionName": "0.7.29",
+  "apk": "AZAuto-0.7.29.apk",
+  "sha256": "968d3b372476c77b69c88d5251f8df7782ee79799598c5b219c232aba249060b",
+  "notes": "The car home now drives itself: it reads your speed live, turns the limit sign red and sounds a beep when you go over, and you can set the limit by hand or take it from the road. A new Car Display settings screen lets you choose which cards the car home shows, restyle the news ticker and the weather scene, pick a 12- or 24-hour clock, and decide where the car opens and whether it returns to what you were last watching. Search now covers everything at once, channels, videos, movies, series, podcasts and files on the phone, and the library gained groups and collections, a programme guide, and a download queue you can reorder. Playback remembers where you stopped, suggests what you are likely to want next, and resumes across sources. Appearance, profiles, storage, diagnostics and backup each have their own screen. The audible over-speed alert is heard on the head unit rather than the phone speaker. All of it starts switched off or exactly as before, so updating keeps your current layout and preferences until you turn something on."
 }
