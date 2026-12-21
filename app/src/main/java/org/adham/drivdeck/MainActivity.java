@@ -339,9 +339,16 @@ public final class MainActivity extends LocaleActivity {
                 UiKit.ButtonStyle.SECONDARY);
         history.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, HistoryActivity.class)));
-        LinearLayout.LayoutParams historyParams = UiKit.fullWidth(this);
-        historyParams.topMargin = dp(10);
-        content.addView(history, historyParams);
+        Button collections = UiKit.button(this, getString(R.string.collections_open),
+                UiKit.ButtonStyle.SECONDARY);
+        collections.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, CollectionsActivity.class)));
+        LinearLayout libraryRow = UiKit.row(this);
+        libraryRow.addView(history, UiKit.weighted(this));
+        libraryRow.addView(collections, UiKit.weighted(this));
+        LinearLayout.LayoutParams libraryParams = UiKit.fullWidth(this);
+        libraryParams.topMargin = dp(10);
+        content.addView(libraryRow, libraryParams);
 
         TextView creator = UiKit.muted(this, getString(R.string.created_by));
         creator.setTextSize(11);

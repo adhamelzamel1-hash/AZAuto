@@ -23,6 +23,7 @@ public final class LibraryPrefs {
     private static final String KEY_SOURCES = "sources";
     private static final String KEY_FALLBACK = "quality_fallback";
     private static final String KEY_FAV_GROUPS = "fav_groups";
+    private static final String KEY_COLLECTIONS = "media_collections";
     private static final String KEY_EPG_REMINDERS = "epg_reminders";
 
     private LibraryPrefs() {
@@ -273,6 +274,15 @@ public final class LibraryPrefs {
 
     public static List<String> favouriteGroupKeys(Context context, String groupId) {
         return FavouriteGroups.keysOf(loadFavouriteGroups(context), groupId);
+    }
+
+    /** Viewer-built shelves: names and media identities only, never stream URLs. */
+    public static List<MediaCollections.Group> loadCollections(Context context) {
+        return MediaCollections.decode(prefs(context).getString(KEY_COLLECTIONS, "[]"));
+    }
+
+    public static void saveCollections(Context context, List<MediaCollections.Group> groups) {
+        prefs(context).edit().putString(KEY_COLLECTIONS, MediaCollections.encode(groups)).apply();
     }
 
     /** Manual EPG time offset in minutes for a provider; 0 means no correction. */
