@@ -217,6 +217,8 @@ public final class CarSpeedActivity extends LocaleActivity {
 
         offsetValue = UiKit.text(this, signed(CarSpeedPrefs.offset(this)), 16, text, true);
         offsetValue.setGravity(Gravity.CENTER);
+        // A sign belongs to the left of a number even when the screen reads right to left.
+        offsetValue.setTextDirection(View.TEXT_DIRECTION_LTR);
         offsetValue.setMinWidth(UiKit.dp(this, 46));
         offsetValue.setOnClickListener(v -> {
             CarSpeedPrefs.setOffset(this, 0);
