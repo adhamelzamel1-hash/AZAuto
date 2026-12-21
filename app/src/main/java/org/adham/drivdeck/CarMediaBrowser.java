@@ -3560,9 +3560,9 @@ public final class CarMediaBrowser {
         }
         homeView.setVisibility(view == homeView ? View.VISIBLE : View.GONE);
         if (view == homeView) {
-            if (CarSpeedPrefs.live(activity)) {
-                ensureMotion().start();
-            }
+            // stopMotion on the way out dropped the source the scene was reading, so the fresh
+            // one has to be handed to the scene as well as started.
+            applyDriving();
         } else {
             stopMotion();
         }
