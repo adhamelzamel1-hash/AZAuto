@@ -12,11 +12,18 @@ import java.util.List;
 
 /**
  * Small capped playback history used by Continue Watching and Recently Played.
- * Entries never contain credentials; rejected entries are dropped silently.
+ *
+ * A row has to remember the stream address to resume a title, and an Xtream address carries the
+ * provider's username and password. The rows are therefore sealed with the Android KeyStore before
+ * they touch disk. Builds before this one wrote the list as plain text; the first read moves those
+ * rows into the sealed form and deletes the plain copy.
  */
 public final class MediaHistory {
     private static final String PREFS = "azauto_history_v1";
+    /** The plain-text key of older builds. Never written again. */
     private static final String KEY = "entries";
+    private static final String SEALED_KEY = "entries_enc";
+    private static final String KEY_ALIAS = "drivedeck_history_v1";
 
     public static final class Entry {
         public final String id;
@@ -73,6 +80,7 @@ public final class MediaHistory {
 
     private final Context context;
     private final SharedPreferences preferences;
+    private final SecureStore secureStore = new SecureStore(KEY_ALIAS);
     /** When the current session began, so a two second tap can be recognised as one. */
     private long sessionStartedAt;
 
@@ -82,9 +90,27 @@ public final class MediaHistory {
     }
 
     public synchronized List<Entry> load() {
+        String sealed = preferences.getString(SEALED_KEY, null);
+        if (sealed != null) {
+            try {
+                return parse(secureStore.decrypt(sealed));
+            } catch (Exception unreadable) {
+                // A row that cannot be opened is not worth a crash; the history starts empty.
+                return new ArrayList<>();
+            }
+        }
+        String legacy = preferences.getString(KEY, null);
+        if (legacy == null) {
+            return new ArrayList<>();
+        }
+        List<Entry> entries = parse(legacy);
+        save(entries);
+        return entries;
+    }
+
+    private static List<Entry> parse(String value) {
         List<Entry> entries = new ArrayList<>();
-        String value = preferences.getString(KEY, null);
-        if (value == null) {
+        if (value == null || value.trim().isEmpty()) {
             return entries;
         }
         try {
@@ -228,9 +254,13 @@ public final class MediaHistory {
     }
 
     public synchronized void clear() {
-        preferences.edit().remove(KEY).apply();
+        preferences.edit().remove(KEY).remove(SEALED_KEY).apply();
     }
 
+    /**
+     * Seals the rows and drops the plain-text copy in the same commit. If the KeyStore refuses, the
+     * plain rows stay where they were rather than a new unsealed copy being written over them.
+     */
     private void save(List<Entry> entries) {
         JSONArray array = new JSONArray();
         for (Entry entry : entries) {
@@ -240,7 +270,12 @@ public final class MediaHistory {
                 // Entry cannot be serialized; skip it.
             }
         }
-        preferences.edit().putString(KEY, array.toString()).apply();
+        try {
+            String sealed = secureStore.encrypt(array.toString());
+            preferences.edit().putString(SEALED_KEY, sealed).remove(KEY).apply();
+        } catch (Exception sealedFailed) {
+            // Without the key the rows are not written at all: plain text is never an option.
+        }
     }
 
     private static float clamp(float fraction) {
