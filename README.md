@@ -22,6 +22,63 @@ AZAuto هو تطبيق Android Auto يعرض قنوات IPTV المباشرة و
 - أدوات التحكم في المشغّل تختفي تلقائيًا أثناء تشغيل الفيديو.
 - أُزيل زر ملء الشاشة غير الفعّال من مشغّل السيارة، وأزرار شريط يوتيوب في الهاتف تتسع الآن في صفين.
 
+## What's new in the feature expansion / الجديد في موسّع المميزات
+
+Everything below is optional and starts switched off or at today's behaviour, so an existing
+install keeps the look, the layout and the preferences it already had until you change them.
+
+- **Live driving.** The car home follows the real car: the road, wheels and trees move at the
+  actual speed and stop when the car stops, the sky is placed by the real sun and moon, and the
+  lamps come on at dusk. An optional speed-limit sign warns with a beep when you pass it, with a
+  GPS correction offset and an optional street limit read from OpenStreetMap.
+- **Car Display settings.** Choose which cards the car home shows and where they sit, restyle the
+  news ticker and the weather scene, pick a 12- or 24-hour clock, and decide where the head unit
+  opens when the phone starts projecting — with a live preview drawn at the head unit's own size.
+- **Car clock faces.** Several watch faces for the car screen, including step counting where the
+  phone supports it.
+- **Universal search.** One search across favourites, live channels, movies, series, downloads and
+  the videos on this phone, with filters by source.
+- **Media library, favourite groups and collections.** Name your own shelves, reorder them and move
+  items between them.
+- **Programme guide.** EPG for live channels with catch-up and reminders.
+- **Download queue.** Concurrency limit, Wi-Fi-only switch, retry, progress, speed and time left.
+- **Local media.** Search, sorting, per-folder options, playlists and subtitles over a cached index.
+- **Playback intelligence.** Resume behaviour, skip step, preferred audio and subtitle languages,
+  auto next episode, sleep timer, and how the player recovers when a stream drops.
+- **Appearance.** Optional dark palettes, accent colours, transparency, text size, motion and saved
+  looks, with export and import.
+- **Profiles.** Save a whole set of options under a name and switch between them. A profile never
+  holds a password or a stream link.
+- **Storage, diagnostics and backup.** Per-cache sizes with individual clear actions, an optional
+  cache limit and a low-storage warning; a device, connection and playback report built from real
+  readings; and a single backup file taken section by section, with an optional passphrase that
+  encrypts the sensitive parts.
+
+كل ما يلي اختياري ويبدأ مغلقًا أو بنفس السلوك الحالي، لذلك أي تثبيت قائم يحتفظ بنفس الشكل
+والتخطيط والتفضيلات إلى أن تغيّرها أنت.
+
+- **القيادة الحيّة.** شاشة السيارة تتابع السيارة الحقيقية: الطريق والعجلات والأشجار تتحرك بسرعة
+  السيارة وتتوقف بتوقفها، والشمس والقمر في مكانهما الحقيقي، والمصابيح تشتغل مع المغرب. ويمكن
+  ظهور لافتة حد أقصى تنبّهك صوتيًا عند التجاوز، مع تصحيح لقراءة الموقع وحدّ الشارع من OpenStreetMap.
+- **إعدادات شاشة السيارة.** اختر البطاقات التي تظهر في الرئيسية وأماكنها، وعدّل شكل شريط الأخبار
+  ومشهد الطقس، وصيغة الساعة 12 أو 24 ساعة، ومكان فتح الشاشة عند الاتصال بالسيارة — مع معاينة حيّة
+  بحجم شاشة السيارة نفسها.
+- **وجوه الساعة.** أكثر من واجهة ساعة لشاشة السيارة، مع عدّ الخطوات إذا كان الهاتف يدعمه.
+- **بحث شامل.** بحث واحد في المفضلة والقنوات المباشرة والأفلام والمسلسلات والتنزيلات وفيديوهات
+  الهاتف، مع فلاتر حسب المصدر.
+- **مكتبة الوسائط ومجموعات المفضلة والمجموعات.** اصنع أرففك الخاصة بأسمائك، ورتّبها وانقل العناصر بينها.
+- **دليل البرامج.** جدول البث المباشر مع إعادة الحلقة والتذكيرات.
+- **طابور التنزيل.** عدد التنزيلات المتزامنة، واقتصار على واي فاي، وإعادة المحاولة، والتقدّم والسرعة
+  والوقت المتبقي.
+- **الوسائط المحلية.** بحث وترتيب وخيارات لكل مجلد وقوائم تشغيل وترجمة، فوق فهرس محفوظ.
+- **ذكاء التشغيل.** استكمال المشاهدة، وحجم القفزة، ولغة الصوت والترجمة المفضلة، والحلقة التالية
+  تلقائيًا، ومؤقّت النوم، وسلوك المشغّل عند انقطاع البث.
+- **المظهر.** أنماط داكنة وألوان تمييز وشفافية وحجم خط وحركة، مع أشكال محفوظة وتصدير واستيراد.
+- **ملفات التخصيص.** احفظ كل الاختيارات تحت اسم وبدّل بينها. ملف التخصيص لا يحمل كلمة مرور ولا رابط بث.
+- **التخزين والتشخيص والنسخ الاحتياطي.** حجم كل ذاكرة مؤقتة مع زر لمسحها، وسقف اختياري للحجم،
+  وتنبيه عند ضيق المساحة، وتقرير جهاز واتصال وتشغيل مبني على قيم حقيقية، وملف نسخة احتياطية واحد
+  قسمًا قسمًا مع كلمة مرور اختيارية تشفّر الأجزاء الحسّاسة.
+
 ## Screenshots / لقطات الشاشة
 
 ### Car screen / شاشة السيارة
@@ -120,11 +177,21 @@ Open AZAuto on the phone, tap **Updates**, then **Check for updates**. If a newe
 - Phone videos stay on the phone. Choosing a folder grants access to that folder only.
 - YouTube uses the official player; no YouTube streams are downloaded or extracted.
 - News uses Google News RSS search feeds. Weather uses Open-Meteo with the phone location; no background location is used.
+- A backup carries provider logins and stream links only when you give it a passphrase. Without one those parts are left out of the file instead of being written in the open.
+- The diagnostics report holds device and session readings only — never a password, a token or a full stream URL.
+- Clearing a cache never removes saved providers, credentials, favourites, downloaded media, collections or profiles.
+- The app does not watch the clipboard, and it does not read the step counter or restart guide reminders after a reboot until you use those features.
+- The optional street speed limit reads OpenStreetMap data while you drive, and stays switched off until you turn it on.
 
 - بيانات دخول IPTV تُدخل داخل التطبيق وتُشفّر بمفتاح Android KeyStore على الهاتف، ولا تظهر أبدًا على شاشة السيارة.
 - فيديوهات الهاتف تبقى على الهاتف، واختيار مجلد يمنح الوصول إلى ذلك المجلد فقط.
 - يوتيوب يعمل بالمشغّل الرسمي دون تنزيل أو استخراج أي بث.
 - الأخبار من خلاصات Google News، والطقس من Open-Meteo بموقع الهاتف دون تتبع في الخلفية.
+- نسخة الاحتياط لا تحمل بيانات دخول المزودات أو روابط البث إلا إذا حددت كلمة مرور؛ وبدونها تُستبعد هذه الأجزاء من الملف بدل كتابتها مكشوفة.
+- تقرير التشخيص يحتوي على قراءات الجهاز والجلسة فقط — بلا كلمة مرور أو رمز أو رابط بث كامل.
+- مسح الذاكرة المؤقتة لا يحذف أبدًا المزودات المحفوظة أو بيانات الدخول أو المفضلة أو الوسائط المنزّلة أو المجموعات أو ملفات التخصيص.
+- التطبيق لا يراقب الحافظة، ولا يقرأ عدّ الخطوات ولا يعيد جدولة تذكيرات دليل البرامج بعد إعادة التشغيل إلا بعد أن تستخدم هذه المميزات.
+- حدّ السرعة من الخريطة يقرأ بيانات OpenStreetMap أثناء القيادة فقط، ويبقى مغلقًا حتى تفعّله.
 
 ## Build / البناء
 
