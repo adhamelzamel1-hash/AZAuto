@@ -46,6 +46,8 @@ public final class CarSceneView extends View {
     private static final float ARC_BASE = 104f;
     private static final float ARC_LIFT = 70f;
     private static final int FRAME_DELAY_MS = 33;
+    /** What the plate says instead of a number, for a car whose GPS has gone quiet. */
+    private static final String NO_READING = "—";
 
     private static final int SUN = 1;
     private static final int RAIN = 2;
@@ -123,28 +125,28 @@ public final class CarSceneView extends View {
     private int weatherCode;
     private double weatherDust;
 
-    /** Reads the car's speed when the scene is following it instead of cruising. */
+    /**
+     * The car's own reading, which the driving monitor hands to the scene. Asking whether the
+     * reading is still arriving is what lets the plate admit it has nothing rather than repeat the
+     * last number it was given, or the zero it returns for a car it cannot see.
+     */
     public interface SpeedSource {
         double kmh();
+
+        default boolean hasFix() {
+            return true;
+        }
     }
 
-    /** Asked for a warning tone the moment the car is judged to be over its limit. */
-    public interface AlertListener {
-        void onBeep();
-    }
-
-    private SpeedSource speedSource;
-    private AlertListener alertListener;
-    private boolean beepEnabled;
     private boolean live;
     private float travel;
     private long lastFrameAt;
     private double shownKmh = CRUISE_KMH;
+    private boolean speedFresh;
     private int speedLimit;
     private boolean showSpeed;
     private boolean overLimit;
     private double sceneLongitude = Double.NaN;
-    private final SpeedAlert alert = new SpeedAlert();
     /** The arrangement editor's slot for the sign, plus the padding that grid is drawn with. */
     private int[] signSlot;
     private int signInset;
@@ -257,31 +259,41 @@ public final class CarSceneView extends View {
 
     /**
      * Turns the scene onto the real car: the road, the wheels and the trees move by the metres the
-     * car has covered, the sky is placed by the actual sun, and the lamps come on at dusk.
+     * car has covered, the sky is placed by the actual sun, and the lamps come on at dusk. The
+     * reading itself arrives from outside, because a head unit that has stopped drawing this view
+     * is still a car that is moving.
      */
-    public void setLive(boolean live, SpeedSource source) {
+    public void setLive(boolean live) {
         this.live = live;
-        this.speedSource = source;
         this.lastFrameAt = 0;
         if (!live) {
-            alert.reset();
+            speedFresh = false;
+            shownKmh = CRUISE_KMH;
             overLimit = false;
         }
         invalidate();
     }
 
-    /** Where the warning tone goes when the limit is crossed. */
-    public void setAlertListener(AlertListener listener) {
-        alertListener = listener;
+    /** The latest reading, and whether it is fresh enough to be worth printing as a number. */
+    public void setSpeedReading(double kmh, boolean fresh) {
+        shownKmh = kmh;
+        speedFresh = fresh;
+        invalidate();
     }
 
-    /** The limit plate and the speed readout, and whether passing the limit may make a noise. */
-    public void setSpeed(int limitKmh, boolean readout, boolean beep) {
+    /** Whether the car is over its limit right now, which is what turns the sign red. */
+    public void setOverLimit(boolean over) {
+        if (overLimit == over) {
+            return;
+        }
+        overLimit = over;
+        invalidate();
+    }
+
+    /** The limit plate and the speed readout that hangs under it. */
+    public void setSpeed(int limitKmh, boolean readout) {
         speedLimit = limitKmh;
         showSpeed = readout;
-        beepEnabled = beep;
-        alert.reset();
-        overLimit = false;
         invalidate();
     }
 
@@ -345,16 +357,9 @@ public final class CarSceneView extends View {
         if (!animate) {
             return;
         }
-        double kmh = live && speedSource != null ? speedSource.kmh() : CRUISE_KMH;
-        shownKmh = kmh;
+        // A reading that has gone quiet stops the road rather than invent a speed for it.
+        double kmh = live ? (speedFresh ? shownKmh : 0) : CRUISE_KMH;
         travel += (float) (kmh / 3.6) * PX_PER_METRE * dt;
-        if (live) {
-            boolean beep = alert.update(kmh, speedLimit, now);
-            overLimit = alert.isOver();
-            if (beep && beepEnabled && alertListener != null) {
-                alertListener.onBeep();
-            }
-        }
     }
 
     private void drawScene(Canvas canvas, float t) {
@@ -885,7 +890,7 @@ public final class CarSceneView extends View {
         if (!showSpeed) {
             return;
         }
-        String label = Math.round(shownKmh) + " km/h";
+        String label = live && !speedFresh ? NO_READING : Math.round(shownKmh) + " km/h";
         paint.setStyle(Paint.Style.FILL);
         paint.setTextSize(13f * s);
         paint.setTextAlign(Paint.Align.CENTER);

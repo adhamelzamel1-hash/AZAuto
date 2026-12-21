@@ -180,6 +180,7 @@ public final class CarMotion implements CarSceneView.SpeedSource {
     }
 
     /** True while a fresh fix is arriving, so the screen can say the reading is live. */
+    @Override
     public boolean hasFix() {
         return lastFixAt != 0 && SystemClock.elapsedRealtime() - lastFixAt <= STALE_MS;
     }

@@ -189,6 +189,24 @@ public final class CarMediaBrowser {
     private CarMotion carMotion;
     private MapSpeedLimit mapLimit;
     private android.media.ToneGenerator speedTone;
+    /** How often the driving monitor asks the phone what the car is doing. */
+    private static final long DRIVING_TICK_MS = 1_000L;
+    private final SpeedAlert drivingAlert = new SpeedAlert();
+    /** The limit the sign carries right now, which the map may be rewriting under the manual one. */
+    private int drivingLimit;
+    private boolean drivingBeep;
+    /**
+     * Watches the speed on its own clock. The alert used to be judged while the scene painted, so a
+     * frame that never arrived — a head unit that stopped drawing this view, or a scene asked to
+     * hold still — took the warning along with the animation.
+     */
+    private final Runnable drivingTick = new Runnable() {
+        @Override
+        public void run() {
+            readDriving();
+            handler.postDelayed(this, DRIVING_TICK_MS);
+        }
+    };
     /** The street limit the map last answered with, or zero to keep the manual one on the sign. */
     private int mapLimitKmh;
     private SharedPreferences speedPrefs;
@@ -397,16 +415,51 @@ public final class CarMediaBrowser {
             stopMapLimit();
         }
         if (homeScene != null) {
-            homeScene.setLive(live, live ? ensureMotion() : null);
+            homeScene.setLive(live);
             int limit = mapped && mapLimitKmh > 0 ? mapLimitKmh : CarSpeedPrefs.limit(activity);
-            homeScene.setSpeed(limit, live, CarSpeedPrefs.beep(activity));
-            homeScene.setAlertListener(live ? this::warnOverLimit : null);
+            drivingBeep = CarSpeedPrefs.beep(activity);
+            if (limit != drivingLimit) {
+                drivingLimit = limit;
+                drivingAlert.reset();
+                homeScene.setOverLimit(false);
+            }
+            homeScene.setSpeed(limit, live);
         }
         if (!live) {
             stopMotion();
         } else if (homeView != null && homeView.getVisibility() == View.VISIBLE) {
             ensureMotion().start();
+            startDrivingWatch();
         }
+    }
+
+    /** One look at the car, judged for the sign and the tone on the monitor's own clock. */
+    private void readDriving() {
+        CarSceneView.SpeedSource motion = carMotion;
+        if (motion == null || homeScene == null || !CarSpeedPrefs.live(activity)) {
+            stopDrivingWatch();
+            return;
+        }
+        boolean fresh = motion.hasFix();
+        double kmh = fresh ? motion.kmh() : 0;
+        homeScene.setSpeedReading(kmh, fresh);
+        // A reading that went quiet clears the warning rather than shouting about a speed it no
+        // longer has; a car that is truly stopped still reports, and still reads as zero.
+        boolean beep = drivingAlert.update(kmh, drivingLimit, SystemClock.uptimeMillis());
+        homeScene.setOverLimit(drivingAlert.isOver());
+        if (beep && drivingBeep) {
+            warnOverLimit();
+        }
+    }
+
+    private void startDrivingWatch() {
+        handler.removeCallbacks(drivingTick);
+        readDriving();
+        handler.postDelayed(drivingTick, DRIVING_TICK_MS);
+    }
+
+    private void stopDrivingWatch() {
+        handler.removeCallbacks(drivingTick);
     }
 
     private void ensureMapLimit() {
@@ -453,6 +506,8 @@ public final class CarMediaBrowser {
 
     private void stopMotion() {
         stopMapLimit();
+        stopDrivingWatch();
+        drivingAlert.reset();
         releaseSpeedTone();
         if (carMotion != null) {
             carMotion.stop();
@@ -2334,7 +2389,7 @@ public final class CarMediaBrowser {
                     if (generation == localLoadGeneration) {
                         localStatus.setText(selectedFolder && error instanceof SecurityException
                                 ? activity.getString(R.string.local_folder_access_failed)
-                                : activity.getString(R.string.car_load_failed, safeError(error)));
+                                : activity.getString(R.string.car_load_failed, ErrorText.of(error)));
                     }
                 });
                 return;
@@ -2545,7 +2600,7 @@ public final class CarMediaBrowser {
                         iptvRows.clear();
                         iptvAdapter.notifyDataSetChanged();
                         iptvStatus.setText(activity.getString(R.string.car_load_failed,
-                                safeError(error)));
+                                ErrorText.of(error)));
                     }
                 });
             }
@@ -2810,7 +2865,7 @@ public final class CarMediaBrowser {
                         iptvRows.clear();
                         iptvAdapter.notifyDataSetChanged();
                         iptvStatus.setText(activity.getString(R.string.car_load_failed,
-                                safeError(error)));
+                                ErrorText.of(error)));
                     }
                 });
             }
@@ -3100,7 +3155,7 @@ public final class CarMediaBrowser {
                 handler.post(() -> {
                     if (generation == iptvLoadGeneration) {
                         iptvStatus.setText(activity.getString(R.string.car_load_failed,
-                                safeError(error)));
+                                ErrorText.of(error)));
                     }
                 });
             }
@@ -3390,7 +3445,7 @@ public final class CarMediaBrowser {
                 handler.post(() -> {
                     if (generation == newsWeatherLoadGeneration) {
                         newsStatus.setText(activity.getString(R.string.news_load_failed,
-                                safeError(error)));
+                                ErrorText.of(error)));
                         newsStatus.setTextColor(Theme.color(activity, R.color.deck_danger));
                     }
                 });
@@ -3473,7 +3528,7 @@ public final class CarMediaBrowser {
                     weather = newsRepository.loadWeather(activity, latitude, longitude, false);
                 } catch (Exception error) {
                     unavailable = activity.getString(R.string.weather_load_failed,
-                            safeError(error));
+                            ErrorText.of(error));
                 }
             }
             if (weather == null) {
@@ -3746,11 +3801,6 @@ public final class CarMediaBrowser {
             value = value.isEmpty() ? rating.trim() : value + " · " + rating.trim();
         }
         return value;
-    }
-
-    private String safeError(Exception error) {
-        String message = error.getMessage();
-        return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
     }
 
     private int dp(int value) {
