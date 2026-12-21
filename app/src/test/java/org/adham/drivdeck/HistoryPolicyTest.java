@@ -22,7 +22,8 @@ public final class HistoryPolicyTest {
     public void changing_nothing_keeps_the_rules_the_app_already_had() {
         HistoryPolicy base = HistoryPolicy.standard();
         assertEquals(30, base.maxEntries);
-        assertEquals(15_000L, base.minWatchedMs);
+        assertEquals("no session was ever thrown away for being short",
+                0L, base.minWatchedMs);
         assertEquals(0.92f, base.completion, 0.001f);
         assertFalse("a finished film stays in the list", base.dropCompleted);
         assertFalse("nothing rolls on to the next episode by itself", base.autoAdvance);
@@ -47,13 +48,19 @@ public final class HistoryPolicyTest {
     }
 
     @Test
-    public void a_tap_that_lasted_two_seconds_is_not_a_session() {
+    public void a_short_tap_is_kept_until_the_viewer_asks_for_it_to_be_ignored() {
         HistoryPolicy base = HistoryPolicy.standard();
-        assertFalse(base.worthRecording(2_000L, 0.001f, false));
+        assertTrue("nothing was ever dropped for being brief",
+                base.worthRecording(2_000L, 0.001f, false));
+
+        HistoryPolicy tidy = HistoryPolicy.of(30, HistoryPolicy.SUGGESTED_MIN_WATCHED_MS,
+                0.9f, false, false);
+        assertFalse("a two second tap is a mistake, not a session",
+                tidy.worthRecording(2_000L, 0.001f, false));
         assertTrue("a jump to the middle counts even when the player was open a moment",
-                base.worthRecording(2_000L, 0.5f, false));
-        assertTrue(base.worthRecording(15_000L, 0f, false));
-        assertTrue("finishing counts however briefly", base.worthRecording(0L, 0f, true));
+                tidy.worthRecording(2_000L, 0.5f, false));
+        assertTrue(tidy.worthRecording(HistoryPolicy.SUGGESTED_MIN_WATCHED_MS, 0f, false));
+        assertTrue("finishing counts however briefly", tidy.worthRecording(0L, 0f, true));
 
         HistoryPolicy patient = HistoryPolicy.of(30, 60_000L, 0.9f, false, false);
         assertFalse("the viewer asked to ignore anything under a minute",

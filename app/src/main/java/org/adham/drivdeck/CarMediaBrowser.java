@@ -222,6 +222,7 @@ public final class CarMediaBrowser {
     private Button youtubeReloadButton;
     private View youtubeFullscreenView;
     private FrameLayout youtubeFullscreenOverlay;
+    private View historyActionsOverlay;
     private WebChromeClient.CustomViewCallback youtubeFullscreenCallback;
     private boolean youtubeSiteMode = true;
     private EditText youtubeTextBuffer;
@@ -683,8 +684,87 @@ public final class CarMediaBrowser {
     }
 
     private boolean heroInProgress(MediaHistory.Entry entry) {
-        return entry.kind != DeckItem.Kind.IPTV
+        return !entry.watched && entry.kind != DeckItem.Kind.IPTV
                 && entry.fraction > 0.01f && entry.fraction < 0.95f;
+    }
+
+    /**
+     * Offers the two things a tap on a row cannot: saying it is finished, and taking it out of the
+     * list. Neither touches the download, the favourite or the provider entry. A system dialog is
+     * not an option on this screen, so the sheet is drawn inside the browser like the player.
+     */
+    private void showHistoryActions(MediaHistory.Entry entry) {
+        if (root == null || historyActionsOverlay != null) {
+            return;
+        }
+        FrameLayout scrim = new FrameLayout(activity);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setClickable(true);
+        scrim.setOnClickListener(v -> hideHistoryActions());
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiKit.shape(glassSurface(), dp(16), dp(1), withAlpha(0xFFFFFF, 26)));
+        int inset = dp(16);
+        card.setPadding(inset, inset, inset, inset);
+
+        TextView title = UiKit.text(activity, entry.title, 16,
+                Theme.color(activity, R.color.deck_text), true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(title, UiKit.fullWidth(activity));
+
+        Button finished = UiKit.button(activity, getStringSafe(entry.watched
+                ? R.string.history_mark_unwatched : R.string.history_mark_watched),
+                UiKit.ButtonStyle.PRIMARY);
+        finished.setOnClickListener(v -> {
+            if (entry.watched) {
+                mediaHistory.markUnwatched(entry.id);
+            } else {
+                mediaHistory.markWatched(entry.id);
+            }
+            hideHistoryActions();
+            renderHeroHistory();
+        });
+        LinearLayout.LayoutParams finishedParams = UiKit.fullWidth(activity);
+        finishedParams.topMargin = dp(14);
+        card.addView(finished, finishedParams);
+
+        Button remove = UiKit.button(activity, getStringSafe(R.string.history_remove),
+                UiKit.ButtonStyle.DANGER);
+        remove.setOnClickListener(v -> {
+            mediaHistory.remove(entry.id);
+            hideHistoryActions();
+            renderHeroHistory();
+        });
+        LinearLayout.LayoutParams removeParams = UiKit.fullWidth(activity);
+        removeParams.topMargin = dp(8);
+        card.addView(remove, removeParams);
+
+        Button cancel = UiKit.button(activity, getStringSafe(R.string.history_dismiss),
+                UiKit.ButtonStyle.SECONDARY);
+        cancel.setOnClickListener(v -> hideHistoryActions());
+        LinearLayout.LayoutParams cancelParams = UiKit.fullWidth(activity);
+        cancelParams.topMargin = dp(8);
+        card.addView(cancel, cancelParams);
+
+        int side = dp(34);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        cardParams.setMargins(side, 0, side, 0);
+        scrim.addView(card, cardParams);
+        root.addView(scrim, frameParams());
+        scrim.bringToFront();
+        historyActionsOverlay = scrim;
+    }
+
+    private void hideHistoryActions() {
+        if (historyActionsOverlay == null) {
+            return;
+        }
+        root.removeView(historyActionsOverlay);
+        historyActionsOverlay = null;
     }
 
     private View heroHistoryRow(MediaHistory.Entry entry, int position,
@@ -717,7 +797,10 @@ public final class CarMediaBrowser {
         texts.addView(titleView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         String caption = entry.subtitle == null ? "" : entry.subtitle;
-        if (inProgress) {
+        if (entry.watched) {
+            caption = caption.isEmpty() ? getStringSafe(R.string.history_watched)
+                    : caption + " \u00B7 " + getStringSafe(R.string.history_watched);
+        } else if (inProgress) {
             String percent = Math.round(entry.fraction * 100) + "%";
             caption = caption.isEmpty() ? percent : caption + " \u00B7 " + percent;
         }
@@ -743,6 +826,18 @@ public final class CarMediaBrowser {
         }
         row.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView actions = UiKit.text(activity, "⋯", 16,
+                Theme.color(activity, R.color.deck_muted), true);
+        actions.setGravity(Gravity.CENTER);
+        actions.setClickable(true);
+        actions.setFocusable(true);
+        actions.setContentDescription(getStringSafe(R.string.history_actions));
+        actions.setBackground(UiKit.ripple(0x00000000, withAlpha(0xFFFFFF, 40), dp(9), 0, 0));
+        actions.setOnClickListener(v -> showHistoryActions(entry));
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        actionParams.setMarginStart(dp(4));
+        row.addView(actions, actionParams);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowParams.bottomMargin = dp(4);
@@ -783,6 +878,10 @@ public final class CarMediaBrowser {
     }
 
     public boolean handleBack() {
+        if (historyActionsOverlay != null) {
+            hideHistoryActions();
+            return true;
+        }
         if (youtubeFullscreenView != null) {
             hideYouTubeFullscreen();
             return true;

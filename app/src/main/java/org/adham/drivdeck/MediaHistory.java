@@ -17,7 +17,6 @@ import java.util.List;
 public final class MediaHistory {
     private static final String PREFS = "azauto_history_v1";
     private static final String KEY = "entries";
-    private static final int MAX_ENTRIES = 30;
 
     public static final class Entry {
         public final String id;
@@ -27,9 +26,15 @@ public final class MediaHistory {
         public final DeckItem.Kind kind;
         public final float fraction;
         public final long updatedAt;
+        public final boolean watched;
 
         Entry(String id, String title, String subtitle, String uri, DeckItem.Kind kind,
               float fraction, long updatedAt) {
+            this(id, title, subtitle, uri, kind, fraction, updatedAt, false);
+        }
+
+        Entry(String id, String title, String subtitle, String uri, DeckItem.Kind kind,
+              float fraction, long updatedAt, boolean watched) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
@@ -37,6 +42,7 @@ public final class MediaHistory {
             this.kind = kind;
             this.fraction = fraction;
             this.updatedAt = updatedAt;
+            this.watched = watched;
         }
 
         public DeckItem toDeckItem() {
@@ -51,7 +57,8 @@ public final class MediaHistory {
                     .put("uri", uri)
                     .put("kind", kind.name())
                     .put("fraction", fraction)
-                    .put("updatedAt", updatedAt);
+                    .put("updatedAt", updatedAt)
+                    .put("watched", watched);
         }
 
         static Entry fromJson(JSONObject json) throws JSONException {
@@ -59,15 +66,19 @@ public final class MediaHistory {
                     json.optString("subtitle", ""), json.getString("uri"),
                     DeckItem.Kind.valueOf(json.getString("kind")),
                     (float) json.optDouble("fraction", 0),
-                    json.optLong("updatedAt", 0));
+                    json.optLong("updatedAt", 0),
+                    json.optBoolean("watched", false));
         }
     }
 
+    private final Context context;
     private final SharedPreferences preferences;
+    /** When the current session began, so a two second tap can be recognised as one. */
+    private long sessionStartedAt;
 
     public MediaHistory(Context context) {
-        preferences = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.context = context.getApplicationContext();
+        preferences = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     public synchronized List<Entry> load() {
@@ -105,15 +116,53 @@ public final class MediaHistory {
                 entries.remove(i);
             }
         }
+        long now = System.currentTimeMillis();
+        sessionStartedAt = now;
         entries.add(0, new Entry(item.id, item.title, item.subtitle, item.uri, item.kind,
-                value, System.currentTimeMillis()));
-        while (entries.size() > MAX_ENTRIES) {
-            entries.remove(entries.size() - 1);
-        }
-        save(entries);
+                value, now, false));
+        save(apply(HistoryPrefs.policy(context), entries));
     }
 
     public synchronized void updateFraction(String id, float fraction) {
+        if (id == null) {
+            return;
+        }
+        float value = clamp(fraction);
+        HistoryPolicy policy = HistoryPrefs.policy(context);
+        List<Entry> entries = load();
+        int index = -1;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).id.equals(id)) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            return;
+        }
+        Entry found = entries.get(index);
+        boolean done = policy.isCompleted(value);
+        if (!policy.worthRecording(sessionMillis(), value, done)) {
+            return;
+        }
+        // Progress keeps the row where it sits and keeps the moment it was first opened; only
+        // starting something again lifts it, which is what the list did before these switches.
+        entries.set(index, new Entry(found.id, found.title, found.subtitle, found.uri, found.kind,
+                value, found.updatedAt, done));
+        save(apply(policy, entries));
+    }
+
+    /** Marks a row finished, which drops it from the rows offered to resume. */
+    public synchronized void markWatched(String id) {
+        setWatched(id, true);
+    }
+
+    /** Clears the mark and the position, so the item is offered from the start again. */
+    public synchronized void markUnwatched(String id) {
+        setWatched(id, false);
+    }
+
+    private synchronized void setWatched(String id, boolean watched) {
         if (id == null) {
             return;
         }
@@ -121,16 +170,37 @@ public final class MediaHistory {
         boolean changed = false;
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
-            if (entry.id.equals(id)) {
-                entries.set(i, new Entry(entry.id, entry.title, entry.subtitle, entry.uri,
-                        entry.kind, clamp(fraction), entry.updatedAt));
-                changed = true;
-                break;
+            if (!entry.id.equals(id)) {
+                continue;
             }
+            entries.set(i, new Entry(entry.id, entry.title, entry.subtitle, entry.uri, entry.kind,
+                    watched ? 1f : 0f, System.currentTimeMillis(), watched));
+            changed = true;
+            break;
         }
         if (changed) {
-            save(entries);
+            save(apply(HistoryPrefs.policy(context), entries));
         }
+    }
+
+    /** Finished rows leave when the viewer asked for that, and the tail is cut to the chosen size. */
+    private static List<Entry> apply(HistoryPolicy policy, List<Entry> entries) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry entry : entries) {
+            if (entry != null && policy.keeps(entry.watched)) {
+                out.add(entry);
+            }
+        }
+        while (out.size() > policy.maxEntries) {
+            out.remove(out.size() - 1);
+        }
+        return out;
+    }
+
+    /** A session that began before this process did is treated as long enough to keep. */
+    private long sessionMillis() {
+        return sessionStartedAt == 0 ? Long.MAX_VALUE
+                : System.currentTimeMillis() - sessionStartedAt;
     }
 
     public synchronized float fractionFor(String id) {

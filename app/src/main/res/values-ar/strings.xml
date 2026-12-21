@@ -100,6 +100,12 @@
     <string name="car_now_playing">يعمل الآن</string>
     <string name="car_continue_watching">متابعة المشاهدة</string>
     <string name="car_recently_watched">شوهد مؤخراً</string>
+    <string name="history_mark_watched">تعليم كمُشاهَد</string>
+    <string name="history_mark_unwatched">تعليم كغير مُشاهَد</string>
+    <string name="history_remove">إزالة من السجل</string>
+    <string name="history_watched">مُشاهَد</string>
+    <string name="history_actions">خيارات السجل</string>
+    <string name="history_dismiss">إلغاء</string>
     <string name="car_dashboard">لوحة AZ Auto</string>
     <string name="car_news_latest">آخر الأخبار</string>
     <string name="iptv_open">إعداد IPTV والقنوات</string>

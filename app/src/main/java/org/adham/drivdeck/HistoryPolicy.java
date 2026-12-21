@@ -7,15 +7,18 @@ import java.util.List;
  * The rules a viewer can change about what the app remembers, held as values instead of
  * preferences so the same maths runs in a test and on the phone.
  *
- * Every default matches what the app already did before these options existed: thirty rows, a
- * quarter of a minute before a session counts, ninety two percent before an item is finished,
- * finished items kept, and no jumping to the next episode on its own.
+ * Every default matches what the app already did before these options existed: thirty rows, every
+ * session kept however brief, ninety two percent before an item is finished, finished items kept,
+ * and no jumping to the next episode on its own.
  */
 public final class HistoryPolicy {
     public static final int DEFAULT_MAX_ENTRIES = 30;
     public static final int SMALLEST_HISTORY = 5;
     public static final int LARGEST_HISTORY = 200;
-    public static final long DEFAULT_MIN_WATCHED_MS = MediaRef.MIN_WATCHED_MILLIS;
+    /** Zero means nothing is ever thrown away for being short, which is how it always worked. */
+    public static final long DEFAULT_MIN_WATCHED_MS = 0L;
+    /** What the switch offers when a viewer decides a two second tap is not a session. */
+    public static final long SUGGESTED_MIN_WATCHED_MS = MediaRef.MIN_WATCHED_MILLIS;
     public static final float DEFAULT_COMPLETION = MediaRef.DEFAULT_COMPLETION;
 
     public final int maxEntries;
@@ -65,6 +68,11 @@ public final class HistoryPolicy {
 
     public boolean isCompleted(float fraction) {
         return MediaRef.completedAt(fraction, completion);
+    }
+
+    /** Whether a row that has been finished still belongs in the list. */
+    public boolean keeps(boolean completed) {
+        return !dropCompleted || !completed;
     }
 
     /**

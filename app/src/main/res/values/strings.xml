@@ -100,6 +100,12 @@
     <string name="car_now_playing">Now playing</string>
     <string name="car_continue_watching">Continue watching</string>
     <string name="car_recently_watched">Recently watched</string>
+    <string name="history_mark_watched">Mark as watched</string>
+    <string name="history_mark_unwatched">Mark as unwatched</string>
+    <string name="history_remove">Remove from history</string>
+    <string name="history_watched">Watched</string>
+    <string name="history_actions">History options</string>
+    <string name="history_dismiss">Cancel</string>
     <string name="car_dashboard">AZ Auto dashboard</string>
     <string name="car_news_latest">Latest news</string>
     <string name="iptv_open">IPTV setup and channels</string>
