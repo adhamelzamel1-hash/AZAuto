@@ -10,13 +10,24 @@ public final class WeatherFormat {
 
     /** A temperature in the unit the user reads, with the degree sign the cards already carry. */
     public static String temperature(Context context, double celsius) {
-        return String.format(Locale.getDefault(), "%.0f°",
-                WeatherSettings.convert(celsius, WeatherSettings.fahrenheit(context)));
+        return temperature(WeatherSettings.fahrenheit(context), celsius);
+    }
+
+    /** The same reading in the unit a preview has picked, before anybody has saved it. */
+    public static String temperature(boolean fahrenheit, double celsius) {
+        return String.format(Locale.getDefault(), "%.0f\u00B0",
+                WeatherSettings.convert(celsius, fahrenheit));
     }
 
     /** The number a card leads with: the air, or what it feels like when that is what was asked. */
     public static String headline(Context context, NewsWeatherRepository.Weather weather) {
-        return temperature(context,
+        return headline(context, weather, WeatherSettings.fahrenheit(context));
+    }
+
+    /** The number a preview leads with: the stored feels-like switch, the draft's own unit. */
+    public static String headline(Context context, NewsWeatherRepository.Weather weather,
+            boolean fahrenheit) {
+        return temperature(fahrenheit,
                 WeatherSettings.feelsLike(context) ? weather.feelsLike : weather.temperature);
     }
 

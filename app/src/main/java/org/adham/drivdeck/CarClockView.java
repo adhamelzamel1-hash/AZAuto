@@ -65,13 +65,15 @@ public final class CarClockView extends View {
     private int theme;
     private boolean ticking;
     private boolean twentyFour;
+    /** Off in the phone preview, which draws the dial without asking the sensors anything. */
+    private boolean liveSensors = true;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             invalidate();
             calendar.setTimeInMillis(System.currentTimeMillis());
-            if (calendar.get(Calendar.SECOND) == 0) {
+            if (liveSensors && calendar.get(Calendar.SECOND) == 0) {
                 WatchData.refresh(getContext(), CarClockView.this::postInvalidate);
             }
             scheduleNext();
@@ -117,8 +119,10 @@ public final class CarClockView extends View {
         super.onAttachedToWindow();
         prefs.registerOnSharedPreferenceChangeListener(sync);
         ticking = true;
-        steps.start(getContext());
-        WatchData.refresh(getContext(), this::postInvalidate);
+        if (liveSensors) {
+            steps.start(getContext());
+            WatchData.refresh(getContext(), this::postInvalidate);
+        }
         scheduleNext();
     }
 
@@ -219,9 +223,31 @@ public final class CarClockView extends View {
                 .apply();
     }
 
+    /**
+     * Draws the dial in a style that has only been chosen, not saved, for the screen that previews
+     * the dashboard. A real change to the stored keys still takes over the moment it arrives.
+     */
+    public void previewStyle(int style) {
+        if (style == STYLE_ANALOG || style == STYLE_DIGITAL) {
+            analog = style == STYLE_ANALOG;
+            changed();
+        }
+    }
+
+    /**
+     * The phone preview draws the dial but does not wake the sensors for it: what the car's steps
+     * and battery are is the head unit's business, and a preview has no reason to ask.
+     */
+    public void setLiveSensors(boolean live) {
+        liveSensors = live;
+        if (!live) {
+            steps.stop();
+        }
+        invalidate();
+    }
+
     /** Tapping the dial on the head unit walks through the dials of the current style. */
-    public void nextFace() {
-        if (analog) {
+    public void nextFace() {        if (analog) {
             analogFace = (analogFace + 1) % ANALOG_FACE_COUNT;
         } else {
             digitalFace = (digitalFace + 1) % DIGITAL_FACE_COUNT;

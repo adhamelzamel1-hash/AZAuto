@@ -284,6 +284,8 @@ public final class DriveCarActivity extends CarActivity {
                 + metrics.heightPixels + " dpi " + metrics.densityDpi + " density "
                 + metrics.density + " uiScale " + scale);
         UiKit.setUiScale(this, scale);
+        CarDisplayPrefs.noteViewport(this, metrics.widthPixels, metrics.heightPixels,
+                metrics.densityDpi, metrics.density, scale);
     }
 
     private void buildUi() {
@@ -349,6 +351,10 @@ public final class DriveCarActivity extends CarActivity {
             }
         });
         home = browser.createView();
+        String opening = CarDisplayPrefs.openingDestination(this);
+        if (!CarDisplayPrefs.HOME.equals(opening)) {
+            browser.openDestination(opening);
+        }
         playerScreen = createPlayerScreen();
         youtubeScreen = createYouTubeScreen();
         root.addView(home, new FrameLayout.LayoutParams(

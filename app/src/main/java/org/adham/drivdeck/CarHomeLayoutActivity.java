@@ -218,37 +218,7 @@ public final class CarHomeLayoutActivity extends LocaleActivity {
 
     private View toggleRow(String label, boolean shown,
                            java.util.function.Consumer<Boolean> set) {
-        LinearLayout line = UiKit.row(this);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
-
-        TextView name = UiKit.text(this, label, 15,
-                Theme.color(this, R.color.deck_text), true);
-        name.setSingleLine(true);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        line.addView(name, UiKit.weighted(this));
-
-        TextView chip = UiKit.text(this,
-                getString(shown ? R.string.home_card_showing : R.string.home_card_hidden),
-                13, tint(shown), shown);
-        chip.setGravity(Gravity.CENTER);
-        chip.setSingleLine(true);
-        chip.setMinHeight(UiKit.dp(this, 40));
-        chip.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 6),
-                UiKit.dp(this, 12), UiKit.dp(this, 6));
-        chip.setBackground(UiKit.ripple(UiKit.withAlpha(tint(shown), shown ? 46 : 26),
-                Theme.color(this, R.color.deck_border), UiKit.dp(this, 12), tint(shown),
-                UiKit.dp(this, 1)));
-        chip.setOnClickListener(v -> set.accept(!shown));
-        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        chipParams.setMarginStart(UiKit.dp(this, 10));
-        line.addView(chip, chipParams);
-        return line;
-    }
-
-    private int tint(boolean shown) {
-        return Theme.color(this, shown ? R.color.deck_accent : R.color.deck_muted);
+        return UiKit.switchRow(this, label, shown, set);
     }
 
     private boolean blockShown(int index) {

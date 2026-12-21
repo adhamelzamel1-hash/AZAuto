@@ -461,6 +461,38 @@ public final class UiKit {
         view.setTextColor(color(context, R.color.deck_text));
     }
 
+    /**
+     * A label with a showing/hidden chip on the far side. The car screens already switch a card
+     * this way, so the settings that preview them use the same row rather than a new kind of switch.
+     */
+    public static View switchRow(Context context, String label, boolean shown,
+                                 java.util.function.Consumer<Boolean> set) {
+        LinearLayout line = row(context);
+        line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(context, 10), 0, dp(context, 10));
+
+        TextView name = text(context, label, 15, color(context, R.color.deck_text), true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.addView(name, weighted(context));
+
+        int tint = color(context, shown ? R.color.deck_accent : R.color.deck_muted);
+        TextView chip = text(context, context.getString(
+                shown ? R.string.home_card_showing : R.string.home_card_hidden), 13, tint, shown);
+        chip.setGravity(android.view.Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setMinHeight(dp(context, 40));
+        chip.setPadding(dp(context, 12), dp(context, 6), dp(context, 12), dp(context, 6));
+        chip.setBackground(ripple(withAlpha(tint, shown ? 46 : 26),
+                color(context, R.color.deck_border), dp(context, 12), tint, dp(context, 1)));
+        chip.setOnClickListener(v -> set.accept(!shown));
+        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipParams.setMarginStart(dp(context, 10));
+        line.addView(chip, chipParams);
+        return line;
+    }
+
     public static LinearLayout row(Context context) {
         LinearLayout view = new LinearLayout(context);
         view.setOrientation(LinearLayout.HORIZONTAL);

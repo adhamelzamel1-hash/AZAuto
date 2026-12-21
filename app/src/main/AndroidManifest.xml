@@ -103,6 +103,10 @@
             android:name=".CarHomeLayoutActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+        <activity
+            android:name=".CarDisplayActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".StorageActivity"

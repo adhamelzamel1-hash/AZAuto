@@ -51,10 +51,10 @@ public final class WeatherSettings {
     public static final int MAX_FORECAST_HOURS = 12;
 
     /** Where each slider's travel starts and ends, in percent of the shipped value. */
-    private static final int SPEED_MIN = 25, SPEED_MAX = 200;
-    private static final int DENSITY_MIN = 25, DENSITY_MAX = 150;
-    private static final int BRIGHT_MIN = 40, BRIGHT_MAX = 140;
-    private static final int OVERLAY_MIN = 0, OVERLAY_MAX = 120;
+    static final int SPEED_MIN = 25, SPEED_MAX = 200;
+    static final int DENSITY_MIN = 25, DENSITY_MAX = 150;
+    static final int BRIGHT_MIN = 40, BRIGHT_MAX = 140;
+    static final int OVERLAY_MIN = 0, OVERLAY_MAX = 120;
     private static final int FULL = 100;
     private static final int[] REFRESH_MINUTES = {15, 30, 60, 180, 360};
     private static final int DEFAULT_REFRESH = 30;
@@ -370,12 +370,61 @@ public final class WeatherSettings {
 
     /** The card's own appearance, read once so drawing it does not open the file five times. */
     public static Presentation presentation(Context context) {
+        return look(context).presentation();
+    }
+
+    /**
+     * Every stored weather choice as one value. The display screen holds a candidate of these while
+     * the preview is being judged, so nothing reaches the file until the viewer says apply.
+     */
+    public static final class Look {
+        public final boolean fahrenheit;
+        public final int backgroundMode;
+        public final int speedPercent;
+        public final int densityPercent;
+        public final int brightnessPercent;
+        public final int overlayPercent;
+        public final int sceneOrdinal;
+
+        Look(boolean fahrenheit, int backgroundMode, int speedPercent, int densityPercent,
+                int brightnessPercent, int overlayPercent, int sceneOrdinal) {
+            this.fahrenheit = fahrenheit;
+            this.backgroundMode = backgroundMode;
+            this.speedPercent = speedPercent;
+            this.densityPercent = densityPercent;
+            this.brightnessPercent = brightnessPercent;
+            this.overlayPercent = overlayPercent;
+            this.sceneOrdinal = sceneOrdinal;
+        }
+
+        /** The drawing flags these percentages produce, with the same clamping the card uses. */
+        public Presentation presentation() {
+            return of(speedPercent, densityPercent, brightnessPercent, overlayPercent,
+                    backgroundMode, sceneOrdinal);
+        }
+    }
+
+    public static Look look(Context context) {
         SharedPreferences preferences = preferences(context);
-        return of(preferences.getInt(KEY_SPEED, FULL),
+        return new Look(preferences.getBoolean(KEY_FAHRENHEIT, false),
+                backgroundMode(context),
+                preferences.getInt(KEY_SPEED, FULL),
                 preferences.getInt(KEY_DENSITY, FULL),
                 preferences.getInt(KEY_BRIGHTNESS, FULL),
                 preferences.getInt(KEY_OVERLAY, FULL),
-                backgroundMode(context), manualScene(context));
+                manualScene(context));
+    }
+
+    public static void setLook(Context context, Look value) {
+        preferences(context).edit()
+                .putBoolean(KEY_FAHRENHEIT, value.fahrenheit)
+                .putInt(KEY_BACKGROUND, value.backgroundMode)
+                .putInt(KEY_SPEED, value.speedPercent)
+                .putInt(KEY_DENSITY, value.densityPercent)
+                .putInt(KEY_BRIGHTNESS, value.brightnessPercent)
+                .putInt(KEY_OVERLAY, value.overlayPercent)
+                .putInt(KEY_SCENE, value.sceneOrdinal)
+                .apply();
     }
 
     // ---------------------------------------------------------------- the screen

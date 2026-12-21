@@ -327,6 +327,14 @@ public final class MainActivity extends LocaleActivity {
         appRow.addView(updates, UiKit.weighted(this));
         content.addView(appRow, UiKit.fullWidth(this));
 
+        Button carDisplay = UiKit.button(this, getString(R.string.car_display_title),
+                UiKit.ButtonStyle.SECONDARY);
+        carDisplay.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, CarDisplayActivity.class)));
+        LinearLayout.LayoutParams carDisplayParams = UiKit.fullWidth(this);
+        carDisplayParams.topMargin = dp(12);
+        content.addView(carDisplay, carDisplayParams);
+
         Button storage = UiKit.button(this, getString(R.string.storage_open),
                 UiKit.ButtonStyle.SECONDARY);
         storage.setOnClickListener(v -> startActivity(

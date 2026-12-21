@@ -1,0 +1,169 @@
+package org.adham.drivdeck;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/**
+ * Where the head unit opens when the phone starts projecting, and whether it goes back to the last
+ * place that was being browsed instead. Both start on the home screen with restoring switched off, so
+ * an existing user's car opens exactly the way it did before this existed.
+ */
+public final class CarDisplayPrefs {
+    public static final String PREFS = "car_display_v1";
+
+    public static final String HOME = "home";
+    public static final String LIVE = "live";
+    public static final String VOD = "vod";
+    public static final String YOUTUBE = "youtube";
+    public static final String OFFLINE = "offline";
+    public static final String NEWS = "news";
+
+    /** The screens the rail can open, in the order the head unit lists them. */
+    public static final String[] DESTINATIONS = {HOME, LIVE, VOD, YOUTUBE, OFFLINE, NEWS};
+
+    private static final String KEY_STARTUP = "startup_destination";
+    private static final String KEY_RESTORE = "restore_previous";
+    private static final String KEY_LAST = "last_destination";
+    private static final String KEY_VIEWPORT = "detected_viewport";
+
+    private CarDisplayPrefs() {
+    }
+
+    private static SharedPreferences preferences(Context context) {
+        return context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** Where to open. Anything unknown, including nothing at all, means the home screen. */
+    public static String startupDestination(Context context) {
+        String value = preferences(context).getString(KEY_STARTUP, HOME);
+        return known(value) ? value : HOME;
+    }
+
+    public static void setStartupDestination(Context context, String value) {
+        preferences(context).edit().putString(KEY_STARTUP, known(value) ? value : HOME).apply();
+    }
+
+    public static boolean restorePrevious(Context context) {
+        return preferences(context).getBoolean(KEY_RESTORE, false);
+    }
+
+    public static void setRestorePrevious(Context context, boolean enabled) {
+        preferences(context).edit().putBoolean(KEY_RESTORE, enabled).apply();
+    }
+
+    /** The last screen the viewer was looking at, kept whether or not restoring is switched on. */
+    public static String lastDestination(Context context) {
+        String value = preferences(context).getString(KEY_LAST, "");
+        return known(value) && !HOME.equals(value) ? value : "";
+    }
+
+    public static void setLastDestination(Context context, String value) {
+        if (!known(value)) {
+            return;
+        }
+        preferences(context).edit().putString(KEY_LAST, value).apply();
+    }
+
+    /**
+     * The screen to open now: the remembered one while restoring is on, otherwise the chosen start,
+     * and the home screen when there is nothing to restore to.
+     */
+    public static String openingDestination(Context context) {
+        if (restorePrevious(context)) {
+            String last = lastDestination(context);
+            if (!last.isEmpty()) {
+                return last;
+            }
+        }
+        return startupDestination(context);
+    }
+
+    static boolean known(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (String candidate : DESTINATIONS) {
+            if (candidate.equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The screen the head unit reported, kept so the preview can be drawn at the size it has. */
+    public static final class Viewport {
+        public final int widthPx;
+        public final int heightPx;
+        public final int densityDpi;
+        public final float density;
+        public final float uiScale;
+
+        Viewport(int widthPx, int heightPx, int densityDpi, float density, float uiScale) {
+            this.widthPx = widthPx;
+            this.heightPx = heightPx;
+            this.densityDpi = densityDpi;
+            this.density = density;
+            this.uiScale = uiScale;
+        }
+
+        /** The pixels one dp of the car's design space costs, which is what the preview scales by. */
+        public float pixelsPerDp() {
+            return density * uiScale;
+        }
+
+        String encode() {
+            return widthPx + "," + heightPx + "," + densityDpi + "," + density + "," + uiScale;
+        }
+
+        /** Anything unreadable, or a screen with no size in it, is no viewport at all. */
+        static Viewport parse(String stored) {
+            if (stored == null || stored.isEmpty()) {
+                return null;
+            }
+            String[] parts = stored.split(",");
+            if (parts.length != 5) {
+                return null;
+            }
+            try {
+                int width = Integer.parseInt(parts[0].trim());
+                int height = Integer.parseInt(parts[1].trim());
+                int dpi = Integer.parseInt(parts[2].trim());
+                float density = Float.parseFloat(parts[3].trim());
+                float scale = Float.parseFloat(parts[4].trim());
+                if (width <= 0 || height <= 0 || dpi <= 0 || density <= 0f || scale <= 0f) {
+                    return null;
+                }
+                return new Viewport(width, height, dpi, density, scale);
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * A screen the app has not been on yet, dressed the way a head unit of that size dresses
+     * itself: the same scale rule the car screen applies to its own dp, and a density that stands
+     * in for the one the real screen would report.
+     */
+    public static Viewport preset(int widthPx, int heightPx, float density) {
+        int shortSide = Math.min(widthPx, heightPx);
+        float scale = Math.min(3f, Math.max(1f, shortSide / 360f));
+        return new Viewport(widthPx, heightPx, Math.round(density * 160f), density, scale);
+    }
+
+    public static Viewport detectedViewport(Context context) {
+        return Viewport.parse(preferences(context).getString(KEY_VIEWPORT, ""));
+    }
+
+    /** Written every time the car screen starts, so the preview follows the head unit it saw. */
+    public static void noteViewport(Context context, int widthPx, int heightPx, int densityDpi,
+                                    float density, float uiScale) {
+        Viewport viewport = Viewport.parse(
+                widthPx + "," + heightPx + "," + densityDpi + "," + density + "," + uiScale);
+        if (viewport == null) {
+            return;
+        }
+        preferences(context).edit().putString(KEY_VIEWPORT, viewport.encode()).apply();
+    }
+}

@@ -43,10 +43,10 @@ public final class NewsSettings {
     public static final int COLOR_LIGHT = 3;
 
     /** Where each slider's travel starts and ends, in percent of the shipped value. */
-    private static final int SPEED_MIN = 25, SPEED_MAX = 250;
-    private static final int TEXT_MIN = 70, TEXT_MAX = 200;
-    private static final int BACKGROUND_MIN = 0, BACKGROUND_MAX = 200;
-    private static final int SPACING_MIN = 0, SPACING_MAX = 40;
+    static final int SPEED_MIN = 25, SPEED_MAX = 250;
+    static final int TEXT_MIN = 70, TEXT_MAX = 200;
+    static final int BACKGROUND_MIN = 0, BACKGROUND_MAX = 200;
+    static final int SPACING_MIN = 0, SPACING_MAX = 40;
     private static final int FULL = 100;
 
     /** How many feeds one refresh is worth asking, whatever the user selected. */

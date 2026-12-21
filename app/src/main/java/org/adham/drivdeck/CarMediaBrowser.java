@@ -446,6 +446,32 @@ public final class CarMediaBrowser {
         }
     }
 
+    /**
+     * Opens one of the rail screens by the name the phone saved for it. Anything unknown, including
+     * nothing at all, is the home screen, which is what every car has always opened on.
+     */
+    public void openDestination(String key) {
+        if (CarDisplayPrefs.LIVE.equals(key)) {
+            showIptv();
+            setRailActive(TAB_LIVE);
+        } else if (CarDisplayPrefs.VOD.equals(key)) {
+            showIptvVod();
+            setRailActive(TAB_VOD);
+        } else if (CarDisplayPrefs.YOUTUBE.equals(key)) {
+            showYouTube();
+            setRailActive(TAB_YOUTUBE);
+        } else if (CarDisplayPrefs.OFFLINE.equals(key)) {
+            showLocalVideos();
+            setRailActive(TAB_OFFLINE);
+        } else if (CarDisplayPrefs.NEWS.equals(key)) {
+            showNews();
+            setRailActive(TAB_NEWS);
+        } else {
+            showHome();
+            setRailActive(TAB_HOME);
+        }
+    }
+
     public void updateNowPlaying(NowPlaying status) {
         boolean changed = status.hasMedia != nowHasMedia
                 || status.playing != nowPlaying
@@ -603,90 +629,15 @@ public final class CarMediaBrowser {
     }
 
     private void setHeroMediaVisible(boolean visible) {
-        int state = visible ? View.VISIBLE : View.GONE;
-        if (heroCategoryRow != null) {
-            heroCategoryRow.setVisibility(state);
-        }
-        if (heroTitle != null) {
-            heroTitle.setVisibility(state);
-        }
-        if (heroSubtitle != null) {
-            heroSubtitle.setVisibility(state);
-        }
-        if (heroProgress != null) {
-            heroProgress.setVisibility(state);
-        }
+        CarHomeBlocks.setMediaVisible(homeParts, visible);
     }
 
     private void renderHeroHistory() {
         if (heroHistory == null) {
             return;
         }
-        heroHistory.removeAllViews();
-        List<MediaHistory.Entry> entries = mediaHistory.load();
-        if (entries.isEmpty()) {
-            heroHistory.setVisibility(View.GONE);
-            return;
-        }
-        List<MediaHistory.Entry> continuing = new ArrayList<>();
-        List<MediaHistory.Entry> recent = new ArrayList<>();
-        for (MediaHistory.Entry entry : entries) {
-            if (heroInProgress(entry) && continuing.size() < 2) {
-                continuing.add(entry);
-            } else if (recent.size() < (continuing.isEmpty() ? 4 : 2)) {
-                recent.add(entry);
-            }
-        }
-        if (!CarHomeCards.shown(activity, CarHomeCards.CONTINUE)) {
-            continuing.clear();
-        }
-        if (!CarHomeCards.shown(activity, CarHomeCards.RECENT)) {
-            recent.clear();
-        }
-        if (continuing.isEmpty() && recent.isEmpty()) {
-            heroHistory.setVisibility(View.GONE);
-            return;
-        }
-        List<MediaHistory.Entry> shown = new ArrayList<>(continuing);
-        shown.addAll(recent);
-        List<DeckItem> queue = new ArrayList<>(shown.size());
-        for (MediaHistory.Entry entry : shown) {
-            queue.add(entry.toDeckItem());
-        }
-        if (!continuing.isEmpty()) {
-            addHistoryHeader(getStringSafe(R.string.car_continue_watching), true);
-            for (int index = 0; index < continuing.size(); index++) {
-                heroHistory.addView(heroHistoryRow(continuing.get(index), index, queue));
-            }
-        }
-        if (!recent.isEmpty()) {
-            addHistoryHeader(getStringSafe(R.string.car_recently_watched), continuing.isEmpty());
-            for (int index = 0; index < recent.size(); index++) {
-                heroHistory.addView(heroHistoryRow(recent.get(index),
-                        continuing.size() + index, queue));
-            }
-        }
-        heroHistory.setVisibility(View.VISIBLE);
-    }
-
-    private void addHistoryHeader(String label, boolean first) {
-        TextView header = UiKit.text(activity,
-                label.toUpperCase(Locale.getDefault()), 9,
-                Theme.color(activity, R.color.deck_accent), true);
-        header.setSingleLine(true);
-        header.setLetterSpacing(0.1f);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (!first) {
-            params.topMargin = dp(6);
-        }
-        params.bottomMargin = dp(3);
-        heroHistory.addView(header, params);
-    }
-
-    private boolean heroInProgress(MediaHistory.Entry entry) {
-        return !entry.watched && entry.kind != DeckItem.Kind.IPTV
-                && entry.fraction > 0.01f && entry.fraction < 0.95f;
+        CarHomeBlocks.renderHistory(activity, homeParts, homeBlocksHost,
+                CarHomeBlocks.Cards.stored(activity), mediaHistory.load());
     }
 
     /**
@@ -766,112 +717,6 @@ public final class CarMediaBrowser {
         }
         root.removeView(historyActionsOverlay);
         historyActionsOverlay = null;
-    }
-
-    private View heroHistoryRow(MediaHistory.Entry entry, int position,
-                                List<DeckItem> queue) {
-        boolean inProgress = heroInProgress(entry);
-        LinearLayout row = UiKit.row(activity);
-        row.setPadding(dp(6), dp(4), dp(6), dp(4));
-        row.setBackground(UiKit.ripple(glassSurface(),
-                Theme.color(activity, R.color.deck_surface_elevated), dp(10),
-                withAlpha(0xFFFFFF, 26), dp(1)));
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setOnClickListener(v -> callback.playQueue(queue, position,
-                entry.kind == DeckItem.Kind.IPTV));
-
-        int tint = kindTint(entry.kind);
-        TextView glyph = UiKit.text(activity, kindGlyph(entry.kind), 13, tint, true);
-        glyph.setGravity(Gravity.CENTER);
-        glyph.setBackground(UiKit.shape(withAlpha(tint, 40), dp(7), 0, 0));
-        LinearLayout.LayoutParams glyphParams = new LinearLayout.LayoutParams(dp(28), dp(28));
-        glyphParams.setMarginEnd(dp(8));
-        row.addView(glyph, glyphParams);
-
-        LinearLayout texts = new LinearLayout(activity);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView titleView = UiKit.text(activity, entry.title, 12.5f,
-                Theme.color(activity, R.color.deck_text), true);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-        texts.addView(titleView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        String caption = entry.subtitle == null ? "" : entry.subtitle;
-        if (entry.watched) {
-            caption = caption.isEmpty() ? getStringSafe(R.string.history_watched)
-                    : caption + " \u00B7 " + getStringSafe(R.string.history_watched);
-        } else if (inProgress) {
-            String percent = Math.round(entry.fraction * 100) + "%";
-            caption = caption.isEmpty() ? percent : caption + " \u00B7 " + percent;
-        }
-        TextView captionView = UiKit.text(activity, caption, 9.5f,
-                Theme.color(activity, R.color.deck_muted), false);
-        captionView.setSingleLine(true);
-        captionView.setEllipsize(TextUtils.TruncateAt.END);
-        texts.addView(captionView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (inProgress) {
-            ProgressBar bar = new ProgressBar(activity, null,
-                    android.R.attr.progressBarStyleHorizontal);
-            bar.setMax(1000);
-            bar.setProgress(Math.round(entry.fraction * 1000));
-            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(
-                    Theme.color(activity, R.color.deck_accent)));
-            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    Theme.color(activity, R.color.deck_border)));
-            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(2));
-            barParams.topMargin = dp(3);
-            texts.addView(bar, barParams);
-        }
-        row.addView(texts, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView actions = UiKit.text(activity, "⋯", 16,
-                Theme.color(activity, R.color.deck_muted), true);
-        actions.setGravity(Gravity.CENTER);
-        actions.setClickable(true);
-        actions.setFocusable(true);
-        actions.setContentDescription(getStringSafe(R.string.history_actions));
-        actions.setBackground(UiKit.ripple(0x00000000, withAlpha(0xFFFFFF, 40), dp(9), 0, 0));
-        actions.setOnClickListener(v -> showHistoryActions(entry));
-        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(dp(32), dp(32));
-        actionParams.setMarginStart(dp(4));
-        row.addView(actions, actionParams);
-        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowParams.bottomMargin = dp(4);
-        row.setLayoutParams(rowParams);
-        return row;
-    }
-
-    private String kindGlyph(DeckItem.Kind kind) {
-        switch (kind) {
-            case IPTV:
-                return "\u25AD";
-            case YOUTUBE:
-                return "\u25B6";
-            case LOCAL:
-                return "\u25A6";
-            case DEMO:
-            default:
-                return "\u25B6";
-        }
-    }
-
-    private int kindTint(DeckItem.Kind kind) {
-        switch (kind) {
-            case IPTV:
-                return 0xFF22D3EE;
-            case YOUTUBE:
-                return 0xFFFF5252;
-            case LOCAL:
-                return 0xFF22C55E;
-            case DEMO:
-            default:
-                return Theme.color(activity, R.color.deck_accent);
-        }
     }
 
     private String getStringSafe(int resource) {
@@ -972,13 +817,7 @@ public final class CarMediaBrowser {
         FrameLayout backdrop = new FrameLayout(activity);
         homeScene = new CarSceneView(activity);
         backdrop.addView(homeScene, frameParams());
-        View scrim = new View(activity);
-        // Light enough that the moving road and the car stay sharp; the cards carry their own
-        // surfaces, so only the text edges need help from the darker bottom of the gradient.
-        scrim.setBackground(UiKit.gradient(Theme.isDark(activity)
-                ? new int[]{0x14040A14, 0x4D040A14}
-                : new int[]{0x14F3F6FA, 0x40F3F6FA}));
-        backdrop.addView(scrim, frameParams());
+        backdrop.addView(CarHomeBlocks.scrim(activity), frameParams());
         double[] savedPlace = NewsWeatherStore.getLastLocation(activity);
         homeScene.apply(WeatherSettings.presentation(activity));
         homeScene.setWeather(0, !Theme.isDark(activity), 0,
@@ -1135,6 +974,25 @@ public final class CarMediaBrowser {
             railIcons.get(index).setTextColor(active ? accentDark : muted);
             railLabels.get(index).setTextColor(active ? accentDark : muted);
         }
+        // Where the viewer last went is what "open where I left off" reads next time.
+        CarDisplayPrefs.setLastDestination(activity, destinationForTab(tab));
+    }
+
+    private static String destinationForTab(int tab) {
+        switch (tab) {
+            case TAB_LIVE:
+                return CarDisplayPrefs.LIVE;
+            case TAB_VOD:
+                return CarDisplayPrefs.VOD;
+            case TAB_YOUTUBE:
+                return CarDisplayPrefs.YOUTUBE;
+            case TAB_OFFLINE:
+                return CarDisplayPrefs.OFFLINE;
+            case TAB_NEWS:
+                return CarDisplayPrefs.NEWS;
+            default:
+                return CarDisplayPrefs.HOME;
+        }
     }
 
     private void applyRailCompact(boolean compact) {
@@ -1177,6 +1035,16 @@ public final class CarMediaBrowser {
         @Override
         public void tickerDetached() {
             stopNewsTicker();
+        }
+
+        @Override
+        public void playHistory(List<DeckItem> queue, int position, boolean loop) {
+            callback.playQueue(queue, position, loop);
+        }
+
+        @Override
+        public void showHistoryActions(MediaHistory.Entry entry) {
+            CarMediaBrowser.this.showHistoryActions(entry);
         }
     };
 
@@ -1375,14 +1243,7 @@ public final class CarMediaBrowser {
     }
 
     private void renderHomeWeather(String head, int headColor, String city, String detail) {
-        if (homeWeatherPill == null) {
-            return;
-        }
-        String text = city == null || city.isEmpty() ? head : city + " \u00B7 " + head;
-        homeWeatherPill.setText(text);
-        homeWeatherPill.setTextColor(headColor);
-        homeWeatherPill.setContentDescription(
-                detail == null || detail.isEmpty() ? text : text + " \u00B7 " + detail);
+        CarHomeBlocks.renderWeatherPill(activity, homeParts, head, headColor, city, detail);
     }
 
     private View createLocalView() {
