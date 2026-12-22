@@ -118,6 +118,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
     /** Where the borrowed filter rows sat, so collapsing can put them back in order. */
     private int categorySlot;
     private int searchSlot;
+    private int listSlot;
     private ArrayAdapter<IptvParser.Channel> channelAdapter;
     private Button playSelectedButton;
     private Button favouriteButton;
@@ -2558,6 +2559,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         if (expanded) {
             categorySlot = browseCard.indexOfChild(categorySpinner);
             searchSlot = browseCard.indexOfChild(searchInput);
+            listSlot = browseCard.indexOfChild(channelList);
             browseCard.removeView(categorySpinner);
             browseCard.removeView(searchInput);
             browseCard.removeView(channelList);
@@ -2579,7 +2581,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         LinearLayout.LayoutParams filter = UiKit.fullWidth(this);
         filter.topMargin = dp(8);
         browseCard.addView(searchInput, keptSlot(searchSlot), filter);
-        browseCard.addView(channelList, UiKit.fullWidth(this, 360));
+        browseCard.addView(channelList, keptSlot(listSlot), UiKit.fullWidth(this, 360));
         browseScroll.setVisibility(View.VISIBLE);
     }
 
