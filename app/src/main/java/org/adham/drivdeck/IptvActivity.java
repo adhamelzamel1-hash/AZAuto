@@ -947,7 +947,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_load_failed,
-                        ErrorText.of(e))));
+                        friendlyError(e.getMessage(), e))));
             }
         });
     }
@@ -978,7 +978,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_load_failed,
-                        ErrorText.of(e))));
+                        friendlyError(e.getMessage(), e))));
             }
         });
     }
@@ -1269,7 +1269,8 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             } catch (Exception e) {
                 handler.post(() -> {
                     if (generation == libraryGeneration) {
-                        status.setText(getString(R.string.iptv_load_failed, ErrorText.of(e)));
+                        status.setText(getString(R.string.iptv_load_failed,
+                                friendlyError(e.getMessage(), e)));
                         loadedCategoryId = null;
                     }
                 });
@@ -1368,7 +1369,8 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             } catch (Exception e) {
                 handler.post(() -> {
                     if (generation == libraryGeneration) {
-                        status.setText(getString(R.string.iptv_load_failed, ErrorText.of(e)));
+                        status.setText(getString(R.string.iptv_load_failed,
+                                friendlyError(e.getMessage(), e)));
                     }
                 });
             }
