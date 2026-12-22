@@ -46,6 +46,7 @@ public final class CarSpeedActivity extends LocaleActivity {
     private EditText limitInput;
     private Button permission;
     private CarMotion motion;
+    private android.media.ToneGenerator testTone;
     private MapSpeedLimit mapLimit;
 
     @Override
@@ -84,6 +85,13 @@ public final class CarSpeedActivity extends LocaleActivity {
                 chip -> beepChip = chip);
         root.addView(card, UiKit.fullWidth(this));
 
+        Button toneTest = UiKit.button(this, getString(R.string.speed_beep_test),
+                UiKit.ButtonStyle.SECONDARY);
+        toneTest.setOnClickListener(v -> testTone = SpeedTone.play(testTone));
+        LinearLayout.LayoutParams toneParams = UiKit.fullWidth(this);
+        toneParams.topMargin = UiKit.dp(this, 14);
+        root.addView(toneTest, toneParams);
+
         permission = UiKit.button(this, getString(R.string.speed_permission),
                 UiKit.ButtonStyle.SECONDARY);
         permission.setOnClickListener(v -> requestPermissions(
@@ -118,6 +126,8 @@ public final class CarSpeedActivity extends LocaleActivity {
     @Override
     protected void onPause() {
         main.removeCallbacks(poll);
+        SpeedTone.release(testTone);
+        testTone = null;
         stopMapLimit();
         if (motion != null) {
             motion.stop();

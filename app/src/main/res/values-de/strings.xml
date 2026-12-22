@@ -635,6 +635,7 @@
     <string name="speed_map_unmapped">hier kein Limit eingetragen</string>
     <string name="speed_map_unavailable">Karte gerade nicht erreichbar</string>
     <string name="speed_beep">Piepen bei Überschreitung</string>
+    <string name="speed_beep_test">Warnton abspielen</string>
     <string name="speed_enabled">An</string>
     <string name="speed_disabled">Aus</string>
     <string name="speed_permission">Standort erlauben</string>

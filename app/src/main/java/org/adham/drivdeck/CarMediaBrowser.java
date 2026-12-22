@@ -515,33 +515,14 @@ public final class CarMediaBrowser {
         }
     }
 
-    /**
-     * A tone on the same stream the programme uses, so it is heard in the car and not on the phone
-     * speaker the driver cannot hear over the road. It mixes in without ducking anything or taking
-     * audio focus. The generator is kept rather than released on the spot: startTone is asynchronous,
-     * and releasing it in the same breath cancels the beep before it begins.
-     */
+    /** A tone on the stream the programme uses, so it is heard in the car and not on the phone. */
     private void warnOverLimit() {
-        try {
-            if (speedTone == null) {
-                speedTone = new android.media.ToneGenerator(
-                        android.media.AudioManager.STREAM_MUSIC, 100);
-            }
-            speedTone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 180);
-        } catch (Exception error) {
-            // No tone on this device. The sign still turns red, which is the part that works.
-            releaseSpeedTone();
-        }
+        speedTone = SpeedTone.play(speedTone);
     }
 
     private void releaseSpeedTone() {
-        if (speedTone != null) {
-            try {
-                speedTone.release();
-            } catch (Exception ignored) {
-            }
-            speedTone = null;
-        }
+        SpeedTone.release(speedTone);
+        speedTone = null;
     }
 
     public View createView() {

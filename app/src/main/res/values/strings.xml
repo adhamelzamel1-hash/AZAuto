@@ -664,6 +664,7 @@
     <string name="speed_map_unmapped">no limit mapped here</string>
     <string name="speed_map_unavailable">map not reachable right now</string>
     <string name="speed_beep">Beep when over it</string>
+    <string name="speed_beep_test">Play the warning tone</string>
     <string name="speed_enabled">On</string>
     <string name="speed_disabled">Off</string>
     <string name="speed_permission">Allow location</string>

@@ -635,6 +635,7 @@
     <string name="speed_map_unmapped">مفيش حد مسجل للشارع ده</string>
     <string name="speed_map_unavailable">الخريطة مش متاحة دلوقتي</string>
     <string name="speed_beep">تنبيه صوتي عند التجاوز</string>
+    <string name="speed_beep_test">شغّل صوت التنبيه</string>
     <string name="speed_enabled">شغّال</string>
     <string name="speed_disabled">مقفول</string>
     <string name="speed_permission">السماح بالموقع</string>
