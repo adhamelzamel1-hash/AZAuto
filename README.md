@@ -34,8 +34,9 @@ install keeps the look, the layout and the preferences it already had until you 
 - **Car Display settings.** Choose which cards the car home shows and where they sit, restyle the
   news ticker and the weather scene, pick a 12- or 24-hour clock, and decide where the head unit
   opens when the phone starts projecting — with a live preview drawn at the head unit's own size.
-- **Car clock faces.** Several watch faces for the car screen, including step counting where the
-  phone supports it.
+- **Car clock faces.** Seventeen dials for the car screen: eight that point with hands and nine
+  that print the time. Every one follows the phone's own 12- or 24-hour setting, its language
+  and the accent chosen for the dashboard, with step counting where the phone supports it.
 - **Universal search.** One search across favourites, live channels, movies, series, downloads and
   the videos on this phone, with filters by source.
 - **Media library, favourite groups and collections.** Name your own shelves, reorder them and move

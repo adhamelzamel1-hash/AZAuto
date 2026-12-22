@@ -1936,7 +1936,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_download_failed,
-                        ErrorText.of(e))));
+                        friendlyError(e.getMessage(), e))));
             }
         });
     }
@@ -2042,7 +2042,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 });
             } catch (Exception e) {
                 handler.post(() -> status.setText(getString(R.string.iptv_download_failed,
-                        ErrorText.of(e))));
+                        friendlyError(e.getMessage(), e))));
             }
         });
     }
