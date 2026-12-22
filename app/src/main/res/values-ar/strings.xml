@@ -725,6 +725,8 @@
         <item>أسبوعيًا</item>
     </string-array>
     <string name="iptv_organize_toggle">تنظيم القائمة</string>
+    <string name="iptv_expand_list">توسيع القائمة</string>
+    <string name="iptv_collapse_list">تصغير القائمة</string>
     <string name="iptv_organize_hide">إخفاء خيارات التنظيم</string>
     <string name="iptv_organize_hint">أدوات اختيارية لتخصيص طريقة عرض القنوات. لا يتم تغيير قوائم التشغيل الأصلية أبدًا.</string>
     <string name="iptv_org_group_duplicates">تجميع القنوات المكررة</string>

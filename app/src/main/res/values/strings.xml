@@ -754,6 +754,8 @@
         <item>Weekly</item>
     </string-array>
     <string name="iptv_organize_toggle">Organize list</string>
+    <string name="iptv_expand_list">Expand list</string>
+    <string name="iptv_collapse_list">Collapse list</string>
     <string name="iptv_organize_hide">Hide organize options</string>
     <string name="iptv_organize_hint">Optional tools to customise how channels are shown. Original playlists are never changed.</string>
     <string name="iptv_org_group_duplicates">Group duplicate channels</string>

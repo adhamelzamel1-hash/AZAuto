@@ -110,6 +110,14 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
     private TextView refreshInfoView;
     private TextView selectionStatus;
     private ListView channelList;
+    /** The browse card and the page it lives on, so the list can be lifted to full height. */
+    private LinearLayout browseCard;
+    private ScrollView browseScroll;
+    private LinearLayout expandedHost;
+    private boolean listExpanded;
+    /** Where the borrowed filter rows sat, so collapsing can put them back in order. */
+    private int categorySlot;
+    private int searchSlot;
     private ArrayAdapter<IptvParser.Channel> channelAdapter;
     private Button playSelectedButton;
     private Button favouriteButton;
@@ -188,6 +196,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         screen.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        browseScroll = scroll;
 
         content.addView(UiKit.header(this, getString(R.string.iptv_title)));
         TextView note = UiKit.muted(this, getString(R.string.iptv_note));
@@ -355,6 +364,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         content.addView(libraryCard);
 
         LinearLayout browserCard = UiKit.card(this);
+        browseCard = browserCard;
         browserCard.addView(UiKit.section(this, getString(R.string.iptv_browse)));
         backToSeriesButton = UiKit.button(this, getString(R.string.iptv_back_to_series),
                 UiKit.ButtonStyle.GHOST);
@@ -495,7 +505,15 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
             }
         });
         browserCard.addView(channelList, UiKit.fullWidth(this, 360));
+        Button expandListButton = UiKit.button(this, getString(R.string.iptv_expand_list),
+                UiKit.ButtonStyle.GHOST);
+        expandListButton.setOnClickListener(v -> setListExpanded(true));
+        LinearLayout.LayoutParams expandParams = UiKit.fullWidth(this, 44);
+        expandParams.topMargin = dp(4);
+        browserCard.addView(expandListButton, expandParams);
         content.addView(browserCard);
+        screen.addView(buildExpandedHost(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout actionBar = new LinearLayout(this);
         actionBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -2500,6 +2518,75 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         organizePanel.addView(organizeStatus, UiKit.fullWidth(this));
         organizePanel.setVisibility(View.GONE);
         return organizePanel;
+    }
+
+    /**
+     * The full-height host the channel list is lifted into. It is built once and left empty: the
+     * list itself moves in and out, so a category too long for the card can be read a page at a
+     * time without the card changing for anybody who never asks.
+     */
+    private LinearLayout buildExpandedHost() {
+        LinearLayout host = new LinearLayout(this);
+        host.setOrientation(LinearLayout.VERTICAL);
+        host.setPadding(dp(16), dp(10), dp(16), dp(8));
+        host.setVisibility(View.GONE);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.addView(UiKit.section(this, getString(R.string.iptv_browse)), UiKit.weighted(this));
+        Button collapse = UiKit.button(this, getString(R.string.iptv_collapse_list),
+                UiKit.ButtonStyle.GHOST);
+        collapse.setOnClickListener(v -> setListExpanded(false));
+        bar.addView(collapse, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
+        host.addView(bar, UiKit.fullWidth(this));
+        expandedHost = host;
+        return host;
+    }
+
+    /**
+     * Moves the channel list, and the two rows that filter it, between their usual place in the
+     * browse card and the whole page. They are borrowed rather than copied: a second search box
+     * would quietly disagree with the first about what is being filtered, and the card puts them
+     * back at the rows they came from.
+     */
+    private void setListExpanded(boolean expanded) {
+        if (channelList == null || expanded == listExpanded) {
+            return;
+        }
+        listExpanded = expanded;
+        if (expanded) {
+            categorySlot = browseCard.indexOfChild(categorySpinner);
+            searchSlot = browseCard.indexOfChild(searchInput);
+            browseCard.removeView(categorySpinner);
+            browseCard.removeView(searchInput);
+            browseCard.removeView(channelList);
+            browseScroll.setVisibility(View.GONE);
+            expandedHost.addView(categorySpinner, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+            expandedHost.addView(searchInput, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            expandedHost.addView(channelList, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            expandedHost.setVisibility(View.VISIBLE);
+            return;
+        }
+        expandedHost.setVisibility(View.GONE);
+        expandedHost.removeView(channelList);
+        expandedHost.removeView(searchInput);
+        expandedHost.removeView(categorySpinner);
+        browseCard.addView(categorySpinner, keptSlot(categorySlot), UiKit.fullWidth(this, 48));
+        LinearLayout.LayoutParams filter = UiKit.fullWidth(this);
+        filter.topMargin = dp(8);
+        browseCard.addView(searchInput, keptSlot(searchSlot), filter);
+        browseCard.addView(channelList, UiKit.fullWidth(this, 360));
+        browseScroll.setVisibility(View.VISIBLE);
+    }
+
+    /** A row the card no longer has still gets put back somewhere it can be seen. */
+    private int keptSlot(int slot) {
+        int last = Math.max(0, browseCard.getChildCount());
+        return slot < 0 ? last : Math.min(slot, last);
     }
 
     private void updateOrganizeVisibility() {

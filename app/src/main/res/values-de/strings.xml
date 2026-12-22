@@ -725,6 +725,8 @@
         <item>Wöchentlich</item>
     </string-array>
     <string name="iptv_organize_toggle">Liste organisieren</string>
+    <string name="iptv_expand_list">Liste vergrößern</string>
+    <string name="iptv_collapse_list">Liste verkleinern</string>
     <string name="iptv_organize_hide">Organisationsoptionen ausblenden</string>
     <string name="iptv_organize_hint">Optionale Werkzeuge zur Anpassung der Senderanzeige. Original-Playlists werden nie verändert.</string>
     <string name="iptv_org_group_duplicates">Doppelte Sender gruppieren</string>
