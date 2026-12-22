@@ -1,5 +1,6 @@
 package org.adham.drivdeck;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -7,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
@@ -115,6 +117,16 @@ public final class HondaFacesTest {
         }
     }
 
+    /** Whether a dial list offers a face at all, so a picker cannot point at nothing. */
+    private static boolean contains(int[] faces, int face) {
+        for (int id : faces) {
+            if (id == face) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Test
     public void aMissingWordNeverStopsADialFromBeingDrawn() {
         assertEquals("", HondaFaces.upper(null));
@@ -137,6 +149,59 @@ public final class HondaFacesTest {
         assertEquals(0, WatchData.stepsForDay(900, 1000));
         assertEquals(0, WatchData.stepsForDay(500, -1));
         assertEquals(WatchData.UNKNOWN, WatchData.stepsForDay(-1, 0));
+    }
+
+    @Test
+    public void theDashboardDialsJoinTheListWithoutMovingTheOnesSomebodyAlreadyPicked() {
+        assertEquals(17, HondaFaces.FACE_COUNT);
+        assertArrayEquals("the dials with hands keep their first two places",
+                new int[]{HondaFaces.WHITE_CLASSIC, HondaFaces.RED_SPORT},
+                Arrays.copyOf(HondaFaces.ANALOG_FACES, 2));
+        assertArrayEquals("the dials with numbers keep their first three places",
+                new int[]{HondaFaces.SILVER_WING, HondaFaces.ICE_DIGITAL, HondaFaces.POWER_MINIMAL},
+                Arrays.copyOf(HondaFaces.DIGITAL_FACES, 3));
+        for (int face : new int[]{HondaFaces.PLAIN_CLOCK, HondaFaces.STACKED, HondaFaces.ON_PLATE,
+                HondaFaces.MINUTE_BAR, HondaFaces.SPLIT_DOT, HondaFaces.WITH_SECONDS}) {
+            assertTrue("a printed dial is offered under numbers", contains(HondaFaces.DIGITAL_FACES, face));
+        }
+        for (int face : new int[]{HondaFaces.NUMERAL_DIAL, HondaFaces.TICK_DIAL, HondaFaces.HOUR_MARKS,
+                HondaFaces.BRIGHT_DIAL, HondaFaces.IVORY_SPORT, HondaFaces.TEXT_DIAL}) {
+            assertTrue("a pointed dial is offered under hands", contains(HondaFaces.ANALOG_FACES, face));
+        }
+    }
+
+    @Test
+    public void aDialThatPlacesTheHourApartStillGetsTheMinuteOutOfTheSameString() {
+        assertArrayEquals(new String[]{"20", "41"}, HondaFaces.hourMinute("20:41"));
+        assertArrayEquals("a whole hour leaves no empty minute",
+                new String[]{"12", "00"}, HondaFaces.hourMinute("12:00"));
+        assertArrayEquals("nothing to split still reads as midnight",
+                new String[]{"00", "00"}, HondaFaces.hourMinute(null));
+        assertArrayEquals(new String[]{"07", ""}, HondaFaces.hourMinute("07"));
+    }
+
+    @Test
+    public void eachPointedDialKnowsWhichMarksAndWhichInkItOwns() {
+        assertTrue(HondaFaces.showsNumerals(HondaFaces.NUMERAL_DIAL));
+        assertFalse("the ring dial leaves the numerals out",
+                HondaFaces.showsNumerals(HondaFaces.TICK_DIAL));
+        assertTrue(HondaFaces.showsNumerals(HondaFaces.TEXT_DIAL));
+        assertFalse("one dial keeps only the hour marks",
+                HondaFaces.showsMinuteTicks(HondaFaces.HOUR_MARKS));
+        assertTrue(HondaFaces.showsMinuteTicks(HondaFaces.TICK_DIAL));
+        assertTrue(HondaFaces.isBright(HondaFaces.BRIGHT_DIAL));
+        assertTrue(HondaFaces.isBright(HondaFaces.IVORY_SPORT));
+        assertFalse(HondaFaces.isBright(HondaFaces.NUMERAL_DIAL));
+    }
+
+    @Test
+    public void aMinuteBarLightsTheMarksItHasAlreadyPassed() {
+        assertTrue(HondaFaces.barLit(0, 1));
+        assertTrue(HondaFaces.barLit(40, 41));
+        assertFalse("the mark for the minute running is still dark", HondaFaces.barLit(41, 41));
+        assertFalse(HondaFaces.barLit(59, 0));
+        assertFalse("nothing beyond the ring is lit", HondaFaces.barLit(60, 61));
+        assertFalse(HondaFaces.barLit(-1, 5));
     }
 
     @Test

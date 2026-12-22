@@ -27,10 +27,16 @@ public final class CarClockView extends View {
     /** The dials with hands, then the dials with numbers; FACE_LABELS lists them in the same order. */
     private static final int ANALOG_FACE_COUNT = HondaFaces.ANALOG_FACES.length;
     private static final int DIGITAL_FACE_COUNT = HondaFaces.DIGITAL_FACES.length;
-    /** The names a person sees, in the language the phone is set to. */
+    /** The names a person sees, in the language the phone is set to, in the order of the two lists. */
     private static final int[] FACE_LABELS = {
             R.string.clock_face_classic, R.string.clock_face_sport,
-            R.string.clock_face_wing, R.string.clock_face_ice, R.string.clock_face_power
+            R.string.clock_face_numeral, R.string.clock_face_ticks, R.string.clock_face_hours,
+            R.string.clock_face_bright, R.string.clock_face_ivory,
+            R.string.clock_face_pointed_text,
+            R.string.clock_face_wing, R.string.clock_face_ice, R.string.clock_face_power,
+            R.string.clock_face_plain, R.string.clock_face_stacked, R.string.clock_face_plate,
+            R.string.clock_face_minute_bar, R.string.clock_face_split_dot,
+            R.string.clock_face_seconds
     };
     private static final int[] THEME_LABELS = {
             R.string.clock_theme_midnight, R.string.clock_theme_ember, R.string.clock_theme_forest,

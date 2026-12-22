@@ -36,18 +36,48 @@ public final class HondaFaces {
     static final int BLACK = 0xFF08090C;
     static final int HONDA_RED = 0xFFE30918;
 
+    /** The inks the twelve dashboard dials were drawn with. */
+    static final int PALE = 0xFFF0F6FF;
+    static final int MUTED = 0xFFADBDCF;
+    static final int DEEP = 0xFF101D30;
+    static final int LIGHT_FACE = 0xFFE5EEF8;
+    static final int LIGHT_INK = 0xFF0A1827;
+    static final int PLATE_FILL = 0x26FFFFFF;
+    static final int FAINT = 0x25FFFFFF;
+    static final int MINOR_TICK = 0x60A0AEC0;
+    static final int MINOR_TICK_LIGHT = 0x60485056;
+
     public static final int SILVER_WING = 0;
     public static final int ICE_DIGITAL = 1;
     public static final int WHITE_CLASSIC = 2;
     public static final int POWER_MINIMAL = 3;
     public static final int RED_SPORT = 4;
-    public static final int FACE_COUNT = 5;
+
+    /** The six dashboard dials that write the time out as numerals. */
+    public static final int PLAIN_CLOCK = 5;
+    public static final int STACKED = 6;
+    public static final int ON_PLATE = 7;
+    public static final int MINUTE_BAR = 8;
+    public static final int SPLIT_DOT = 9;
+    public static final int WITH_SECONDS = 10;
+    /** The six that point with hands. */
+    public static final int NUMERAL_DIAL = 11;
+    public static final int TICK_DIAL = 12;
+    public static final int HOUR_MARKS = 13;
+    public static final int BRIGHT_DIAL = 14;
+    public static final int IVORY_SPORT = 15;
+    public static final int TEXT_DIAL = 16;
+    public static final int FACE_COUNT = 17;
 
     /** The dials with hands, then the dials with numbers. The picker labels follow this order. */
-    public static final int[] ANALOG_FACES = {WHITE_CLASSIC, RED_SPORT};
-    public static final int[] DIGITAL_FACES = {SILVER_WING, ICE_DIGITAL, POWER_MINIMAL};
+    public static final int[] ANALOG_FACES = {WHITE_CLASSIC, RED_SPORT,
+            NUMERAL_DIAL, TICK_DIAL, HOUR_MARKS, BRIGHT_DIAL, IVORY_SPORT, TEXT_DIAL};
+    public static final int[] DIGITAL_FACES = {SILVER_WING, ICE_DIGITAL, POWER_MINIMAL,
+            PLAIN_CLOCK, STACKED, ON_PLATE, MINUTE_BAR, SPLIT_DOT, WITH_SECONDS};
 
     /** Bits: 0 top, 1 upper right, 2 lower right, 3 bottom, 4 lower left, 5 upper left, 6 middle. */
+    /** A minute ring, and the bar that counts it, both hold this many marks. */
+    private static final int MINUTE_MARKS = 60;
     private static final int[] DIGIT_SEGMENTS = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
     /** How far the pen moves for one numeral, in dial units. */
     private static final float DIGIT_STEP = 46f;
@@ -132,6 +162,38 @@ public final class HondaFaces {
         return String.format(Locale.US, "%02d", Math.max(0, Math.min(99, value)));
     }
 
+    /** The hour and the minute a dial writes, split apart so a face can place them where it wants. */
+    public static String[] hourMinute(String clock) {
+        if (clock == null || clock.isEmpty()) {
+            return new String[]{"00", "00"};
+        }
+        int at = clock.indexOf(':');
+        return at < 0
+                ? new String[]{clock, ""}
+                : new String[]{clock.substring(0, at), clock.substring(at + 1)};
+    }
+
+    /** Whether a pointed dial writes its numerals or leaves the ring of marks to speak for itself. */
+    public static boolean showsNumerals(int face) {
+        return face == NUMERAL_DIAL || face == HOUR_MARKS || face == IVORY_SPORT
+                || face == TEXT_DIAL;
+    }
+
+    /** One pointed dial keeps only the hour marks; the rest carry the full minute ring. */
+    public static boolean showsMinuteTicks(int face) {
+        return face != HOUR_MARKS;
+    }
+
+    /** The two pointed dials that invert to a light face with dark hands. */
+    public static boolean isBright(int face) {
+        return face == BRIGHT_DIAL || face == IVORY_SPORT;
+    }
+
+    /** A minute bar lights every mark the running minute has passed, and nothing off its end. */
+    public static boolean barLit(int index, int minute) {
+        return index >= 0 && index < MINUTE_MARKS && index < minute;
+    }
+
     public static String upper(String value) {
         return value == null ? "" : value.toUpperCase(dialLocale());
     }
@@ -174,6 +236,22 @@ public final class HondaFaces {
                 break;
             case WHITE_CLASSIC:
                 whiteClassic(context, canvas, paint, calendar, reading);
+                break;
+            case PLAIN_CLOCK:
+            case STACKED:
+            case ON_PLATE:
+            case MINUTE_BAR:
+            case SPLIT_DOT:
+            case WITH_SECONDS:
+                printed(context, canvas, paint, id, calendar, twentyFour, accent);
+                break;
+            case NUMERAL_DIAL:
+            case TICK_DIAL:
+            case HOUR_MARKS:
+            case BRIGHT_DIAL:
+            case IVORY_SPORT:
+            case TEXT_DIAL:
+                pointed(canvas, paint, id, calendar, twentyFour, accent);
                 break;
             case RED_SPORT:
             default:
@@ -279,6 +357,144 @@ public final class HondaFaces {
         disc(canvas, paint, 0, 91, 21, BLACK);
         label(canvas, paint, two(calendar.get(Calendar.DAY_OF_MONTH)), 0, 100, 23, WHITE);
         hands(canvas, paint, calendar, true);
+    }
+
+    /**
+     * The six dials that print the time. Each keeps the arrangement its dashboard had - stacked,
+     * plated, split round a dot, under a minute bar, over a seconds line - while the numerals come
+     * from the phone's own clock format and the day line from its own language.
+     */
+    private static void printed(Context context, Canvas canvas, Paint paint, int face,
+                                Calendar calendar, boolean twentyFour, int accent) {
+        String[] parts = hourMinute(clockText(calendar, twentyFour));
+        int ink = face == PLAIN_CLOCK || face == ON_PLATE || face == SPLIT_DOT ? PALE : accent;
+        switch (face) {
+            case STACKED:
+                bold(canvas, paint, parts[0], 0, -26, 92, PALE);
+                bold(canvas, paint, parts[1], 0, 64, 92, accent);
+                break;
+            case ON_PLATE:
+                plate(canvas, paint, 112, 44, PLATE_FILL);
+                bold(canvas, paint, parts[0] + ":" + parts[1], 0, 22, 74, ink);
+                break;
+            case MINUTE_BAR:
+                bold(canvas, paint, parts[0], -62, -6, 74, ink);
+                bold(canvas, paint, parts[1], 62, -6, 74, ink);
+                minuteBar(canvas, paint, calendar.get(Calendar.MINUTE), accent);
+                break;
+            case SPLIT_DOT:
+                bold(canvas, paint, parts[0], -58, 22, 74, ink);
+                bold(canvas, paint, parts[1], 58, 22, 74, ink);
+                disc(canvas, paint, 0, -4, 6, accent);
+                break;
+            case WITH_SECONDS:
+                label(canvas, paint, parts[0] + ":" + parts[1], 0, -6, 74, ink);
+                label(canvas, paint, two(calendar.get(Calendar.SECOND)) + " "
+                        + context.getString(R.string.clock_seconds_unit), 0, 34, 16, accent);
+                break;
+            case PLAIN_CLOCK:
+            default:
+                bold(canvas, paint, parts[0] + ":" + parts[1], 0, 22, 74, ink);
+                break;
+        }
+        if (!twentyFour) {
+            label(canvas, paint, pattern("a", calendar), 0, meridiemLine(face), 18, accent);
+        }
+        dateLine(canvas, paint, calendar);
+    }
+
+    /** The six dials that point: a ring of marks, three hands, and the numerals the reference kept. */
+    private static void pointed(Canvas canvas, Paint paint, int face, Calendar calendar,
+                                boolean twentyFour, int accent) {
+        boolean bright = isBright(face);
+        int ink = bright ? LIGHT_INK : PALE;
+        canvas.save();
+        canvas.translate(0, -20);
+        disc(canvas, paint, 0, 0, 108, bright ? LIGHT_FACE : DEEP);
+        ringTicks(canvas, paint, face, ink, bright ? MINOR_TICK_LIGHT : MINOR_TICK);
+        if (showsNumerals(face)) {
+            numerals(canvas, paint, 78, 17, ink);
+        }
+        pointerHands(canvas, paint, calendar, ink, bright ? LIGHT_FACE : PALE,
+                bright ? HONDA_RED : accent, accent);
+        if (face == TEXT_DIAL) {
+            label(canvas, paint, clockText(calendar, twentyFour), 0, 46, 19, ink);
+        }
+        canvas.restore();
+        dateLine(canvas, paint, calendar);
+    }
+
+    /** The day and the date along the bottom of the dial, in the language the phone is showing. */
+    private static void dateLine(Canvas canvas, Paint paint, Calendar calendar) {
+        label(canvas, paint, pattern("EEE, dd MMM yyyy", calendar), 0, 118, 17, MUTED);
+    }
+
+    /** Where the meridiem sits under the numerals, clear of whatever else that dial draws. */
+    private static float meridiemLine(int face) {
+        if (face == STACKED) {
+            return 104f;
+        }
+        if (face == MINUTE_BAR) {
+            return 58f;
+        }
+        return face == WITH_SECONDS ? 62f : 46f;
+    }
+
+    /** Sixty marks along the dial, lit as far as the minute that is running. */
+    private static void minuteBar(Canvas canvas, Paint paint, int minute, int accent) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        for (int mark = 0; mark < MINUTE_MARKS; mark++) {
+            paint.setColor(barLit(mark, minute) ? accent : FAINT);
+            float left = -104 + mark * 3.5f;
+            canvas.drawRect(left, 26, left + 2, 34, paint);
+        }
+    }
+
+    /** The minute ring, or only the hour marks on the dial that keeps those alone. */
+    private static void ringTicks(Canvas canvas, Paint paint, int face, int major, int minor) {
+        canvas.save();
+        for (int mark = 0; mark < MINUTE_MARKS; mark++) {
+            boolean hour = mark % 5 == 0;
+            if (hour || showsMinuteTicks(face)) {
+                line(canvas, paint, 0, -104, 0, hour ? -92 : -100, hour ? 4 : 1,
+                        hour ? major : minor);
+            }
+            canvas.rotate(6);
+        }
+        canvas.restore();
+    }
+
+    /** The numerals stand upright inside the ring, the way a dashboard writes them. */
+    private static void numerals(Canvas canvas, Paint paint, float radius, float size, int color) {
+        for (int hour = 1; hour <= 12; hour++) {
+            double angle = hour * Math.PI / 6;
+            label(canvas, paint, String.valueOf(hour), (float) Math.sin(angle) * radius,
+                    (float) -Math.cos(angle) * radius + size * 0.36f, size, color);
+        }
+    }
+
+    /** The hands of the pointed dials, cut to the smaller ring those faces carry. */
+    private static void pointerHands(Canvas canvas, Paint paint, Calendar calendar, int edge,
+                                     int inner, int second, int hub) {
+        int minute = calendar.get(Calendar.MINUTE);
+        int secs = calendar.get(Calendar.SECOND);
+        hand(canvas, paint,
+                handAngle(calendar.get(Calendar.HOUR) + minute / 60f, 12f), 52, 9, edge, inner);
+        hand(canvas, paint, handAngle(minute + secs / 60f, 60f), 76, 5, edge, inner);
+        hand(canvas, paint, handAngle(secs, 60f), 88, 2.5f, second, second);
+        disc(canvas, paint, 0, 0, 6, hub);
+    }
+
+    /** The soft plate behind the numerals of the plated dial. */
+    private static void plate(Canvas canvas, Paint paint, float halfWidth, float halfHeight,
+                              int color) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        canvas.drawRoundRect(-halfWidth, -halfHeight, halfWidth, halfHeight, 16, 16, paint);
     }
 
     // ---------------------------------------------------------------- parts
@@ -481,6 +697,17 @@ public final class HondaFaces {
     /** Baseline at {@code y}, centred on {@code x}, exactly where the reference dial puts its text. */
     private static void label(Canvas canvas, Paint paint, String value, float x, float y,
                               float size, int color) {
+        lettering(canvas, paint, value, x, y, size, color, Typeface.NORMAL);
+    }
+
+    /** The printed dials set their numerals heavier than the watch faces do. */
+    private static void bold(Canvas canvas, Paint paint, String value, float x, float y,
+                             float size, int color) {
+        lettering(canvas, paint, value, x, y, size, color, Typeface.BOLD);
+    }
+
+    private static void lettering(Canvas canvas, Paint paint, String value, float x, float y,
+                                  float size, int color, int weight) {
         if (value == null || value.isEmpty()) {
             return;
         }
@@ -490,7 +717,8 @@ public final class HondaFaces {
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(size);
         paint.setColor(color);
-        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTypeface(Typeface.create(
+                weight == Typeface.BOLD ? "sans-serif" : "sans-serif-medium", weight));
         canvas.drawText(value, x, y, paint);
     }
 
