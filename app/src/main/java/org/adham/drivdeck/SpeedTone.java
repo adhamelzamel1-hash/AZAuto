@@ -8,8 +8,8 @@ import android.media.ToneGenerator;
  * screen plays the same one so a driver can hear it before getting on the road.
  */
 public final class SpeedTone {
-    /** Long enough to notice over the road, short enough not to grate when it repeats. */
-    private static final int TONE_MS = 180;
+    /** A tick disappears over the road; this is long enough to land as a warning. */
+    private static final int TONE_MS = 420;
     private static final int VOLUME = 100;
 
     private SpeedTone() {
