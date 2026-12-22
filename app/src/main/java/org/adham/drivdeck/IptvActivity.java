@@ -1207,7 +1207,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                 if (source.type == IptvSource.Type.M3U) {
                     String content;
                     try {
-                        content = new IptvNetwork().fetch(source.url, source);
+                        content = new IptvNetwork(this).fetch(source.url, source);
                         if (!content.toUpperCase(Locale.US).contains("#EXTM3U")) {
                             throw new IOException(getString(R.string.provider_err_playlist));
                         }
@@ -1232,23 +1232,23 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                     }
                 } else if (requestedMode == Mode.LIVE) {
                     if (includeCategories) {
-                        loadedCategories.addAll(new IptvNetwork().loadCategories(source));
+                        loadedCategories.addAll(new IptvNetwork(this).loadCategories(source));
                     }
-                    channels.addAll(new IptvNetwork().loadChannels(source, categoryId));
+                    channels.addAll(new IptvNetwork(this).loadChannels(source, categoryId));
                 } else if (requestedMode == Mode.MOVIES) {
                     if (includeCategories) {
-                        loadedCategories.addAll(new IptvNetwork().loadVodCategories(source));
+                        loadedCategories.addAll(new IptvNetwork(this).loadVodCategories(source));
                     }
-                    for (IptvParser.Video video : new IptvNetwork().loadVod(source, categoryId)) {
+                    for (IptvParser.Video video : new IptvNetwork(this).loadVod(source, categoryId)) {
                         channels.add(new IptvParser.Channel(video.id, video.name,
                                 getString(R.string.iptv_movie), video.logo, video.uri,
                                 video.categoryId));
                     }
                 } else if (requestedMode == Mode.SERIES) {
                     if (includeCategories) {
-                        loadedCategories.addAll(new IptvNetwork().loadSeriesCategories(source));
+                        loadedCategories.addAll(new IptvNetwork(this).loadSeriesCategories(source));
                     }
-                    for (IptvParser.Series series : new IptvNetwork().loadSeries(source, categoryId)) {
+                    for (IptvParser.Series series : new IptvNetwork(this).loadSeries(source, categoryId)) {
                         channels.add(new IptvParser.Channel(series.providerId, series.name,
                                 getString(R.string.iptv_series_label), series.logo, "",
                                 series.categoryId));
@@ -1350,7 +1350,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         status.setText(getString(R.string.iptv_loading_episodes, series.name));
         executor.execute(() -> {
             try {
-                List<IptvParser.Episode> episodes = new IptvNetwork()
+                List<IptvParser.Episode> episodes = new IptvNetwork(this)
                         .loadEpisodes(source, series.id);
                 List<IptvParser.Channel> channels = new ArrayList<>();
                 for (IptvParser.Episode episode : episodes) {
@@ -1666,7 +1666,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
         executor.execute(() -> {
             try {
                 if (source.type == IptvSource.Type.M3U) {
-                    String content = new IptvNetwork().fetch(source.url, source);
+                    String content = new IptvNetwork(this).fetch(source.url, source);
                     if (!content.toUpperCase(Locale.US).contains("#EXTM3U")) {
                         throw new IOException(getString(R.string.provider_err_playlist));
                     }
@@ -1680,7 +1680,7 @@ public final class IptvActivity extends LocaleActivity implements EpgSheet.Host 
                     handler.post(() -> setProviderStatus(message));
                     return;
                 }
-                String body = new IptvNetwork().fetchAccount(source);
+                String body = new IptvNetwork(this).fetchAccount(source);
                 XtreamAccount account = XtreamAccount.parse(body);
                 if (!account.parsed) {
                     String message = getString(R.string.provider_test_failed,

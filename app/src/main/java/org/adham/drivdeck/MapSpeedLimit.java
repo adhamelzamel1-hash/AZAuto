@@ -53,6 +53,8 @@ public final class MapSpeedLimit {
     public static final int UNMAPPED = 3;
     /** The map could not be reached; any earlier answer stays until the next one arrives. */
     public static final int UNAVAILABLE = 4;
+    /** The data saver is holding the question until a network that does not meter arrives. */
+    public static final int HELD = 5;
 
     /** How far the car must travel before the next street is asked about. */
     static final double STEP_METERS = 250.0;
@@ -227,6 +229,10 @@ public final class MapSpeedLimit {
         if (inFlight || now < nextAttemptAt) {
             return;
         }
+        if (!DataSaver.mayFetch(app)) {
+            hold();
+            return;
+        }
         if (lastAttemptAt != 0) {
             if (!lastAttemptFailed && now - lastAttemptAt < MIN_INTERVAL_MS) {
                 return;
@@ -279,6 +285,19 @@ public final class MapSpeedLimit {
                 ? "map limit " + answer.limit + " km/h via " + answer.source
                 : "map limit none via " + answer.source);
         settle(answer.limit);
+    }
+
+    /**
+     * The saver is on and the only network meters traffic. An answer the map already gave stays on
+     * the sign; a sign that has never had one says the lookup is being held rather than loading.
+     */
+    private void hold() {
+        if (status == KNOWN || status == UNMAPPED || status == UNAVAILABLE
+                || status == HELD) {
+            return;
+        }
+        status = HELD;
+        notifyListener();
     }
 
     /** Applies an answer (a limit, or zero for an unmapped road) and tells the listener if it moved. */
@@ -384,7 +403,7 @@ public final class MapSpeedLimit {
         return connection;
     }
 
-    private static String read(HttpURLConnection connection) throws IOException {
+    private String read(HttpURLConnection connection) throws IOException {
         int code = connection.getResponseCode();
         if (code != HttpURLConnection.HTTP_OK) {
             throw new IOException("HTTP " + code);
@@ -395,10 +414,12 @@ public final class MapSpeedLimit {
             int count;
             while ((count = in.read(buffer)) >= 0) {
                 if (out.size() + count > MAX_BYTES) {
+                    DataLedger.add(app, DataLedger.MAP, out.size());
                     throw new IOException("response too large");
                 }
                 out.write(buffer, 0, count);
             }
+            DataLedger.add(app, DataLedger.MAP, out.size());
             return out.toString("UTF-8");
         }
     }

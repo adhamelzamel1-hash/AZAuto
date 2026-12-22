@@ -83,7 +83,7 @@ public final class ProviderMaintenance {
     public static RefreshResult refreshNow(Context context, IptvSource source) {
         try {
             if (source.type == IptvSource.Type.M3U) {
-                String content = new IptvNetwork().fetch(source.url, source);
+                String content = new IptvNetwork(context).fetch(source.url, source);
                 if (!content.toUpperCase(Locale.US).contains("#EXTM3U")) {
                     return RefreshResult.fail("Invalid playlist");
                 }
@@ -98,7 +98,7 @@ public final class ProviderMaintenance {
                         System.currentTimeMillis());
                 return RefreshResult.ok(null, count);
             }
-            String body = new IptvNetwork().fetchAccount(source);
+            String body = new IptvNetwork(context).fetchAccount(source);
             XtreamAccount account = XtreamAccount.parse(body);
             if (!account.parsed) {
                 return RefreshResult.fail("Unexpected server response");
@@ -170,12 +170,14 @@ public final class ProviderMaintenance {
         List<IptvSource> sources = new IptvRepository(context).load();
         boolean online = isOnline(context);
         boolean wifi = isOnWifi(context);
+        boolean backgroundAllowed = DataSaver.mayFetch(context);
         long now = System.currentTimeMillis();
         for (IptvSource source : sources) {
             JSONObject prefs = ProviderPrefs.getSource(context, source.id);
             int hours = prefs.optInt("refreshHours", 0);
             long last = prefs.optLong("lastRefreshAt", 0);
-            if (hours > 0 && online && (!prefs.optBoolean("wifiOnly", false) || wifi)
+            if (hours > 0 && online && backgroundAllowed
+                    && (!prefs.optBoolean("wifiOnly", false) || wifi)
                     && now - last >= hours * 3_600_000L) {
                 refreshNow(context, source);
             }

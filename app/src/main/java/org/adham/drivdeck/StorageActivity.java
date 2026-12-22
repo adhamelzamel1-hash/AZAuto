@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -31,6 +32,9 @@ public final class StorageActivity extends LocaleActivity {
             R.string.storage_weather_note, R.string.storage_news_note,
             R.string.storage_media_note, R.string.storage_updates_note, 0,
             R.string.storage_history_note};
+    private static final int[] DATA_LABELS = {
+            R.string.data_catalog, R.string.data_guide, R.string.data_map,
+            R.string.data_news, R.string.data_weather, R.string.data_update};
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final TextView[] sizes = new TextView[IDS.length];
@@ -43,6 +47,9 @@ public final class StorageActivity extends LocaleActivity {
     private TextView summary;
     private TextView warning;
     private Chips limitChips;
+    private CheckBox dataSaver;
+    private TextView dataTotal;
+    private final TextView[] dataSizes = new TextView[DataLedger.CATEGORIES.length];
     private Thread worker;
     private volatile boolean busy;
 
@@ -68,6 +75,7 @@ public final class StorageActivity extends LocaleActivity {
         root.addView(rows, UiKit.fullWidth(this));
 
         root.addView(buildLimitCard(), UiKit.fullWidth(this, UiKit.dp(this, 14)));
+        root.addView(buildDataCard(), UiKit.fullWidth(this, UiKit.dp(this, 14)));
 
         summary = UiKit.muted(this, getString(R.string.storage_measuring));
         LinearLayout.LayoutParams summaryParams = UiKit.fullWidth(this);
@@ -104,6 +112,12 @@ public final class StorageActivity extends LocaleActivity {
         super.onDestroy();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshData();
+    }
+
     // ── automatic cache limit ──────────────────────────────────────────────────────────────────
 
     private View buildLimitCard() {
@@ -132,6 +146,58 @@ public final class StorageActivity extends LocaleActivity {
                 });
         card.addView(limitChips.view, UiKit.fullWidth(this));
         return card;
+    }
+
+    // ── data the app pulled, and the switch that holds it back ─────────────────────────────────
+
+    private View buildDataCard() {
+        LinearLayout card = UiKit.card(this);
+        card.addView(UiKit.section(this, getString(R.string.storage_data_title)),
+                UiKit.fullWidth(this));
+        TextView note = UiKit.muted(this, getString(R.string.storage_data_note));
+        note.setPadding(0, UiKit.dp(this, 8), 0, UiKit.dp(this, 4));
+        card.addView(note, UiKit.fullWidth(this));
+        card.addView(UiKit.divider(this), UiKit.fullWidth(this));
+
+        dataSaver = UiKit.checkBox(this, getString(R.string.storage_data_saver));
+        dataSaver.setChecked(DataSaver.enabled(this));
+        dataSaver.setOnCheckedChangeListener((view, on) -> DataSaver.setEnabled(this, on));
+        card.addView(dataSaver, UiKit.fullWidth(this));
+        TextView saverNote = UiKit.muted(this, getString(R.string.storage_data_saver_note));
+        saverNote.setPadding(UiKit.dp(this, 4), 0, UiKit.dp(this, 4), UiKit.dp(this, 10));
+        card.addView(saverNote, UiKit.fullWidth(this));
+
+        dataTotal = UiKit.text(this, "", 14, Theme.color(this, R.color.deck_text), true);
+        dataTotal.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 2));
+        card.addView(dataTotal, UiKit.fullWidth(this));
+        for (int i = 0; i < DataLedger.CATEGORIES.length; i++) {
+            dataSizes[i] = UiKit.text(this, "", 14,
+                    Theme.color(this, R.color.deck_muted), false);
+            card.addView(dataLine(this, DATA_LABELS[i], dataSizes[i]), UiKit.fullWidth(this));
+        }
+        return card;
+    }
+
+    private static View dataLine(android.content.Context context, int labelRes, TextView value) {
+        LinearLayout line = UiKit.row(context);
+        line.setPadding(0, UiKit.dp(context, 6), 0, UiKit.dp(context, 6));
+        TextView label = UiKit.text(context, context.getString(labelRes), 14,
+                Theme.color(context, R.color.deck_text), false);
+        line.addView(label, UiKit.weighted(context));
+        line.addView(value, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return line;
+    }
+
+    private void refreshData() {
+        long total = DataLedger.totalToday(this);
+        dataTotal.setText(total > 0
+                ? getString(R.string.storage_data_today, DataLedger.formatBytes(total))
+                : getString(R.string.storage_data_none));
+        for (int i = 0; i < DataLedger.CATEGORIES.length; i++) {
+            dataSizes[i].setText(DataLedger.formatBytes(
+                    DataLedger.today(this, DataLedger.CATEGORIES[i])));
+        }
     }
 
     private final class Chips {

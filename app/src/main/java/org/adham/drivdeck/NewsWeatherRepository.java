@@ -31,6 +31,17 @@ public final class NewsWeatherRepository {
     private static final int TIMEOUT_MS = 12_000;
     /** How many places a city search keeps, which is more than anybody compares. */
     private static final int MAX_CITIES = 8;
+    /** Where to book the bytes this repository pulls; the no-context constructor leaves it unset. */
+    private final Context ledger;
+
+    /** Counts nothing, for the call sites that only fetch once on a tap. */
+    public NewsWeatherRepository() {
+        this(null);
+    }
+
+    public NewsWeatherRepository(Context context) {
+        this.ledger = context == null ? null : context.getApplicationContext();
+    }
 
     public static final class NewsItem {
         public final String title;
@@ -130,7 +141,7 @@ public final class NewsWeatherRepository {
 
     /** One feed on its own, which is what testing an address the user typed in means. */
     public List<NewsItem> loadFeed(String url) throws IOException {
-        return parseNews(get(url));
+        return parseNews(get(url, DataLedger.NEWS));
     }
 
     /**
@@ -146,7 +157,7 @@ public final class NewsWeatherRepository {
                 continue;
             }
             try {
-                items.addAll(parseNews(get(url)));
+                items.addAll(parseNews(get(url, DataLedger.NEWS)));
             } catch (IOException error) {
                 if (failure == null) {
                     failure = error;
@@ -245,7 +256,7 @@ public final class NewsWeatherRepository {
     public Weather loadWeather(Context context, double latitude, double longitude,
             boolean withDetail) throws IOException {
         String url = forecastUrl(latitude, longitude, withDetail);
-        String json = get(url);
+        String json = get(url, DataLedger.WEATHER);
         // The dust figure lives at another address, so battery saving is the moment to let it go.
         double dust = context != null && WeatherSettings.batterySaving(context)
                 ? 0 : loadDust(latitude, longitude);
@@ -277,13 +288,14 @@ public final class NewsWeatherRepository {
      * Sand storms carry no WMO code, so the air-quality feed is the only way to see them.
      * A missing or failing reading must not cost the caller its weather.
      */
-    private static double loadDust(double latitude, double longitude) {
+    private double loadDust(double latitude, double longitude) {
         try {
             String url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude="
                     + String.format(Locale.US, "%.6f", latitude)
                     + "&longitude=" + String.format(Locale.US, "%.6f", longitude)
                     + "&current=pm10,dust&timezone=auto";
-            JSONObject current = new JSONObject(get(url)).getJSONObject("current");
+            JSONObject current = new JSONObject(get(url, DataLedger.WEATHER))
+                    .getJSONObject("current");
             return Math.max(current.optDouble("pm10", 0), current.optDouble("dust", 0));
         } catch (Exception error) {
             return 0;
@@ -406,7 +418,7 @@ public final class NewsWeatherRepository {
         String url = "https://geocoding-api.open-meteo.com/v1/search?name="
                 + URLEncoder.encode(query.trim(), "UTF-8")
                 + "&count=8&language=" + language + "&format=json";
-        return parseCities(get(url));
+        return parseCities(get(url, DataLedger.WEATHER));
     }
 
     /**
@@ -516,7 +528,7 @@ public final class NewsWeatherRepository {
         return context.getString(R.string.news_age_days, minutes / (24 * 60));
     }
 
-    private static String get(String url) throws IOException {
+    private String get(String url, String category) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(TIMEOUT_MS);
         connection.setReadTimeout(TIMEOUT_MS);
@@ -529,14 +541,14 @@ public final class NewsWeatherRepository {
                 throw new IOException("HTTP " + code);
             }
             try (InputStream input = connection.getInputStream()) {
-                return readLimited(input);
+                return readLimited(input, category);
             }
         } finally {
             connection.disconnect();
         }
     }
 
-    private static String readLimited(InputStream input) throws IOException {
+    private String readLimited(InputStream input, String category) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int total = 0;
@@ -548,6 +560,7 @@ public final class NewsWeatherRepository {
             }
             output.write(buffer, 0, read);
         }
+        DataLedger.add(ledger, category, total);
         return output.toString(StandardCharsets.UTF_8.name());
     }
 }

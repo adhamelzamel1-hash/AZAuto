@@ -133,6 +133,7 @@ install keeps the look, the layout and the preferences it already had until you 
 - News headlines and phone-location weather, with an animated card scene that follows the conditions on the phone and on the car Ready to watch card (sunny day with birds, clear night with twinkling stars, clouds, fog, rain, snow, thunderstorm).
 - English, Arabic and German interface, including right-to-left layout for Arabic.
 - In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
+- Data saver: a running count of what the app pulled for itself today, by reason (provider lists, programme guide, map speed limits, news, weather, updates), and a switch that holds all of it back until the phone is on Wi-Fi. Channels, films and videos you choose still play on mobile data.
 
 - واجهة مصممة للسيارة أولًا: شريط جانبي (الرئيسية، البث المباشر، الأفلام والمسلسلات، يوتيوب، فيديوهات الهاتف، الأخبار والطقس)، ولوحة رئيسية بمشهد طقس متحرك وشريط أخبار يتبع لغة الواجهة وساعة والتشغيل الحالي، ومشغّل بملء الشاشة بأزرار سريعة للعودة والأدوات.
 - ألوان متعددة للساعة، منها لون "Clear" الشفاف تمامًا الذي يعرض المشهد المتحرك خلف الساعة.
@@ -149,6 +150,7 @@ install keeps the look, the layout and the preferences it already had until you 
 - عناوين الأخبار والطقس حسب موقع الهاتف، مع مشهد متحرك يتغير حسب حالة الطقس على الهاتف وعلى بطاقة "جاهز للتشغيل" في السيارة (نهار مشمس مع طيور، ليل صافٍ بنجوم متلألئة، غيوم، ضباب، مطر، ثلوج، عاصفة رعدية).
 - واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.
 - تحديثات من داخل التطبيق عبر إصدارات GitHub العامة، مع التحقق من البصمة والإصدار وشهادة التوقيع قبل التثبيت. استخدام Shizuku اختياري للتثبيت بلمسة واحدة، ويعمل مثبّت أندرويد العادي بدونه.
+- موفّر البيانات: عدّاد ليومي يوضّح اللي التطبيق سحبه لنفسه سبب سبب (قوائم المزوّدين، دليل البرامج، حدود الخريطة، الأخبار، الطقس، التحديثات)، ومفتاح يحتجز كل ده لحد ما الموبايل يبقى على واي فاي. القنوات والأفلام والفيديوهات اللي انت تختارها بتفضل تشتغل على بيانات الهاتف.
 
 ## Install / التثبيت
 

@@ -33,7 +33,7 @@ public final class NewsWeatherActivity extends LocaleActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final NewsWeatherRepository repository = new NewsWeatherRepository();
+    private final NewsWeatherRepository repository = new NewsWeatherRepository(this);
     private final List<NewsWeatherRepository.NewsItem> newsItems = new ArrayList<>();
     private final List<String> countryCodes = new ArrayList<>();
     private final List<String> countryNames = new ArrayList<>();

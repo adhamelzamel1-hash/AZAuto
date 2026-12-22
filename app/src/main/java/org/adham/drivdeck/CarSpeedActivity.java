@@ -231,6 +231,8 @@ public final class CarSpeedActivity extends LocaleActivity {
                 text = getString(R.string.speed_map_unmapped);
             } else if (status == MapSpeedLimit.UNAVAILABLE) {
                 text = getString(R.string.speed_map_unavailable);
+            } else if (status == MapSpeedLimit.HELD) {
+                text = getString(R.string.speed_map_held);
             } else if (status == MapSpeedLimit.LOADING) {
                 text = getString(R.string.speed_map_loading);
             } else {

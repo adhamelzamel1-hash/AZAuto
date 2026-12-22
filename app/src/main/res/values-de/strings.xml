@@ -516,6 +516,7 @@
     <string name="updates_install_permission">Erlaube AZAuto, Updates zu installieren, und kehre dann hierher zurück.</string>
     <string name="updates_install_started">Android-Installer wird geöffnet…</string>
     <string name="updates_no_installer">Keine App zum Installieren von APK-Updates verfügbar.</string>
+    <string name="updates_wifi_needed">Der Datensparer hält Updates zurück, bis das Telefon an WLAN hängt.</string>
     <string name="car_install_title">Android-Auto-Installation</string>
     <string name="car_install_ready">Von Google Play installiert. Android Auto kann AZAuto anzeigen.</string>
     <string name="car_install_partial">Von Google Play installiert, aber von %1$s angefordert. Repariere die Installation für die funktionierenden Auto-Apps.</string>
@@ -628,12 +629,13 @@
     <string name="speed_limit">Tempolimit (km/h)</string>
     <string name="speed_limit_hint">0 = keins</string>
     <string name="speed_map_limit">Tempolimit aus der Karte</string>
-    <string name="speed_map_note">Liest das Tempolimit der Straße aus OpenStreetMap und zeigt es auf dem Auto-Schild. Straßen ohne eingetragenes Limit behalten das manuelle Limit oben. Braucht Internet während der Fahrt. © OpenStreetMap-Mitwirkende</string>
+    <string name="speed_map_note">Liest das Tempolimit der Straße aus OpenStreetMap und zeigt es auf dem Auto-Schild. Straßen ohne eingetragenes Limit behalten das manuelle Limit oben. Solange der Datensparer an ist, fragt die App nur über WLAN an. © OpenStreetMap-Mitwirkende</string>
     <string name="speed_map_now">Kartenlimit jetzt</string>
     <string name="speed_map_off">aus</string>
     <string name="speed_map_loading">wird geladen…</string>
     <string name="speed_map_unmapped">hier kein Limit eingetragen</string>
     <string name="speed_map_unavailable">Karte gerade nicht erreichbar</string>
+    <string name="speed_map_held">wartet auf WLAN (Datensparer)</string>
     <string name="speed_beep">Piepen bei Überschreitung</string>
     <string name="speed_beep_test">Warnton abspielen</string>
     <string name="speed_enabled">An</string>
@@ -1125,6 +1127,18 @@
     <string name="storage_limit_mb">%1$d MB</string>
     <string name="storage_limit_saved">Cache-Limit gespeichert</string>
     <string name="storage_low_warning">Der Speicher ist knapp: nur %1$s frei. Leere unten einen Cache oder lösche nicht mehr benötigte Downloads.</string>
+    <string name="storage_data_title">Internetdaten heute</string>
+    <string name="storage_data_note">Was sich diese App seit Mitternacht selbst geholt hat — nach Grund. Medien, die du selbst auswählst, zählen hier nicht; die Gesamtanzeige des Telefons zählt sie.</string>
+    <string name="storage_data_saver">Zusatzverkehr über mobile Daten zurückhalten</string>
+    <string name="storage_data_saver_note">Solange das an ist und das einzige Netz mobile Daten sind, warten Limits aus der Karte, Nachrichten, Wetter, automatische Anbieter- und Programmführer-Aktualisierungen sowie Update-Downloads auf WLAN. Sender und Filme, die du auswählst, laufen weiter.</string>
+    <string name="storage_data_today">%1$s heute geladen</string>
+    <string name="storage_data_none">Heute nichts geladen</string>
+    <string name="data_catalog">Senderlisten</string>
+    <string name="data_guide">Programmführer</string>
+    <string name="data_map">Karten-Tempolimits</string>
+    <string name="data_news">Nachrichten</string>
+    <string name="data_weather">Wetter</string>
+    <string name="data_update">App-Update</string>
     <string name="diag_open">Verbindungsdiagnose</string>
     <string name="diag_title">Verbindungsdiagnose</string>
     <string name="diag_note">Echte Werte von diesem Telefon und aus der Auto-Sitzung. Der Bericht enthält nie Anbieter-Passwörter, Tokens oder vollständige Stream-Links.</string>

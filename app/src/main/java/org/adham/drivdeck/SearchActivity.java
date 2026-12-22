@@ -258,7 +258,7 @@ public final class SearchActivity extends LocaleActivity {
             catalogueFailed++;
             sources = new ArrayList<>();
         }
-        IptvNetwork network = new IptvNetwork();
+        IptvNetwork network = new IptvNetwork(this);
         for (IptvSource source : sources) {
             if (destroyed) {
                 return;
@@ -621,7 +621,7 @@ public final class SearchActivity extends LocaleActivity {
         status.setText(R.string.search_series_loading);
         actionExecutor.execute(() -> {
             try {
-                List<IptvParser.Episode> episodes = new IptvNetwork().loadEpisodes(chosen, providerId);
+                List<IptvParser.Episode> episodes = new IptvNetwork(this).loadEpisodes(chosen, providerId);
                 handler.post(() -> {
                     if (!destroyed) {
                         showEpisodes(hit, episodes);

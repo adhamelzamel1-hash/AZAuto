@@ -130,7 +130,7 @@ public final class CarMediaBrowser {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final IptvRepository repository;
     private final NewsWeatherRepository newsRepository;
-    private final IptvNetwork network = new IptvNetwork();
+    private final IptvNetwork network;
     private final YouTubeHistory youtubeHistory;
     private final MediaHistory mediaHistory;
     private final List<LocalVideo> localVideos = new ArrayList<>();
@@ -317,7 +317,8 @@ public final class CarMediaBrowser {
         this.activity = activity;
         this.callback = callback;
         repository = new IptvRepository(activity);
-        newsRepository = new NewsWeatherRepository();
+        newsRepository = new NewsWeatherRepository(activity);
+        network = new IptvNetwork(activity);
         youtubeHistory = new YouTubeHistory(activity);
         mediaHistory = new MediaHistory(activity);
         clockPrefs = activity.getSharedPreferences("car_clock", Context.MODE_PRIVATE);
@@ -3388,8 +3389,10 @@ public final class CarMediaBrowser {
 
     private void loadNewsWeather() {
         final int generation = ++newsWeatherLoadGeneration;
-        loadNews(generation);
-        loadWeather(generation);
+        if (DataSaver.mayFetch(activity)) {
+            loadNews(generation);
+            loadWeather(generation);
+        }
         handler.removeCallbacks(refreshNewsWeather);
         long delayMinutes = NewsWeatherStore.getRefreshMinutes(activity);
         handler.postDelayed(refreshNewsWeather, delayMinutes * 60_000L);

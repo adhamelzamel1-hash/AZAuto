@@ -102,6 +102,10 @@ public final class GitHubUpdater {
             File apk = null;
             String error = null;
             try {
+                if (!DataSaver.mayFetch(appContext)) {
+                    throw new IOException(appContext.getString(
+                            R.string.updates_wifi_needed));
+                }
                 if (!isTrustedUrl(release.apkUrl)) {
                     throw new IOException("Untrusted download URL");
                 }
@@ -119,7 +123,7 @@ public final class GitHubUpdater {
                     if (partial.exists() && !partial.delete()) {
                         throw new IOException("Could not clear partial download");
                     }
-                    downloadFile(release.apkUrl, partial, release, callback);
+                    downloadFile(appContext, release.apkUrl, partial, release, callback);
                     if (partial.length() > MAX_APK_BYTES) {
                         throw new IOException("Update is too large");
                     }
@@ -264,7 +268,7 @@ public final class GitHubUpdater {
         }
     }
 
-    private static void downloadFile(String url, File target, Release release,
+    private static void downloadFile(Context context, String url, File target, Release release,
                                      DownloadCallback callback) throws Exception {
         HttpURLConnection connection = open(url, false);
         boolean succeeded = false;
@@ -300,6 +304,7 @@ public final class GitHubUpdater {
                     }
                 }
             }
+            DataLedger.add(context, DataLedger.UPDATE, read);
             if (total > 0 && read != total) {
                 throw new IOException("Incomplete download");
             }

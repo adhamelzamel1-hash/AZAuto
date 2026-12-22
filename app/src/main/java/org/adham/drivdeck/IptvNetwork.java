@@ -1,5 +1,7 @@
 package org.adham.drivdeck;
 
+import android.content.Context;
+
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -14,6 +16,16 @@ import java.util.List;
 
 public final class IptvNetwork {
     private static final int MAX_BYTES = 40 * 1024 * 1024;
+    /** Where to book the bytes this call pulls; null counts nothing. */
+    private final Context ledger;
+
+    public IptvNetwork() {
+        this(null);
+    }
+
+    public IptvNetwork(Context context) {
+        ledger = context == null ? null : context.getApplicationContext();
+    }
 
     public String fetch(String url, IptvSource source) throws IOException {
         HttpURLConnection connection = open(url, source);
@@ -29,6 +41,7 @@ public final class IptvNetwork {
                 }
                 output.write(buffer, 0, read);
             }
+            DataLedger.add(ledger, DataLedger.CATALOG, total);
             return new String(output.toByteArray(), StandardCharsets.UTF_8);
         } finally {
             connection.disconnect();
@@ -48,11 +61,32 @@ public final class IptvNetwork {
             final InputStream content = (first == 0x1f && second == 0x8b)
                     ? new java.util.zip.GZIPInputStream(buffered, 64 * 1024) : buffered;
             return new java.io.FilterInputStream(content) {
+                private long counted;
+
+                @Override
+                public int read() throws IOException {
+                    int value = super.read();
+                    if (value >= 0) {
+                        counted++;
+                    }
+                    return value;
+                }
+
+                @Override
+                public int read(byte[] buffer, int offset, int length) throws IOException {
+                    int count = super.read(buffer, offset, length);
+                    if (count > 0) {
+                        counted += count;
+                    }
+                    return count;
+                }
+
                 @Override
                 public void close() throws IOException {
                     try {
                         super.close();
                     } finally {
+                        DataLedger.add(ledger, DataLedger.GUIDE, counted);
                         connection.disconnect();
                     }
                 }

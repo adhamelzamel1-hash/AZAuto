@@ -516,6 +516,7 @@
     <string name="updates_install_permission">اسمح لـ AZAuto بتثبيت التحديثات ثم عد إلى هنا.</string>
     <string name="updates_install_started">جارٍ فتح أداة تثبيت Android…</string>
     <string name="updates_no_installer">لا يوجد تطبيق متاح لتثبيت تحديثات APK.</string>
+    <string name="updates_wifi_needed">موفّر البيانات محتفظ بالتنزيل ده لحد ما الموبايل يبقى على الواي فاي.</string>
     <string name="car_install_title">تثبيت Android Auto</string>
     <string name="car_install_ready">تم التثبيت بواسطة Google Play. يمكن لـ Android Auto عرض AZAuto.</string>
     <string name="car_install_partial">تم التثبيت بواسطة Google Play، لكن الطلب من %1$s. أصلح التثبيت ليطابق التطبيقات العاملة في السيارة.</string>
@@ -628,12 +629,13 @@
     <string name="speed_limit">الحد الأقصى (كم/س)</string>
     <string name="speed_limit_hint">0 = بدون</string>
     <string name="speed_map_limit">حد السرعة من الخريطة</string>
-    <string name="speed_map_note">يقرأ حد سرعة الشارع من OpenStreetMap ويحطه على لافتة شاشة السيارة. الشارع اللي مالهوش حد مسجّل بيفضل عليه الحد اليدوي اللي فوق. بيستخدم الإنترنت أثناء السواقة. © مساهمو OpenStreetMap</string>
+    <string name="speed_map_note">يقرأ حد سرعة الشارع من OpenStreetMap ويحطه على لافتة شاشة السيارة. الشارع اللي مالهوش حد مسجّل بيفضل عليه الحد اليدوي اللي فوق. وطالما موفّر البيانات شغال، بيطلب على الواي فاي بس. © مساهمو OpenStreetMap</string>
     <string name="speed_map_now">حد الخريطة الآن</string>
     <string name="speed_map_off">مقفول</string>
     <string name="speed_map_loading">بيشوف…</string>
     <string name="speed_map_unmapped">مفيش حد مسجل للشارع ده</string>
     <string name="speed_map_unavailable">الخريطة مش متاحة دلوقتي</string>
+    <string name="speed_map_held">في انتظار الواي فاي (توفير البيانات)</string>
     <string name="speed_beep">تنبيه صوتي عند التجاوز</string>
     <string name="speed_beep_test">شغّل صوت التنبيه</string>
     <string name="speed_enabled">شغّال</string>
@@ -1125,6 +1127,18 @@
     <string name="storage_limit_mb">%1$d ميجابايت</string>
     <string name="storage_limit_saved">تم حفظ حد الذاكرة</string>
     <string name="storage_low_warning">المساحة منخفضة: %1$s فقط متاحة. امسح إحدى الذاكرات أدناه أو احذف تنزيلات لم تعد تحتاجها.</string>
+    <string name="storage_data_title">بيانات الإنترنت النهاردة</string>
+    <string name="storage_data_note">اللي التطبيق سحبه لنفسه من نص الليل، سبب سبب. الميديا اللي انت اختارتها مش محسوبة هنا، لكن إجمالي الهاتف بيحسبها هي وباقي التطبيقات.</string>
+    <string name="storage_data_saver">احتجز الزيادة على بيانات الهاتف</string>
+    <string name="storage_data_saver_note">طالما ده شغال والشبكة الوحيدة هي بيانات الهاتف، حد السرعة من الخريطة والأخبار والطقس وتحديث المزوّدين ودليل البرامج والتحديثات تستنى الواي فاي. القنوات والأفلام اللي انت تختارها بتفضل تشتغل.</string>
+    <string name="storage_data_today">اتسحب النهاردة: %1$s</string>
+    <string name="storage_data_none">مفيش حاجة اتسحبت النهاردة</string>
+    <string name="data_catalog">قوائم المزوّدين</string>
+    <string name="data_guide">دليل البرامج</string>
+    <string name="data_map">حدود السرعة من الخريطة</string>
+    <string name="data_news">الأخبار</string>
+    <string name="data_weather">الطقس</string>
+    <string name="data_update">تحديث التطبيق</string>
     <string name="diag_open">تشخيص الاتصال</string>
     <string name="diag_title">تشخيص الاتصال</string>
     <string name="diag_note">قيم حقيقية مقروءة من هذا الهاتف ومن جلسة السيارة. التقرير لا يتضمّن أبدًا كلمات مرور المزوّدين أو الرموز أو روابط البث الكاملة.</string>

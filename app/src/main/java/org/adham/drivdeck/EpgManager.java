@@ -197,7 +197,7 @@ public final class EpgManager {
         final Map<String, List<String>> names = new LinkedHashMap<>();
         final int[] total = {0};
         boolean capped = false;
-        try (InputStream stream = new IptvNetwork().openContent(url, source)) {
+        try (InputStream stream = new IptvNetwork(context).openContent(url, source)) {
             EpgXmltv.parse(stream, new EpgXmltv.Sink() {
                 @Override
                 public void onChannel(String id, List<String> display) {
@@ -260,7 +260,7 @@ public final class EpgManager {
             key = "stream:" + channel.streamId;
         }
         try {
-            String body = new IptvNetwork().fetchShortEpg(source, channel.streamId, 24);
+            String body = new IptvNetwork(context).fetchShortEpg(source, channel.streamId, 24);
             List<EpgProgramme> listings = EpgListings.parse(body, key,
                     now - EpgCache.RETENTION_MS);
             List<EpgProgramme> rekeyed = new ArrayList<>();
@@ -288,17 +288,17 @@ public final class EpgManager {
         if (source.type == IptvSource.Type.M3U) {
             String content = PlaylistCache.read(context, source.id);
             if (content == null) {
-                content = new IptvNetwork().fetch(source.url, source);
+                content = new IptvNetwork(context).fetch(source.url, source);
                 PlaylistCache.write(context, source.id, content);
             }
             return IptvParser.parseM3u(content, source.url, source.id, source.allowHttp);
         }
-        return new IptvNetwork().loadChannels(source, null);
+        return new IptvNetwork(context).loadChannels(source, null);
     }
 
     /** Runs due automatic EPG refreshes. Blocking; call from a background job thread. */
     public static void runAutoRefreshBlocking(Context context) {
-        if (!ProviderMaintenance.isOnline(context)) {
+        if (!ProviderMaintenance.isOnline(context) || !DataSaver.mayFetch(context)) {
             return;
         }
         boolean wifi = ProviderMaintenance.isOnWifi(context);
