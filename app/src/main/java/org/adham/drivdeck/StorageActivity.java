@@ -74,8 +74,8 @@ public final class StorageActivity extends LocaleActivity {
         rows = UiKit.card(this);
         root.addView(rows, UiKit.fullWidth(this));
 
-        root.addView(buildLimitCard(), UiKit.fullWidth(this, UiKit.dp(this, 14)));
-        root.addView(buildDataCard(), UiKit.fullWidth(this, UiKit.dp(this, 14)));
+        root.addView(buildLimitCard(), spacedCard());
+        root.addView(buildDataCard(), spacedCard());
 
         summary = UiKit.muted(this, getString(R.string.storage_measuring));
         LinearLayout.LayoutParams summaryParams = UiKit.fullWidth(this);
@@ -119,6 +119,13 @@ public final class StorageActivity extends LocaleActivity {
     }
 
     // ── automatic cache limit ──────────────────────────────────────────────────────────────────
+
+    /** A full-width card that keeps its own height and sits below the previous one with a gap. */
+    private LinearLayout.LayoutParams spacedCard() {
+        LinearLayout.LayoutParams params = UiKit.fullWidth(this);
+        params.topMargin = UiKit.dp(this, 14);
+        return params;
+    }
 
     private View buildLimitCard() {
         LinearLayout card = UiKit.card(this);
