@@ -134,6 +134,7 @@ install keeps the look, the layout and the preferences it already had until you 
 - English, Arabic and German interface, including right-to-left layout for Arabic.
 - In-app updates from public GitHub Releases, with checksum, version and signing-certificate verification before installation. Shizuku is optional for one-tap installs; the normal Android installer works without it.
 - Data saver: a running count of what the app pulled for itself today, by reason (provider lists, programme guide, map speed limits, news, weather, updates), and a switch that holds all of it back until the phone is on Wi-Fi. Channels, films and videos you choose still play on mobile data.
+- Speed limit from the driver's seat: tap the sign on the car screen and a panel opens with big steppers, the common limits and a switch to take the sign away, so the number can change on the move without reaching for the phone. The same panel sits on the car's side rail for when no sign is showing.
 
 - واجهة مصممة للسيارة أولًا: شريط جانبي (الرئيسية، البث المباشر، الأفلام والمسلسلات، يوتيوب، فيديوهات الهاتف، الأخبار والطقس)، ولوحة رئيسية بمشهد طقس متحرك وشريط أخبار يتبع لغة الواجهة وساعة والتشغيل الحالي، ومشغّل بملء الشاشة بأزرار سريعة للعودة والأدوات.
 - ألوان متعددة للساعة، منها لون "Clear" الشفاف تمامًا الذي يعرض المشهد المتحرك خلف الساعة.
@@ -151,6 +152,7 @@ install keeps the look, the layout and the preferences it already had until you 
 - واجهة بالإنجليزية والعربية والألمانية، مع دعم الكتابة من اليمين لليسار للعربية.
 - تحديثات من داخل التطبيق عبر إصدارات GitHub العامة، مع التحقق من البصمة والإصدار وشهادة التوقيع قبل التثبيت. استخدام Shizuku اختياري للتثبيت بلمسة واحدة، ويعمل مثبّت أندرويد العادي بدونه.
 - موفّر البيانات: عدّاد ليومي يوضّح اللي التطبيق سحبه لنفسه سبب سبب (قوائم المزوّدين، دليل البرامج، حدود الخريطة، الأخبار، الطقس، التحديثات)، ومفتاح يحتجز كل ده لحد ما الموبايل يبقى على واي فاي. القنوات والأفلام والفيديوهات اللي انت تختارها بتفضل تشتغل على بيانات الهاتف.
+- تغيير حد السرعة من مكان السواقة: دوس على اللافتة على شاشة السيارة فتفتح لوحة فيها أزرار كبيرة للزيادة والإنقاص وأرقام جاهزة وزر لإطفا اللافتة، فتقدر تغيّر الرقم وانت بتسوق من غير ما تلمس الموبايل. ونفس اللوحة موجودة في الشريط الجانبي لو مفيش لافتة ظاهرة.
 
 ## Install / التثبيت
 

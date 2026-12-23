@@ -55,4 +55,41 @@ public final class CarSpeedPrefsTest {
         assertEquals(0, CarSpeedPrefs.clampLimit(251));
         assertEquals(120, CarSpeedPrefs.clampLimit(120));
     }
+
+    @Test
+    public void the_car_presets_climb_the_way_a_road_does() {
+        assertEquals(30, CarSpeedPrefs.CAR_PRESETS[0]);
+        for (int index = 1; index < CarSpeedPrefs.CAR_PRESETS.length; index++) {
+            assertTrue("each preset is a bigger limit than the one before it",
+                    CarSpeedPrefs.CAR_PRESETS[index] > CarSpeedPrefs.CAR_PRESETS[index - 1]);
+        }
+    }
+
+    @Test
+    public void the_first_lift_from_no_sign_lands_on_a_number_somebody_chose() {
+        assertEquals(30, CarSpeedPrefs.stepped(0, CarSpeedPrefs.CAR_STEP));
+        assertEquals("lowering an absent sign cannot invent one", 0,
+                CarSpeedPrefs.stepped(0, -CarSpeedPrefs.CAR_STEP));
+    }
+
+    @Test
+    public void stepping_down_past_the_smallest_sign_turns_it_off() {
+        assertEquals(85, CarSpeedPrefs.stepped(90, -5));
+        assertEquals(10, CarSpeedPrefs.stepped(15, -5));
+        assertEquals(0, CarSpeedPrefs.stepped(10, -5));
+        assertEquals(0, CarSpeedPrefs.stepped(10, -1));
+    }
+
+    @Test
+    public void a_stepped_limit_is_always_one_the_plate_keeps() {
+        assertEquals(250, CarSpeedPrefs.stepped(248, 5));
+        assertEquals(250, CarSpeedPrefs.stepped(250, 5));
+        for (int current : new int[]{0, 10, 30, 90, 250}) {
+            for (int delta : new int[]{-5, -1, 1, 5}) {
+                int next = CarSpeedPrefs.stepped(current, delta);
+                assertEquals("stepping never produces a number the plate would drop to nothing",
+                        next, CarSpeedPrefs.clampLimit(next));
+            }
+        }
+    }
 }

@@ -1333,4 +1333,20 @@
     <string name="car_display_clock_format_system">إعداد الهاتف</string>
     <string name="car_display_clock_format_12">12 ساعة</string>
     <string name="car_display_clock_format_24">24 ساعة</string>
+    <string name="car_rail_limit">الحد الأقصى</string>
+    <string name="car_limit_title">حد السرعة</string>
+    <string name="car_limit_unit">كم/س</string>
+    <string name="car_limit_none">بدون لافتة</string>
+    <string name="car_limit_none_short">مقفول</string>
+    <string name="car_limit_presets">أرقام جاهزة</string>
+    <string name="car_limit_lower">إنقاص الحد ٥ كم/س</string>
+    <string name="car_limit_raise">زيادة الحد ٥ كم/س</string>
+    <string name="car_limit_lower_one">إنقاص الحد ١</string>
+    <string name="car_limit_raise_one">زيادة الحد ١</string>
+    <string name="car_limit_close">قفل</string>
+    <string name="car_limit_live">متابعة السيارة الحقيقية</string>
+    <string name="car_limit_auto">حد السرعة من الخريطة</string>
+    <string name="car_limit_taken">الخريطة مش بتغيّر اللافتة دلوقتي. اضغط المفتاح عشان ترجّعها.</string>
+    <string name="car_limit_note">انت بتسوق: اضغط اللافتة على شاشة السيارة عشان تغيّر الحد من غير ما تلمس الموبايل. الشاشة بتحمّر لما تتعد الرقم ده.</string>
+    <string name="speed_limit_car_hint">تقدر كمان تضغط اللافتة على شاشة السيارة وتغيّر الحد هناك.</string>
 </resources>

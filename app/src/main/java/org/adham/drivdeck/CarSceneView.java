@@ -155,6 +155,13 @@ public final class CarSceneView extends View {
     private float stageDy;
     private final int[] signBox = new int[4];
     private final float[] signAt = new float[3];
+    /** The plate and its readout as the last frame drew them, in view pixels, ready to be tapped. */
+    private Runnable signTap;
+    private boolean signDrawn;
+    private float signLeft;
+    private float signTop;
+    private float signRight;
+    private float signBottom;
 
     public CarSceneView(Context context) {
         super(context);
@@ -306,6 +313,39 @@ public final class CarSceneView extends View {
         signSlot = next;
         signInset = inset;
         invalidate();
+    }
+
+    /**
+     * Hands the plate to the host: tapping it on the head unit is how the limit gets changed while
+     * the car is moving, so the scene keeps the box it last drew the sign in.
+     */
+    void setOnSignTap(Runnable action) {
+        signTap = action;
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent event) {
+        if (signTap == null || !signDrawn) {
+            return false;
+        }
+        float x = event.getX();
+        float y = event.getY();
+        boolean inside = x >= signLeft && x <= signRight && y >= signTop && y <= signBottom;
+        int action = event.getActionMasked();
+        if (action == android.view.MotionEvent.ACTION_DOWN) {
+            return inside;
+        }
+        if (action != android.view.MotionEvent.ACTION_UP || !inside) {
+            return false;
+        }
+        performClick();
+        signTap.run();
+        return true;
+    }
+
+    @Override
+    public boolean performClick() {
+        return super.performClick();
     }
 
     static int styleFor(int code, boolean isDay, double dust) {
@@ -851,6 +891,7 @@ public final class CarSceneView extends View {
      */
     private void drawSpeedSign(Canvas canvas, float t) {
         if (!live || (speedLimit <= 0 && !showSpeed)) {
+            signDrawn = false;
             return;
         }
         float cx = SIGN_X;
@@ -865,6 +906,12 @@ public final class CarSceneView extends View {
             cy = Math.min(cy, STAGE_HEIGHT - r
                     - (showSpeed && speedLimit > 0 ? 26f * s : 0f));
         }
+        // The tap box is the sign plus the readout under it, widened so a moving car's thumb lands.
+        signLeft = stageDx + (cx - r * 1.8f) * stageScale;
+        signTop = stageDy + (cy - r * 1.8f) * stageScale;
+        signRight = stageDx + (cx + r * 1.8f) * stageScale;
+        signBottom = stageDy + (cy + r * 2.2f) * stageScale;
+        signDrawn = true;
         float s = r / SIGN_RADIUS;
         boolean red = overLimit;
         if (speedLimit > 0) {

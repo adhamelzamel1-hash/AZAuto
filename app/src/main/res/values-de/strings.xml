@@ -1333,4 +1333,20 @@
     <string name="car_display_clock_format_system">Telefon-Einstellung</string>
     <string name="car_display_clock_format_12">12-Stunden</string>
     <string name="car_display_clock_format_24">24-Stunden</string>
+    <string name="car_rail_limit">Limit</string>
+    <string name="car_limit_title">Tempolimit</string>
+    <string name="car_limit_unit">km/h</string>
+    <string name="car_limit_none">kein Schild</string>
+    <string name="car_limit_none_short">Aus</string>
+    <string name="car_limit_presets">Übliche Limits</string>
+    <string name="car_limit_lower">Limit um 5 senken</string>
+    <string name="car_limit_raise">Limit um 5 erhöhen</string>
+    <string name="car_limit_lower_one">Limit um 1 senken</string>
+    <string name="car_limit_raise_one">Limit um 1 erhöhen</string>
+    <string name="car_limit_close">Schließen</string>
+    <string name="car_limit_live">Dem echten Auto folgen</string>
+    <string name="car_limit_auto">Limit aus der Karte</string>
+    <string name="car_limit_taken">Die Karte ändert das Schild gerade nicht. Schalter antippen, um sie zurückzuholen.</string>
+    <string name="car_limit_note">Zum Ändern während der Fahrt das Schild auf dem Auto-Bildschirm antippen. Die Szene wird rot, wenn Sie über dieses Limit fahren.</string>
+    <string name="speed_limit_car_hint">Sie können das Schild auch am Auto-Bildschirm antippen und dort ändern.</string>
 </resources>

@@ -400,7 +400,14 @@ public final class CarSpeedActivity extends LocaleActivity {
                 UiKit.dp(this, 92), ViewGroup.LayoutParams.WRAP_CONTENT);
         inputParams.setMarginStart(UiKit.dp(this, 10));
         line.addView(limitInput, inputParams);
-        return line;
+
+        LinearLayout whole = new LinearLayout(this);
+        whole.setOrientation(LinearLayout.VERTICAL);
+        whole.addView(line, UiKit.fullWidth(this));
+        TextView hint = UiKit.muted(this, getString(R.string.speed_limit_car_hint));
+        hint.setPadding(0, UiKit.dp(this, 2), 0, 0);
+        whole.addView(hint, UiKit.fullWidth(this));
+        return whole;
     }
 
     private static int parseInt(CharSequence text) {

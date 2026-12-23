@@ -153,8 +153,13 @@ public final class CarMediaBrowser {
     private static final int TAB_YOUTUBE = 3;
     private static final int TAB_OFFLINE = 4;
     private static final int TAB_NEWS = 5;
+    /** Not a destination: it lifts the limit panel over the home scene the shelf does. */
+    private static final int TAB_LIMIT = 6;
     private int iptvTab = TAB_LIVE;
     private IptvMode pendingIptvMode;
+    private CarLimitPanel limitPanel;
+    private View limitOverlay;
+    private int limitReturnTab = TAB_HOME;
 
     private View homeView;
     private View localView;
@@ -214,7 +219,13 @@ public final class CarMediaBrowser {
     private SharedPreferences newsPrefs;
     private SharedPreferences weatherPrefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener drivingChanged =
-            (source, key) -> applyDriving();
+            (source, key) -> {
+                applyDriving();
+                // The phone screen edits the same numbers; an open panel follows them.
+                if (limitPanel != null) {
+                    limitPanel.refresh();
+                }
+            };
     private final SharedPreferences.OnSharedPreferenceChangeListener tickerStyleChanged =
             (source, key) -> {
                 if (NewsSettings.isTickerStyleKey(key)) {
@@ -1022,11 +1033,59 @@ public final class CarMediaBrowser {
         shelfOverlay = null;
     }
 
+    /**
+     * The limit panel, lifted over whatever the car is showing. The driver reaches it by tapping the
+     * plate on the scene, or by the rail when no plate is on screen. Nothing behind it is hidden and
+     * the GPS is still read, so the road keeps moving and the tone keeps listening while the number
+     * is being changed.
+     */
+    private void openLimitPanel() {
+        if (root == null || limitOverlay != null) {
+            return;
+        }
+        FrameLayout scrim = new FrameLayout(activity);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setClickable(true);
+        scrim.setOnClickListener(v -> closeLimitPanel());
+
+        limitPanel = new CarLimitPanel(activity, this::closeLimitPanel);
+        ScrollView wrap = new ScrollView(activity);
+        wrap.setVerticalScrollBarEnabled(false);
+        wrap.addView(limitPanel, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        int side = dp(26);
+        FrameLayout.LayoutParams wrapParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        wrapParams.setMargins(side, dp(14), side, dp(14));
+        scrim.addView(wrap, wrapParams);
+        root.addView(scrim, frameParams());
+        scrim.bringToFront();
+        limitOverlay = scrim;
+        limitReturnTab = railActive;
+        paintRail(TAB_LIMIT);
+    }
+
+    private void closeLimitPanel() {
+        if (limitOverlay == null) {
+            return;
+        }
+        root.removeView(limitOverlay);
+        limitOverlay = null;
+        limitPanel = null;
+        paintRail(limitReturnTab);
+    }
+
     private String getStringSafe(int resource) {
         return activity.getString(resource);
     }
 
     public boolean handleBack() {
+        if (limitOverlay != null) {
+            closeLimitPanel();
+            return true;
+        }
         if (shelfOverlay != null) {
             hideShelf();
             return true;
@@ -1144,6 +1203,7 @@ public final class CarMediaBrowser {
 
     private View createHomeView() {        FrameLayout backdrop = new FrameLayout(activity);
         homeScene = new CarSceneView(activity);
+        homeScene.setOnSignTap(this::openLimitPanel);
         backdrop.addView(homeScene, frameParams());
         backdrop.addView(CarHomeBlocks.scrim(activity), frameParams());
         double[] savedPlace = NewsWeatherStore.getLastLocation(activity);
@@ -1255,6 +1315,8 @@ public final class CarMediaBrowser {
                 v -> showLocalVideos());
         addRailItem("\u2261", getStringSafe(R.string.news_weather_title), TAB_NEWS,
                 v -> showNews());
+        addRailItem("\u25CE", getStringSafe(R.string.car_rail_limit), TAB_LIMIT,
+                v -> openLimitPanel());
         return bar;
     }
 
@@ -3600,6 +3662,9 @@ public final class CarMediaBrowser {
     private void showView(View view) {
         if (root == null || view == null) {
             return;
+        }
+        if (limitOverlay != null && view != homeView) {
+            closeLimitPanel();
         }
         if (carKeyboard != null) {
             carKeyboard.hide();

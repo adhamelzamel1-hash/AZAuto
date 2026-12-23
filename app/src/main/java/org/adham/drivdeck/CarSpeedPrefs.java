@@ -19,6 +19,16 @@ public final class CarSpeedPrefs {
     private static final String OFFSET = "speed_offset_kmh";
     private static final String MAP = "speed_map_limit";
 
+    /**
+     * The round numbers a driver reaches for. Anything else is typed on the phone, where there is
+     * a keyboard; on the car screen these are the taps.
+     */
+    public static final int[] CAR_PRESETS = {30, 50, 70, 90, 110, 120};
+    /** One car-side tap moves the plate this much, which is a whole step between road limits. */
+    public static final int CAR_STEP = 5;
+    private static final int MIN_LIMIT = 10;
+    private static final int MAX_LIMIT = 250;
+
     private CarSpeedPrefs() {
     }
 
@@ -91,7 +101,23 @@ public final class CarSpeedPrefs {
 
     /** A limit outside a plausible road range is treated as no limit. */
     static int clampLimit(int kmh) {
-        return kmh < 10 || kmh > 250 ? 0 : kmh;
+        return kmh < MIN_LIMIT || kmh > MAX_LIMIT ? 0 : kmh;
+    }
+
+    /**
+     * The plate after one car-side tap. From no sign at all, a lift lands on the lowest preset
+     * rather than a single-digit number nobody chose, and dropping past the smallest one turns the
+     * sign off instead of leaving a plate reading five.
+     */
+    public static int stepped(int current, int delta) {
+        if (current <= 0) {
+            return delta > 0 ? CAR_PRESETS[0] : 0;
+        }
+        int next = current + delta;
+        if (next < MIN_LIMIT) {
+            return 0;
+        }
+        return Math.min(next, MAX_LIMIT);
     }
 
     private static SharedPreferences preferences(Context context) {
