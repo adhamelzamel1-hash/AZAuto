@@ -592,6 +592,10 @@
     <string name="home_card_hidden">Ausgeblendet</string>
     <string name="car_home_layout_title">Auto-Bildschirm anordnen</string>
     <string name="car_home_layout_note">Tippe einen Block an, ziehe ihn wohin du willst und ziehe an Ecke oder Kante für die Größe; der Nachbar gibt nach. Eine ausgeblendete Karte verlässt das Raster und gibt ihren Platz zurück, und eine Karte, die du auf eine andere legst, tauscht mit ihr die Plätze. Das Geschwindigkeitsschild bewegst du frei über den übrigen Blöcken und änderst seine Größe. Das Auto folgt sofort beim Loslassen.</string>
+    <string name="car_edit_open">Bearbeiten</string>
+    <string name="car_edit_done">Fertig</string>
+    <string name="car_edit_hint">Ziehen verschiebt, Ecke ziehen ändert die Größe, Kreuz blendet aus</string>
+    <string name="car_edit_restore">Ausgeblendetes zurückholen</string>
     <string name="car_home_sign">Geschwindigkeitsschild</string>
     <string name="car_home_layout_no_room">Im Raster ist für diese Karte kein Platz. Blende zuerst eine andere aus oder verkleinere sie.</string>
     <string name="car_home_shown_title">Karten ein- oder ausblenden</string>

@@ -44,6 +44,8 @@ public final class CarHomeLayout {
     };
     /** The sign is a badge over the cards, so its slot stops being useful past this size. */
     private static final int[] SIGN_MAX_SIZE = {6, 6};
+    /** Whether the plate is on the screen at all, which is a separate wish from the limit itself. */
+    private static final String SIGN_SHOWN = "sign_shown";
 
     private CarHomeLayout() {
     }
@@ -64,6 +66,18 @@ public final class CarHomeLayout {
 
     public static boolean enabled(Context context) {
         return preferences(context).getBoolean("enabled", false);
+    }
+
+    /**
+     * Whether the plate is on the screen. The car editor's cross takes it away on its own, so that
+     * the speed can keep being watched and warned about while nothing is drawn over the sky.
+     */
+    public static boolean signShown(Context context) {
+        return preferences(context).getBoolean(SIGN_SHOWN, true);
+    }
+
+    public static void setSignShown(Context context, boolean shown) {
+        preferences(context).edit().putBoolean(SIGN_SHOWN, shown).apply();
     }
 
     public static void setEnabled(Context context, boolean enabled) {
@@ -92,6 +106,7 @@ public final class CarHomeLayout {
         for (String key : BLOCKS) {
             editor.remove(key);
         }
+        editor.remove(SIGN_SHOWN);
         editor.apply();
     }
 
@@ -289,6 +304,51 @@ public final class CarHomeLayout {
             }
         }
         return true;
+    }
+
+    /** What a finger landing on a block means to the editor. */
+    public static final int ZONE_OUTSIDE = 0;
+    public static final int ZONE_BODY = 1;
+    public static final int ZONE_CLOSE = 2;
+    public static final int ZONE_GROW = 3;
+    public static final int ZONE_WIDTH = 4;
+    public static final int ZONE_HEIGHT = 5;
+
+    /**
+     * The hide and size corners never eat more of a block than it can spare, or a one row strip
+     * would be nothing but handles and could not be moved at all.
+     */
+    public static float cornerReach(float width, float height, float reach) {
+        return Math.max(0f, Math.min(reach, Math.min(width, height) * 0.45f));
+    }
+
+    /**
+     * Which part of a block a touch landed on, all in pixels. The two corners are quarter discs at
+     * the top-right and bottom-right, and whichever is nearer wins, so a short block still has both.
+     * Past them a band along an edge sizes that one way and the middle moves the whole block.
+     */
+    public static int zoneAt(float x, float y, float left, float top, float right, float bottom,
+                             float reach, float edge) {
+        if (x < left || x > right || y < top || y > bottom) {
+            return ZONE_OUTSIDE;
+        }
+        float corner = cornerReach(right - left, bottom - top, reach);
+        if (corner > 0f && x >= right - corner) {
+            float toTop = (float) Math.hypot(x - right, y - top);
+            float toBottom = (float) Math.hypot(x - right, y - bottom);
+            if (toTop <= corner || toBottom <= corner) {
+                return toTop <= toBottom ? ZONE_CLOSE : ZONE_GROW;
+            }
+        }
+        boolean wide = right - left > edge * 3f;
+        boolean tall = bottom - top > edge * 3f;
+        if (wide && x >= right - edge) {
+            return ZONE_WIDTH;
+        }
+        if (tall && y >= bottom - edge) {
+            return ZONE_HEIGHT;
+        }
+        return ZONE_BODY;
     }
 
     static int[][] copyOf(int[][] board) {

@@ -592,6 +592,10 @@
     <string name="home_card_hidden">مخفية</string>
     <string name="car_home_layout_title">ترتيب شاشة السيارة</string>
     <string name="car_home_layout_note">اضغط على بطاقة لتحديدها، ثم اسحبها إلى المكان الذي تريده، واسحب زاويتها أو حافتها لتغيير حجمها فتُفسح لها البطاقة المجاورة المكان. البطاقة المخفية تترك الشبكة وتعطي مكانها للبقية، وإذا أوقعت بطاقة فوق بطاقة أخرى تتبادلان الأماكن. أما علامة حد السرعة فتتحرك وتتغير مساحتها بحرية فوق الباقي. تتبعها السيارة فور رفع إصبعك.</string>
+    <string name="car_edit_open">تعديل</string>
+    <string name="car_edit_done">تم</string>
+    <string name="car_edit_hint">اسحب للحركة، وشدّ الركن للتغيير، ودوس على العلامة للإخفاء</string>
+    <string name="car_edit_restore">ارجع اللي خزّيته</string>
     <string name="car_home_sign">علامة السرعة</string>
     <string name="car_home_layout_no_room">لا توجد مساحة كافية في الشبكة لهذه البطاقة. أخفِ بطاقة أخرى أو صغّرها أولاً.</string>
     <string name="car_home_shown_title">إظهار البطاقات أو إخفاؤها</string>

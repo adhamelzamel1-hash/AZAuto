@@ -223,7 +223,7 @@ public final class CarHomeLayoutActivity extends LocaleActivity {
 
     private boolean blockShown(int index) {
         if (index == SIGN) {
-            return CarSpeedPrefs.live(this);
+            return CarSpeedPrefs.live(this) && CarHomeLayout.signShown(this);
         }
         String key = CarHomeLayout.BLOCKS[index];
         if (CarHomeLayout.CLOCK.equals(key)) {

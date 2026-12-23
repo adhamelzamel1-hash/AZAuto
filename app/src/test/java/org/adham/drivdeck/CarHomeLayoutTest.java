@@ -275,6 +275,47 @@ public class CarHomeLayoutTest {
                 CarHomeLayout.stretch(SIGN, board, 10, 0, CarHomeLayout.DRAG_WIDTH)[SIGN]);
     }
 
+    /**
+     * The overlay's hit map, in plain pixels: whichever of the two corners is nearer answers, and a
+     * band along an edge sizes that one way. Both editors read the same numbers off the same box.
+     */
+    @Test
+    public void a_touch_lands_on_exactly_one_part_of_a_block() {
+        assertEquals(CarHomeLayout.ZONE_OUTSIDE, zone(401, 100));
+        assertEquals(CarHomeLayout.ZONE_OUTSIDE, zone(-1, 100));
+        assertEquals(CarHomeLayout.ZONE_OUTSIDE, zone(200, 201));
+        assertEquals(CarHomeLayout.ZONE_BODY, zone(200, 100));
+        assertEquals(CarHomeLayout.ZONE_CLOSE, zone(396, 4));
+        assertEquals(CarHomeLayout.ZONE_GROW, zone(396, 196));
+        assertEquals(CarHomeLayout.ZONE_WIDTH, zone(395, 100));
+        assertEquals(CarHomeLayout.ZONE_HEIGHT, zone(200, 196));
+    }
+
+    /** A one row pill has to keep a body to drag by, so its handles shrink with it instead. */
+    @Test
+    public void a_thin_card_is_still_draggable_because_its_handles_keep_out_of_the_way() {
+        assertEquals(13.5f, CarHomeLayout.cornerReach(400f, 30f, 20f), 0.001f);
+        assertEquals(CarHomeLayout.ZONE_BODY, zone(200, 15, 400f, 30f));
+        assertEquals(CarHomeLayout.ZONE_GROW, zone(396, 27, 400f, 30f));
+        assertEquals(CarHomeLayout.ZONE_CLOSE, zone(396, 3, 400f, 30f));
+    }
+
+    @Test
+    public void a_handle_never_eats_a_block_smaller_than_itself() {
+        assertEquals(9f, CarHomeLayout.cornerReach(20f, 400f, 20f), 0.001f);
+        assertEquals(20f, CarHomeLayout.cornerReach(400f, 400f, 20f), 0.001f);
+        assertEquals(0f, CarHomeLayout.cornerReach(0f, 400f, 20f), 0.001f);
+    }
+
+    private static int zone(float x, float y) {
+        return zone(x, y, 400f, 200f);
+    }
+
+    /** The block is always drawn from the same top-left, so only the touch and the size vary. */
+    private static int zone(float x, float y, float width, float height) {
+        return CarHomeLayout.zoneAt(x, y, 0f, 0f, width, height, 20f, 10f);
+    }
+
     private static int[][] defaultBoard() {
         int[][] board = new int[CarHomeLayout.BLOCKS.length][];
         for (int i = 0; i < board.length; i++) {

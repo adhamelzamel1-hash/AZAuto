@@ -174,6 +174,9 @@ public final class CarMediaBrowser {
     private LinearLayout homeTickerCard;
     private CarHomeBlocks.Parts homeParts;
     private CarHomeStage homeStage;
+    private TextView homeEditPill;
+    private CarHomeEditor homeEditor;
+    private boolean homeEditing;
     private LinearLayout heroTopRow;
     private int newsTickerIndex;
     private boolean tickerRunning;
@@ -403,6 +406,12 @@ public final class CarMediaBrowser {
                     CarHomeCards.shown(activity, CarHomeCards.WEATHER)
                             || CarHomeCards.shown(activity, CarHomeCards.NEWS)
                             ? View.VISIBLE : View.GONE);
+        }
+        if (homeStage != null && homeParts != null) {
+            // The arranged home reads the film switch the way the phone's own preview draws it: off
+            // takes the block away, it does not only empty it, or the shelf would stand in its place.
+            homeParts.hero.setVisibility(CarHomeCards.shown(activity, CarHomeCards.HERO)
+                    ? View.VISIBLE : View.GONE);
         }
         if (CarHomeCards.shown(activity, CarHomeCards.NEWS)) {
             startNewsTicker();
@@ -1082,6 +1091,10 @@ public final class CarMediaBrowser {
     }
 
     public boolean handleBack() {
+        if (homeEditing) {
+            closeHomeEditor();
+            return true;
+        }
         if (limitOverlay != null) {
             closeLimitPanel();
             return true;
@@ -1201,7 +1214,8 @@ public final class CarMediaBrowser {
         }
     }
 
-    private View createHomeView() {        FrameLayout backdrop = new FrameLayout(activity);
+    private View createHomeView() {
+        FrameLayout backdrop = new FrameLayout(activity);
         homeScene = new CarSceneView(activity);
         homeScene.setOnSignTap(this::openLimitPanel);
         backdrop.addView(homeScene, frameParams());
@@ -1215,9 +1229,15 @@ public final class CarMediaBrowser {
 
         if (CarHomeLayout.enabled(activity)) {
             backdrop.addView(buildHomeStage(), frameParams());
-            return backdrop;
+        } else {
+            addStackedHome(backdrop);
         }
+        addHomeEditControls(backdrop);
+        return backdrop;
+    }
 
+    /** The home every existing user left behind: one strip, then the two big cards side by side. */
+    private void addStackedHome(FrameLayout backdrop) {
         LinearLayout home = new LinearLayout(activity);
         home.setOrientation(LinearLayout.VERTICAL);
         home.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -1243,7 +1263,6 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         backdrop.addView(home, frameParams());
-        return backdrop;
     }
 
     /** The arrangement the user drew in the phone editor, built from the same cards. */
@@ -1279,6 +1298,7 @@ public final class CarMediaBrowser {
         }
         homeStage.setRects(rects);
         homeScene.setSignSlot(CarHomeLayout.rect(activity, CarHomeLayout.SIGN), dp(6));
+        homeScene.setSignHidden(!CarHomeLayout.signShown(activity));
     }
 
     private void rebuildHomeView() {
@@ -1292,11 +1312,269 @@ public final class CarMediaBrowser {
         homeStage = null;
         homeTopStrip = null;
         homeParts = null;
+        homeEditing = false;
         homeView = createHomeView();
         homeView.setVisibility(visibility);
         content.addView(homeView, Math.max(0, index), frameParams());
         if (visibility == View.VISIBLE && CarSpeedPrefs.live(activity)) {
             ensureMotion().start();
+        }
+    }
+
+    /**
+     * The corner button that opens the arrangement, and the overlay it draws over the cards. The
+     * overlay goes in first so the button stays under the finger while editing, and both belong to
+     * the home view, so no other screen ever shows either of them.
+     */
+    private void addHomeEditControls(FrameLayout backdrop) {
+        homeEditor = new CarHomeEditor(activity, homeEditHost);
+        homeEditor.setVisibility(View.GONE);
+        backdrop.addView(homeEditor, frameParams());
+
+        homeEditPill = UiKit.text(activity, getStringSafe(R.string.car_edit_open), 12,
+                Theme.color(activity, R.color.deck_text), true);
+        homeEditPill.setGravity(Gravity.CENTER);
+        homeEditPill.setSingleLine(true);
+        homeEditPill.setPadding(dp(15), 0, dp(15), 0);
+        homeEditPill.setContentDescription(getStringSafe(R.string.car_edit_open));
+        homeEditPill.setOnClickListener(v -> toggleHomeEditor());
+        paintHomeEditPill();
+        backdrop.addView(homeEditPill, editPillParams());
+    }
+
+    /**
+     * Top-left, the one corner no block ever puts a handle in: the cross and the grip both hug the
+     * right edge. Being outside the grid, the button stays tappable over any arrangement. The side is
+     * deliberately absolute — the car home keeps its cards left to right in Arabic too.
+     */
+    @android.annotation.SuppressLint("RtlHardcoded")
+    private FrameLayout.LayoutParams editPillParams() {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP | Gravity.LEFT);
+        params.setMargins(dp(10), dp(10), dp(10), dp(10));
+        return params;
+    }
+
+    private void paintHomeEditPill() {
+        if (homeEditPill == null) {
+            return;
+        }
+        int accent = Theme.color(activity, R.color.deck_accent);
+        int surface = Theme.color(activity, R.color.deck_surface_elevated);
+        homeEditPill.setText(getStringSafe(homeEditing
+                ? R.string.car_edit_done : R.string.car_edit_open));
+        homeEditPill.setTextColor(homeEditing ? accent : Theme.color(activity, R.color.deck_text));
+        homeEditPill.setBackground(UiKit.ripple(
+                UiKit.withAlpha(accent, 0x33),
+                UiKit.withAlpha(surface, 0xF0),
+                dp(18),
+                UiKit.withAlpha(accent, homeEditing ? 0xFF : 0x99),
+                homeEditing ? dp(2) : dp(1)));
+    }
+
+    private void toggleHomeEditor() {
+        if (homeEditing) {
+            closeHomeEditor();
+        } else {
+            openHomeEditor();
+        }
+    }
+
+    /**
+     * Editing means the grid, so a home still stacked the old way is switched over and rebuilt on
+     * the spot. Its rectangles are the ones that describe that layout already, so nothing moves.
+     */
+    private void openHomeEditor() {
+        if (!CarHomeLayout.enabled(activity)) {
+            CarHomeLayout.setEnabled(activity, true);
+            rebuildHomeView();
+        }
+        homeEditing = true;
+        if (homeEditor != null) {
+            homeEditor.setVisibility(View.VISIBLE);
+            homeEditor.follow();
+        }
+        paintHomeEditPill();
+    }
+
+    private void closeHomeEditor() {
+        homeEditing = false;
+        if (homeEditor != null) {
+            homeEditor.setVisibility(View.GONE);
+        }
+        paintHomeEditPill();
+    }
+
+    /** The home screen as the overlay sees it: the grid, the boxes it drew, and where to save. */
+    private final CarHomeEditor.Host homeEditHost = new CarHomeEditor.Host() {
+        @Override
+        public int[][] board() {
+            return homeEditBoard();
+        }
+
+        @Override
+        public boolean boxOf(int index, float[] out) {
+            if (CarHomeLayout.floating(index)) {
+                return homeScene != null && homeScene.signEditBox(out);
+            }
+            View block = homeStage == null
+                    ? null : homeStage.block(CarHomeLayout.BLOCKS[index]);
+            if (block == null || block.getVisibility() == View.GONE || block.getWidth() <= 0) {
+                return false;
+            }
+            out[0] = block.getLeft();
+            out[1] = block.getTop();
+            out[2] = block.getRight();
+            out[3] = block.getBottom();
+            return true;
+        }
+
+        @Override
+        public void gridBox(float[] out) {
+            if (homeStage != null && homeStage.getWidth() > 0) {
+                out[0] = homeStage.getPaddingLeft();
+                out[1] = homeStage.getPaddingTop();
+                out[2] = homeStage.getWidth() - homeStage.getPaddingRight();
+                out[3] = homeStage.getHeight() - homeStage.getPaddingBottom();
+                return;
+            }
+            out[0] = 0f;
+            out[1] = 0f;
+            out[2] = homeEditor == null ? 0f : homeEditor.getWidth();
+            out[3] = homeEditor == null ? 0f : homeEditor.getHeight();
+        }
+
+        @Override
+        public void preview(int[][] next) {
+            showHomeBoard(next, false);
+        }
+
+        @Override
+        public void commit(int[][] next) {
+            showHomeBoard(next, true);
+        }
+
+        @Override
+        public void hide(int index) {
+            setHomeBlockShown(index, false);
+        }
+
+        @Override
+        public boolean hasHidden() {
+            for (int i = 0; i < CarHomeLayout.BLOCKS.length; i++) {
+                if (homeBlockRestorable(i)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public void restoreHidden() {
+            restoreHomeBlocks();
+        }
+    };
+
+    /** The grid as the overlay needs it: a block that is not on the screen holds no cells. */
+    private int[][] homeEditBoard() {
+        int[][] all = CarHomeLayout.board(activity);
+        int[][] out = new int[all.length][];
+        for (int i = 0; i < all.length; i++) {
+            out[i] = homeBlockShown(i) ? all[i] : null;
+        }
+        return out;
+    }
+
+    /** Whether a block is on the car home, judged exactly the way the phone editor judges it. */
+    private boolean homeBlockShown(int index) {
+        String key = CarHomeLayout.BLOCKS[index];
+        if (CarHomeLayout.SIGN.equals(key)) {
+            return CarSpeedPrefs.live(activity) && CarHomeLayout.signShown(activity);
+        }
+        if (CarHomeLayout.CLOCK.equals(key)) {
+            return CarClockView.style(activity) != CarClockView.STYLE_HIDDEN;
+        }
+        return CarHomeCards.shown(activity, homeCardKey(key));
+    }
+
+    /** What the button may give back, which never includes a plate live driving has no use for. */
+    private boolean homeBlockRestorable(int index) {
+        if (CarHomeLayout.SIGN.equals(CarHomeLayout.BLOCKS[index])
+                && !CarSpeedPrefs.live(activity)) {
+            return false;
+        }
+        return !homeBlockShown(index);
+    }
+
+    /** Which of the phone's card switches owns the space this block takes. */
+    private static String homeCardKey(String block) {
+        if (CarHomeLayout.TICKER.equals(block)) {
+            return CarHomeCards.NEWS;
+        }
+        if (CarHomeLayout.WEATHER.equals(block)) {
+            return CarHomeCards.WEATHER;
+        }
+        return CarHomeCards.HERO;
+    }
+
+    /**
+     * Draws the board the finger is holding. The preference is only written when the drag ends, so a
+     * drag that goes nowhere leaves nothing behind.
+     */
+    private void showHomeBoard(int[][] board, boolean save) {
+        if (homeStage == null || homeScene == null) {
+            return;
+        }
+        Map<String, int[]> rects = new HashMap<>();
+        for (int i = 0; i < CarHomeLayout.CARDS.length; i++) {
+            String key = CarHomeLayout.BLOCKS[i];
+            rects.put(key, board[i] == null ? CarHomeLayout.rect(activity, key) : board[i]);
+        }
+        homeStage.setRects(rects);
+        homeScene.setSignSlot(board[CarHomeLayout.indexFor(CarHomeLayout.SIGN)], dp(6));
+        homeScene.setSignHidden(!CarHomeLayout.signShown(activity));
+        if (save) {
+            CarHomeLayout.setBoard(activity, board);
+        }
+    }
+
+    /** The switch the phone editor throws too, so hiding a card means the same thing on both ends. */
+    private void setHomeBlockShown(int index, boolean shown) {
+        String key = CarHomeLayout.BLOCKS[index];
+        if (CarHomeLayout.SIGN.equals(key)) {
+            CarHomeLayout.setSignShown(activity, shown);
+        } else if (CarHomeLayout.CLOCK.equals(key)) {
+            CarClockView.setVisible(activity, shown);
+        } else {
+            CarHomeCards.setShown(activity, homeCardKey(key), shown);
+        }
+        applyClockStyle();
+        applyHomeCards();
+        applyHomeLayout();
+        if (homeEditor != null) {
+            homeEditor.follow();
+        }
+    }
+
+    /** Puts every block the cross took away back where it was, or in the first space that fits. */
+    private void restoreHomeBlocks() {
+        int[][] board = homeEditBoard();
+        for (int i = 0; i < CarHomeLayout.BLOCKS.length; i++) {
+            if (!homeBlockRestorable(i)) {
+                continue;
+            }
+            String key = CarHomeLayout.BLOCKS[i];
+            int[] spot = CarHomeLayout.firstFit(i, board, CarHomeLayout.rect(activity, key));
+            if (spot == null) {
+                continue;                   // the board is full; the card stays hidden rather than crushing
+            }
+            board[i] = spot;
+            CarHomeLayout.setRect(activity, key, spot);
+            setHomeBlockShown(i, true);
+        }
+        applyHomeLayout();
+        if (homeEditor != null) {
+            homeEditor.follow();
         }
     }
 
@@ -3665,6 +3943,9 @@ public final class CarMediaBrowser {
         }
         if (limitOverlay != null && view != homeView) {
             closeLimitPanel();
+        }
+        if (homeEditing && view != homeView) {
+            closeHomeEditor();
         }
         if (carKeyboard != null) {
             carKeyboard.hide();

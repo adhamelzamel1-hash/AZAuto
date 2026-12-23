@@ -150,6 +150,8 @@ public final class CarSceneView extends View {
     /** The arrangement editor's slot for the sign, plus the padding that grid is drawn with. */
     private int[] signSlot;
     private int signInset;
+    /** Taken off the home by the car editor, which leaves the reading and the warning running. */
+    private boolean signHidden;
     private float stageScale = 1f;
     private float stageDx;
     private float stageDy;
@@ -321,6 +323,18 @@ public final class CarSceneView extends View {
      */
     void setOnSignTap(Runnable action) {
         signTap = action;
+    }
+
+    /**
+     * Takes the plate off the home without touching the reading behind it: the speed keeps being
+     * watched and the warning still sounds, only the sign the arrangement made room for is gone.
+     */
+    void setSignHidden(boolean hidden) {
+        if (signHidden == hidden) {
+            return;
+        }
+        signHidden = hidden;
+        invalidate();
     }
 
     @Override
@@ -890,7 +904,7 @@ public final class CarSceneView extends View {
      * editor can move it and size it; left alone it stays exactly where it has always been drawn.
      */
     private void drawSpeedSign(Canvas canvas, float t) {
-        if (!live || (speedLimit <= 0 && !showSpeed)) {
+        if (!live || signHidden || (speedLimit <= 0 && !showSpeed)) {
             signDrawn = false;
             return;
         }
@@ -968,6 +982,29 @@ public final class CarSceneView extends View {
         out[0] = ((signBox[0] + signBox[2]) / 2f - stageDx) / stageScale;
         out[1] = ((signBox[1] + signBox[3]) / 2f - stageDy) / stageScale;
         out[2] = Math.min(SIGN_MAX_RADIUS, radius);
+        return true;
+    }
+
+    /**
+     * The square the arrangement gave the sign, as the circle it is drawn in, in this view's own
+     * pixels. The edit overlay needs it whether or not a plate is showing right now.
+     */
+    boolean signEditBox(float[] out) {
+        if (signSlot == null || getWidth() <= 0 || getHeight() <= 0) {
+            return false;
+        }
+        CarHomeLayout.box(signSlot, getWidth() - signInset * 2, getHeight() - signInset * 2,
+                signInset, signInset, signBox);
+        float side = Math.min(signBox[2] - signBox[0], signBox[3] - signBox[1]);
+        if (side <= 0f) {
+            return false;
+        }
+        float cx = (signBox[0] + signBox[2]) / 2f;
+        float cy = (signBox[1] + signBox[3]) / 2f;
+        out[0] = cx - side / 2f;
+        out[1] = cy - side / 2f;
+        out[2] = cx + side / 2f;
+        out[3] = cy + side / 2f;
         return true;
     }
 
