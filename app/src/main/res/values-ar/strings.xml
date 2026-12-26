@@ -388,6 +388,8 @@
     <string name="news_ticker_separator">الفاصل</string>
     <string name="news_ticker_show_source">إظهار اسم المصدر</string>
     <string name="news_ticker_show_time">إظهار وقت النشر</string>
+    <string name="news_ticker_bare">الكلام بس من غير شريط</string>
+    <string name="news_ticker_bare_note">العناوين بتتحرّك على المنظر نفسه مع ضلّ خفيف يخليها مقروءة. الشريط وإطاره وعلامته بيبانوش لحد ما ترجع الزرار.</string>
     <string name="news_ticker_mode">حركة العناوين</string>
     <string name="news_ticker_scroll">تمرير</string>
     <string name="news_ticker_rotate">تبديل في المكان</string>

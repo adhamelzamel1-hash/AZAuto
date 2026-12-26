@@ -19,7 +19,7 @@ public final class NewsSettingsTest {
     public void shippedNumbersReproduceTheTickerThatAlreadyShipped() {
         Ticker shipped = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 100,
                 0, NewsSettings.SEPARATOR_BULLET, false, false,
-                NewsSettings.TICKER_SCROLL, true);
+                NewsSettings.TICKER_SCROLL, true, false);
         assertEquals(1f, shipped.speed, 0f);
         assertEquals(1f, shipped.textScale, 0f);
         assertEquals(1f, shipped.background, 0f);
@@ -29,12 +29,27 @@ public final class NewsSettingsTest {
         assertFalse(shipped.showTime);
         assertFalse(shipped.rotate);
         assertTrue(shipped.enabled);
+        assertFalse("the strip ships standing", shipped.bare);
+    }
+
+    /** A slider at nothing thins the glass; only the switch removes the strip it is drawn in. */
+    @Test
+    public void a_see_through_strip_is_still_a_strip() {
+        Ticker thin = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 0,
+                0, NewsSettings.SEPARATOR_BULLET, false, false,
+                NewsSettings.TICKER_SCROLL, true, false);
+        Ticker gone = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 0,
+                0, NewsSettings.SEPARATOR_BULLET, false, false,
+                NewsSettings.TICKER_SCROLL, true, true);
+        assertEquals(0f, thin.background, 0f);
+        assertFalse(thin.bare);
+        assertTrue(gone.bare);
     }
 
     @Test
     public void aNumberOutsideTheSlidersTravelIsTreatedAsUnset() {
         Ticker broken = NewsSettings.ticker(4, 900, 40, -9, 99, 40, false, false,
-                NewsSettings.TICKER_SCROLL, true);
+                NewsSettings.TICKER_SCROLL, true, false);
         assertEquals(1f, broken.speed, 0f);
         assertEquals(1f, broken.textScale, 0f);
         assertEquals(1f, broken.background, 0f);
@@ -47,7 +62,7 @@ public final class NewsSettingsTest {
     public void aLegitimateZeroIsKeptRatherThanReplaced() {
         Ticker bare = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 0,
                 0, NewsSettings.SEPARATOR_NONE, false, false,
-                NewsSettings.TICKER_ROTATE, false);
+                NewsSettings.TICKER_ROTATE, false, false);
         assertEquals(0f, bare.background, 0f);
         assertEquals(NewsSettings.SEPARATOR_NONE, bare.separator);
         assertTrue(bare.rotate);
@@ -58,7 +73,7 @@ public final class NewsSettingsTest {
     public void theShippedHeadlineIsTheTitleAndTheDotItAlreadyCarried() {
         Ticker shipped = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 100,
                 0, NewsSettings.SEPARATOR_BULLET, false, false,
-                NewsSettings.TICKER_SCROLL, true);
+                NewsSettings.TICKER_SCROLL, true, false);
         assertEquals("Cairo wins \u2022 ", NewsSettings.headline(
                 "  Cairo wins ", "Reuters", "2 h ago", shipped));
     }
@@ -67,7 +82,7 @@ public final class NewsSettingsTest {
     public void thePaperAndTheHourOnlyJoinInWhenTheyWereAskedFor() {
         Ticker withSource = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 100,
                 0, NewsSettings.SEPARATOR_DASH, true, false,
-                NewsSettings.TICKER_SCROLL, true);
+                NewsSettings.TICKER_SCROLL, true, false);
         assertEquals("Cairo wins \u00B7 Reuters \u2014 ",
                 NewsSettings.headline("Cairo wins", "Reuters", "2 h ago", withSource));
         assertEquals("Cairo wins \u2014 ",
@@ -75,7 +90,7 @@ public final class NewsSettingsTest {
 
         Ticker withTime = NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 100,
                 0, NewsSettings.SEPARATOR_ARROW, false, true,
-                NewsSettings.TICKER_SCROLL, true);
+                NewsSettings.TICKER_SCROLL, true, false);
         assertEquals("Cairo wins \u00B7 2 h ago \u2192 ",
                 NewsSettings.headline("Cairo wins", "Reuters", "2 h ago", withTime));
         assertEquals("Cairo wins \u2192 ",

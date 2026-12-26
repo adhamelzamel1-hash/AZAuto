@@ -164,7 +164,7 @@ final class CarDisplayDraft {
                 && a.color == b.color && a.background == b.background
                 && a.spacingDp == b.spacingDp && a.separator == b.separator
                 && a.showSource == b.showSource && a.showTime == b.showTime
-                && a.rotate == b.rotate;
+                && a.rotate == b.rotate && a.bare == b.bare;
     }
 
     static boolean sameWeather(WeatherSettings.Look a, WeatherSettings.Look b) {

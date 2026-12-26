@@ -83,6 +83,7 @@ public final class PersonalizationProfiles {
             ticker.put("showSource", false);
             ticker.put("showTime", false);
             ticker.put("mode", NewsSettings.TICKER_SCROLL);
+            ticker.put("bareText", false);
             news.put("ticker", ticker);
             root.put("news", news);
 
@@ -255,6 +256,7 @@ public final class PersonalizationProfiles {
         out.put("mode", source.optInt("mode", NewsSettings.TICKER_SCROLL)
                 == NewsSettings.TICKER_ROTATE ? NewsSettings.TICKER_ROTATE
                 : NewsSettings.TICKER_SCROLL);
+        out.put("bareText", source.optBoolean("bareText", false));
         return out;
     }
 
@@ -487,6 +489,7 @@ public final class PersonalizationProfiles {
             tickerJson.put("showTime", ticker.showTime);
             tickerJson.put("mode", ticker.rotate ? NewsSettings.TICKER_ROTATE
                     : NewsSettings.TICKER_SCROLL);
+            tickerJson.put("bareText", ticker.bare);
             news.put("ticker", tickerJson);
             root.put("news", news);
 
@@ -588,7 +591,8 @@ public final class PersonalizationProfiles {
                         ticker.optBoolean("showSource", false),
                         ticker.optBoolean("showTime", false),
                         ticker.optInt("mode", NewsSettings.TICKER_SCROLL),
-                        ticker.optBoolean("enabled", true)));
+                        ticker.optBoolean("enabled", true),
+                        ticker.optBoolean("bareText", false)));
             }
         }
 

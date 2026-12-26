@@ -73,6 +73,8 @@ public final class NewsSettings {
     private static final String KEY_TEXT = "text_percent";
     private static final String KEY_COLOR = "text_color";
     private static final String KEY_BACKGROUND = "background_percent";
+    /** Text over the scene with no strip behind it, which is a different wish from thin glass. */
+    private static final String KEY_BARE = "bare_text";
     private static final String KEY_SPACING = "spacing_dp";
     private static final String KEY_SEPARATOR = "separator";
     private static final String KEY_SOURCE = "show_source";
@@ -126,10 +128,12 @@ public final class NewsSettings {
         public final boolean showSource;
         public final boolean showTime;
         public final boolean rotate;
+        /** The words crawl with no card behind them at all: no fill, no edge, no badge. */
+        public final boolean bare;
 
         Ticker(boolean enabled, float speed, float textScale, int color, float background,
                 int spacingDp, int separator, boolean showSource, boolean showTime,
-                boolean rotate) {
+                boolean rotate, boolean bare) {
             this.enabled = enabled;
             this.speed = speed;
             this.textScale = textScale;
@@ -140,6 +144,7 @@ public final class NewsSettings {
             this.showSource = showSource;
             this.showTime = showTime;
             this.rotate = rotate;
+            this.bare = bare;
         }
     }
 
@@ -164,7 +169,7 @@ public final class NewsSettings {
      */
     public static Ticker ticker(int speedPercent, int textPercent, int colorIndex,
             int backgroundPercent, int spacingDp, int separator, boolean showSource,
-            boolean showTime, int mode, boolean enabled) {
+            boolean showTime, int mode, boolean enabled, boolean bare) {
         return new Ticker(enabled,
                 clamp(speedPercent, SPEED_MIN, SPEED_MAX, FULL) / 100f,
                 clamp(textPercent, TEXT_MIN, TEXT_MAX, FULL) / 100f,
@@ -172,7 +177,7 @@ public final class NewsSettings {
                 clamp(backgroundPercent, BACKGROUND_MIN, BACKGROUND_MAX, FULL) / 100f,
                 clamp(spacingDp, SPACING_MIN, SPACING_MAX, 0),
                 clamp(separator, SEPARATOR_BULLET, SEPARATOR_NONE, SEPARATOR_BULLET),
-                showSource, showTime, mode == TICKER_ROTATE);
+                showSource, showTime, mode == TICKER_ROTATE, bare);
     }
 
     /** A stored number that fell outside its travel, pulled back or replaced by its default. */
@@ -545,7 +550,8 @@ public final class NewsSettings {
                 saved.getInt(KEY_COLOR, COLOR_THEME), saved.getInt(KEY_BACKGROUND, FULL),
                 saved.getInt(KEY_SPACING, 0), saved.getInt(KEY_SEPARATOR, SEPARATOR_BULLET),
                 saved.getBoolean(KEY_SOURCE, false), saved.getBoolean(KEY_TIME, false),
-                saved.getInt(KEY_MODE, TICKER_SCROLL), tickerEnabled(context));
+                saved.getInt(KEY_MODE, TICKER_SCROLL), tickerEnabled(context),
+                saved.getBoolean(KEY_BARE, false));
     }
 
     public static void setTicker(Context context, Ticker value) {
@@ -559,6 +565,7 @@ public final class NewsSettings {
                 .putBoolean(KEY_SOURCE, value.showSource)
                 .putBoolean(KEY_TIME, value.showTime)
                 .putInt(KEY_MODE, value.rotate ? TICKER_ROTATE : TICKER_SCROLL)
+                .putBoolean(KEY_BARE, value.bare)
                 .apply();
     }
 
@@ -573,7 +580,7 @@ public final class NewsSettings {
         return KEY_SPEED.equals(key) || KEY_TEXT.equals(key) || KEY_COLOR.equals(key)
                 || KEY_BACKGROUND.equals(key) || KEY_SPACING.equals(key)
                 || KEY_SEPARATOR.equals(key) || KEY_SOURCE.equals(key)
-                || KEY_TIME.equals(key) || KEY_MODE.equals(key);
+                || KEY_TIME.equals(key) || KEY_MODE.equals(key) || KEY_BARE.equals(key);
     }
 
     /**

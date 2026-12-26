@@ -607,22 +607,22 @@ public final class CarDisplayActivity extends LocaleActivity {
         add(card, UiKit.section(this, getString(R.string.news_ticker_section)), 0);
         add(card, slider(getString(R.string.news_ticker_speed), NewsSettings.SPEED_MIN,
                 NewsSettings.SPEED_MAX, percent(draft.ticker.speed), value -> {
-                    draft.ticker = ticker(value, -1, -1, -1, -1, -1, -1, null, null);
+                    draft.ticker = ticker(value, -1, -1, -1, -1, -1, -1, null, null, null);
                     changed(false);
                 }), 8);
         add(card, slider(getString(R.string.news_ticker_text), NewsSettings.TEXT_MIN,
                 NewsSettings.TEXT_MAX, percent(draft.ticker.textScale), value -> {
-                    draft.ticker = ticker(-1, value, -1, -1, -1, -1, -1, null, null);
+                    draft.ticker = ticker(-1, value, -1, -1, -1, -1, -1, null, null, null);
                     changed(false);
                 }), 6);
         add(card, slider(getString(R.string.news_ticker_background), NewsSettings.BACKGROUND_MIN,
                 NewsSettings.BACKGROUND_MAX, percent(draft.ticker.background), value -> {
-                    draft.ticker = ticker(-1, -1, value, -1, -1, -1, -1, null, null);
+                    draft.ticker = ticker(-1, -1, value, -1, -1, -1, -1, null, null, null);
                     changed(false);
                 }), 6);
         add(card, slider(getString(R.string.news_ticker_spacing), NewsSettings.SPACING_MIN,
                 NewsSettings.SPACING_MAX, draft.ticker.spacingDp, value -> {
-                    draft.ticker = ticker(-1, -1, -1, -1, value, -1, -1, null, null);
+                    draft.ticker = ticker(-1, -1, -1, -1, value, -1, -1, null, null, null);
                     changed(false);
                 }), 6);
 
@@ -631,7 +631,7 @@ public final class CarDisplayActivity extends LocaleActivity {
                 getString(R.string.news_ticker_color_accent),
                 getString(R.string.news_ticker_color_amber),
                 getString(R.string.news_ticker_color_light)}, draft.ticker.color, picked -> {
-                    draft.ticker = ticker(-1, -1, -1, picked, -1, -1, -1, null, null);
+                    draft.ticker = ticker(-1, -1, -1, picked, -1, -1, -1, null, null, null);
                     changed(false);
                 }), 4);
 
@@ -642,7 +642,7 @@ public final class CarDisplayActivity extends LocaleActivity {
                 getString(R.string.news_ticker_separator_arrow),
                 getString(R.string.news_ticker_separator_none)}, draft.ticker.separator,
                 picked -> {
-                    draft.ticker = ticker(-1, -1, -1, -1, -1, picked, -1, null, null);
+                    draft.ticker = ticker(-1, -1, -1, -1, -1, picked, -1, null, null, null);
                     changed(false);
                 }), 4);
 
@@ -651,21 +651,27 @@ public final class CarDisplayActivity extends LocaleActivity {
                 getString(R.string.news_ticker_rotate)},
                 draft.ticker.rotate ? NewsSettings.TICKER_ROTATE : NewsSettings.TICKER_SCROLL,
                 picked -> {
-                    draft.ticker = ticker(-1, -1, -1, -1, -1, -1, picked, null, null);
+                    draft.ticker = ticker(-1, -1, -1, -1, -1, -1, picked, null, null, null);
                     changed(false);
                 }).row, 4);
 
         add(card, toggleRow(getString(R.string.news_ticker_show_source),
                 () -> draft.ticker.showSource, on -> {
-                    draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, on, null);
+                    draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, on, null, null);
                     changed(false);
                 }), 10);
         add(card, UiKit.divider(this), 0);
         add(card, toggleRow(getString(R.string.news_ticker_show_time),
                 () -> draft.ticker.showTime, on -> {
-                    draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, null, on);
+                    draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, null, on, null);
                     changed(false);
                 }), 0);
+        add(card, UiKit.divider(this), 0);
+        add(card, toggleRow(getString(R.string.news_ticker_bare), () -> draft.ticker.bare, on -> {
+            draft.ticker = ticker(-1, -1, -1, -1, -1, -1, -1, null, null, on);
+            changed(false);
+        }), 0);
+        add(card, UiKit.muted(this, getString(R.string.news_ticker_bare_note)), 2);
         add(card, UiKit.muted(this, getString(R.string.car_display_ticker_note)), 8);
         return card;
     }
@@ -940,7 +946,7 @@ public final class CarDisplayActivity extends LocaleActivity {
     /** The strip's styling, with only the numbers that moved replaced. */
     private NewsSettings.Ticker ticker(int speedPercent, int textPercent, int backgroundPercent,
                                        int color, int spacingDp, int separator, int mode,
-                                       Boolean showSource, Boolean showTime) {
+                                       Boolean showSource, Boolean showTime, Boolean bare) {
         NewsSettings.Ticker now = draft.ticker;
         return NewsSettings.ticker(keep(speedPercent, percent(now.speed)),
                 keep(textPercent, percent(now.textScale)),
@@ -952,7 +958,8 @@ public final class CarDisplayActivity extends LocaleActivity {
                 showTime == null ? now.showTime : showTime,
                 keep(mode, now.rotate ? NewsSettings.TICKER_ROTATE : NewsSettings.TICKER_SCROLL),
                 // The strip's switch is the card's switch, so the draft's card carries it.
-                draft.showTicker);
+                draft.showTicker,
+                bare == null ? now.bare : bare);
     }
 
     /** The scene's numbers, with only the one that moved replaced. */

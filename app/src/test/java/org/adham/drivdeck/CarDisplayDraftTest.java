@@ -15,7 +15,15 @@ public final class CarDisplayDraftTest {
 
     private static NewsSettings.Ticker ticker(int speedPercent) {
         return NewsSettings.ticker(speedPercent, 100, NewsSettings.COLOR_THEME, 100, 0,
-                NewsSettings.SEPARATOR_BULLET, false, false, NewsSettings.TICKER_SCROLL, true);
+                NewsSettings.SEPARATOR_BULLET, false, false, NewsSettings.TICKER_SCROLL, true,
+                false);
+    }
+
+    /** The same styling with the strip itself taken away, which is a wish of its own. */
+    private static NewsSettings.Ticker bareTicker(boolean bare) {
+        return NewsSettings.ticker(100, 100, NewsSettings.COLOR_THEME, 100, 0,
+                NewsSettings.SEPARATOR_BULLET, false, false, NewsSettings.TICKER_SCROLL, true,
+                bare);
     }
 
     private static WeatherSettings.Look look(int speedPercent) {
@@ -48,6 +56,15 @@ public final class CarDisplayDraftTest {
         stored.ticker = ticker(100);
         CarDisplayDraft draft = new CarDisplayDraft();
         draft.ticker = ticker(160);
+        assertEquals(List.of(CarDisplayDraft.TICKER_STYLE), draft.changedKeys(stored));
+    }
+
+    @Test
+    public void taking_the_strip_off_the_headlines_moves_the_ticker_key() {
+        CarDisplayDraft stored = new CarDisplayDraft();
+        stored.ticker = bareTicker(false);
+        CarDisplayDraft draft = new CarDisplayDraft();
+        draft.ticker = bareTicker(true);
         assertEquals(List.of(CarDisplayDraft.TICKER_STYLE), draft.changedKeys(stored));
     }
 

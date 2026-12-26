@@ -189,6 +189,10 @@ public final class NewsSettingsDialog {
                 activity.getString(R.string.news_ticker_show_time));
         showTime.setChecked(current.showTime);
         body.addView(showTime, UiKit.fullWidth(activity));
+        final CheckBox bareText = UiKit.checkBox(activity,
+                activity.getString(R.string.news_ticker_bare));
+        bareText.setChecked(current.bare);
+        body.addView(bareText, UiKit.fullWidth(activity));
 
         Button saved = UiKit.button(activity, savedLabel(activity), UiKit.ButtonStyle.SECONDARY);
         LinearLayout.LayoutParams savedParams = UiKit.fullWidth(activity, 46);
@@ -218,7 +222,8 @@ public final class NewsSettingsDialog {
                             color.getSelectedItemPosition(), background.getProgress(),
                             spacing.getProgress(), separator.getSelectedItemPosition(),
                             showSource.isChecked(), showTime.isChecked(),
-                            mode.getSelectedItemPosition(), tickerOn.isChecked()));
+                            mode.getSelectedItemPosition(), tickerOn.isChecked(),
+                            bareText.isChecked()));
                     NewsSettings.setTickerEnabled(activity, tickerOn.isChecked());
                     if (onSaved != null) {
                         onSaved.run();

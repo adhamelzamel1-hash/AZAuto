@@ -79,6 +79,7 @@ final class CarHomeBlocks {
         LinearLayout tickerCard;
         FrameLayout tickerClip;
         TextView ticker;
+        TextView tickerBadge;
         View hero;
         LinearLayout heroTopRow;
         TextView heroBadge;
@@ -169,8 +170,16 @@ final class CarHomeBlocks {
         }
         parts.ticker.setTextSize(TypedValue.COMPLEX_UNIT_SP, tickerSize(style));
         parts.ticker.setTextColor(tickerTextColor(context, style));
+        // Bare is the words on the road itself: no glass, no edge, no badge. The shadow is what
+        // keeps a headline legible over a bright sky and a dark tunnel without a strip behind it.
+        parts.ticker.setShadowLayer(style.bare ? dp(context, 3) : 0f, 0f, dp(context, 1),
+                UiKit.withAlpha(0xFF000000, style.bare ? 200 : 0));
+        if (parts.tickerBadge != null) {
+            parts.tickerBadge.setVisibility(style.bare ? View.GONE : View.VISIBLE);
+        }
         if (parts.tickerCard != null) {
-            parts.tickerCard.setBackground(UiKit.ripple(tickerSurface(context, style),
+            parts.tickerCard.setBackground(style.bare ? null : UiKit.ripple(
+                    tickerSurface(context, style),
                     Theme.color(context, R.color.deck_surface_elevated), dp(context, 10),
                     Theme.color(context, R.color.deck_border), dp(context, 1)));
         }
@@ -237,9 +246,6 @@ final class CarHomeBlocks {
     private static void buildTickerCard(Context context, Parts parts, Host host) {
         NewsSettings.Ticker style = NewsSettings.ticker(context);
         LinearLayout ticker = UiKit.row(context);
-        ticker.setBackground(UiKit.ripple(tickerSurface(context, style),
-                Theme.color(context, R.color.deck_surface_elevated), dp(context, 10),
-                Theme.color(context, R.color.deck_border), dp(context, 1)));
         ticker.setPadding(dp(context, 8), 0, dp(context, 8), 0);
         ticker.setClickable(true);
         ticker.setOnClickListener(v -> host.openNews());
@@ -274,6 +280,8 @@ final class CarHomeBlocks {
         parts.tickerCard = ticker;
         parts.tickerClip = clip;
         parts.ticker = headline;
+        parts.tickerBadge = badge;
+        applyTickerStyle(context, parts, style);
     }
 
     private static void buildHero(Context context, Parts parts, Host host) {

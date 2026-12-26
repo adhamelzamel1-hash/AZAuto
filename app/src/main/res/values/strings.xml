@@ -388,6 +388,8 @@
     <string name="news_ticker_separator">Separator</string>
     <string name="news_ticker_show_source">Show the source name</string>
     <string name="news_ticker_show_time">Show the publication time</string>
+    <string name="news_ticker_bare">Headlines only, no strip</string>
+    <string name="news_ticker_bare_note">The words crawl straight over the scene with a soft shadow so they stay readable. The strip, its edge and its badge are all gone until the switch is turned back off.</string>
     <string name="news_ticker_mode">How headlines move</string>
     <string name="news_ticker_scroll">Scrolling</string>
     <string name="news_ticker_rotate">Rotating in place</string>

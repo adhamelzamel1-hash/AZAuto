@@ -388,6 +388,8 @@
     <string name="news_ticker_separator">Trennzeichen</string>
     <string name="news_ticker_show_source">Quellnamen zeigen</string>
     <string name="news_ticker_show_time">Uhrzeit der Veröffentlichung zeigen</string>
+    <string name="news_ticker_bare">Nur Schlagzeilen, ohne Balken</string>
+    <string name="news_ticker_bare_note">Die Texte laufen direkt über die Szene, mit einem weichen Schatten für die Lesbarkeit. Balken, Rand und Abzeichen bleiben weg, bis der Schalter wieder aus ist.</string>
     <string name="news_ticker_mode">Wie Schlagzeilen laufen</string>
     <string name="news_ticker_scroll">Laufband</string>
     <string name="news_ticker_rotate">Wechsel an Ort und Stelle</string>

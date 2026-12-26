@@ -136,6 +136,7 @@ install keeps the look, the layout and the preferences it already had until you 
 - Data saver: a running count of what the app pulled for itself today, by reason (provider lists, programme guide, map speed limits, news, weather, updates), and a switch that holds all of it back until the phone is on Wi-Fi. Channels, films and videos you choose still play on mobile data.
 - Speed limit from the driver's seat: tap the sign on the car screen and a panel opens with big steppers, the common limits and a switch to take the sign away, so the number can change on the move without reaching for the phone. The same panel sits on the car's side rail for when no sign is showing.
 - Arranging the car screen from the car: an Edit button in the side rail opens the same grid the phone editor uses, so a card slides where the finger takes it, grows when its edge is pulled, and goes away under the cross in its corner — the watch face, the news ticker, the weather pill, the film card, the speed sign itself. While editing, a "bring back what you hid" tab undoes every cross in one press, so the screen can never be left empty by mistake.
+- News headlines without the strip: one switch takes the ticker's glass, its edge and its badge away, so the crawling words sit straight on the moving scene with only a soft shadow keeping them readable.
 
 - واجهة مصممة للسيارة أولًا: شريط جانبي (الرئيسية، البث المباشر، الأفلام والمسلسلات، يوتيوب، فيديوهات الهاتف، الأخبار والطقس)، ولوحة رئيسية بمشهد طقس متحرك وشريط أخبار يتبع لغة الواجهة وساعة والتشغيل الحالي، ومشغّل بملء الشاشة بأزرار سريعة للعودة والأدوات.
 - ألوان متعددة للساعة، منها لون "Clear" الشفاف تمامًا الذي يعرض المشهد المتحرك خلف الساعة.
@@ -155,6 +156,7 @@ install keeps the look, the layout and the preferences it already had until you 
 - موفّر البيانات: عدّاد ليومي يوضّح اللي التطبيق سحبه لنفسه سبب سبب (قوائم المزوّدين، دليل البرامج، حدود الخريطة، الأخبار، الطقس، التحديثات)، ومفتاح يحتجز كل ده لحد ما الموبايل يبقى على واي فاي. القنوات والأفلام والفيديوهات اللي انت تختارها بتفضل تشتغل على بيانات الهاتف.
 - تغيير حد السرعة من مكان السواقة: دوس على اللافتة على شاشة السيارة فتفتح لوحة فيها أزرار كبيرة للزيادة والإنقاص وأرقام جاهزة وزر لإطفا اللافتة، فتقدر تغيّر الرقم وانت بتسوق من غير ما تلمس الموبايل. ونفس اللوحة موجودة في الشريط الجانبي لو مفيش لافتة ظاهرة.
 - ترتيب شاشة السيارة من نفس الشاشة: زرار «تعديل» في الشريط الجانبي بيفتح نفس الشبكة اللي بتتظبط من الموبايل، فتقدر تسحب أي كارت بصوابعك، وتشدّ من طرفه يتوسّع، وتدوس على العلامة اللي في ركنه تختفيه — وجه الساعة، شريط الأخبار، بطاقة الطقس، كارت الفيلم، ولافتة السرعة نفسها. وطول ما انت في وضع التعديل بيظهر زرار «ارجع اللي خزّيته» بيرجّع كل حاجة بضغطة، فمستحيل الشاشة تفضل فاضية بالغلط.
+- العناوين من غير شريط: زرار واحد يشيل زجاج الشريط وإطاره وعلامته، فتبقى الكلمات بتتحرّك على المنظر نفسه مع ضلّ خفيف يخليها مقروءة.
 
 ## Install / التثبيت
 
