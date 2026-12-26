@@ -148,13 +148,15 @@ public final class CarMediaBrowser {
     private int railActive = -1;
     private boolean buildComplete;
     private static final int TAB_HOME = 0;
-    private static final int TAB_LIVE = 1;
-    private static final int TAB_VOD = 2;
-    private static final int TAB_YOUTUBE = 3;
-    private static final int TAB_OFFLINE = 4;
-    private static final int TAB_NEWS = 5;
+    /** Not a destination either: it edits the home the shelf is already showing. */
+    private static final int TAB_EDIT = 1;
+    private static final int TAB_LIVE = 2;
+    private static final int TAB_VOD = 3;
+    private static final int TAB_YOUTUBE = 4;
+    private static final int TAB_OFFLINE = 5;
+    private static final int TAB_NEWS = 6;
     /** Not a destination: it lifts the limit panel over the home scene the shelf does. */
-    private static final int TAB_LIMIT = 6;
+    private static final int TAB_LIMIT = 7;
     private int iptvTab = TAB_LIVE;
     private IptvMode pendingIptvMode;
     private CarLimitPanel limitPanel;
@@ -174,7 +176,9 @@ public final class CarMediaBrowser {
     private LinearLayout homeTickerCard;
     private CarHomeBlocks.Parts homeParts;
     private CarHomeStage homeStage;
-    private TextView homeEditPill;
+    private View homeEditItem;
+    private TextView homeEditIcon;
+    private TextView homeEditLabel;
     private CarHomeEditor homeEditor;
     private boolean homeEditing;
     private LinearLayout heroTopRow;
@@ -578,8 +582,8 @@ public final class CarMediaBrowser {
 
         miniBar = buildMiniBar();
         FrameLayout.LayoutParams miniParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(58), Gravity.BOTTOM);
-        miniParams.setMargins(dp(10), 0, dp(10), dp(8));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46), Gravity.BOTTOM);
+        miniParams.setMargins(dp(10), 0, dp(10), dp(6));
         content.addView(miniBar, miniParams);
 
         carKeyboard = new CarKeyboardView(activity);
@@ -669,18 +673,22 @@ public final class CarMediaBrowser {
         renderMiniBar();
     }
 
+    /**
+     * The strip that follows the driver home. It sits over the cards, so it stays thin and lets the
+     * screen through: what is underneath is the point of looking at it.
+     */
     private LinearLayout buildMiniBar() {
         LinearLayout bar = UiKit.row(activity);
-        bar.setBackground(UiKit.shape(Theme.color(activity, R.color.deck_surface), dp(14),
-                Theme.color(activity, R.color.deck_border), dp(1)));
-        bar.setPadding(dp(14), 0, dp(6), 0);
+        bar.setBackground(UiKit.shape(UiKit.withAlpha(Theme.color(activity, R.color.deck_surface), 0xB3),
+                dp(12), UiKit.withAlpha(Theme.color(activity, R.color.deck_border), 0x80), dp(1)));
+        bar.setPadding(dp(10), 0, dp(4), 0);
         LinearLayout info = new LinearLayout(activity);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setGravity(Gravity.CENTER_VERTICAL);
-        miniTitle = UiKit.text(activity, "", 13, Theme.color(activity, R.color.deck_text), true);
+        miniTitle = UiKit.text(activity, "", 12, Theme.color(activity, R.color.deck_text), true);
         miniTitle.setSingleLine(true);
         miniTitle.setEllipsize(TextUtils.TruncateAt.END);
-        miniSubtitle = UiKit.text(activity, "", 10, Theme.color(activity, R.color.deck_muted), false);
+        miniSubtitle = UiKit.text(activity, "", 9, Theme.color(activity, R.color.deck_muted), false);
         miniSubtitle.setSingleLine(true);
         miniSubtitle.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(miniTitle, new LinearLayout.LayoutParams(
@@ -702,14 +710,14 @@ public final class CarMediaBrowser {
     }
 
     private TextView miniBarKey(String glyph, View.OnClickListener onClick) {
-        TextView key = UiKit.text(activity, glyph, 15,
+        TextView key = UiKit.text(activity, glyph, 14,
                 Theme.color(activity, R.color.deck_text), true);
         key.setGravity(Gravity.CENTER);
-        key.setBackground(UiKit.ripple(0x00000000, UiKit.withAlpha(0xFFFFFF, 30), dp(10), 0, 0));
+        key.setBackground(UiKit.ripple(0x00000000, UiKit.withAlpha(0xFFFFFF, 30), dp(9), 0, 0));
         key.setClickable(true);
         key.setOnClickListener(onClick);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(44), dp(44));
-        params.setMargins(dp(2), 0, dp(2), 0);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(40), dp(40));
+        params.setMargins(dp(1), 0, dp(1), 0);
         key.setLayoutParams(params);
         return key;
     }
@@ -1232,7 +1240,7 @@ public final class CarMediaBrowser {
         } else {
             addStackedHome(backdrop);
         }
-        addHomeEditControls(backdrop);
+        addHomeEditor(backdrop);
         return backdrop;
     }
 
@@ -1322,54 +1330,47 @@ public final class CarMediaBrowser {
     }
 
     /**
-     * The corner button that opens the arrangement, and the overlay it draws over the cards. The
-     * overlay goes in first so the button stays under the finger while editing, and both belong to
-     * the home view, so no other screen ever shows either of them.
+     * The overlay the arrangement is drawn on. It belongs to the home view, so no other screen ever
+     * shows it, and the button that turns it on lives in the side rail instead of on the cards.
      */
-    private void addHomeEditControls(FrameLayout backdrop) {
+    private void addHomeEditor(FrameLayout backdrop) {
         homeEditor = new CarHomeEditor(activity, homeEditHost);
         homeEditor.setVisibility(View.GONE);
         backdrop.addView(homeEditor, frameParams());
-
-        homeEditPill = UiKit.text(activity, getStringSafe(R.string.car_edit_open), 12,
-                Theme.color(activity, R.color.deck_text), true);
-        homeEditPill.setGravity(Gravity.CENTER);
-        homeEditPill.setSingleLine(true);
-        homeEditPill.setPadding(dp(15), 0, dp(15), 0);
-        homeEditPill.setContentDescription(getStringSafe(R.string.car_edit_open));
-        homeEditPill.setOnClickListener(v -> toggleHomeEditor());
-        paintHomeEditPill();
-        backdrop.addView(homeEditPill, editPillParams());
     }
 
     /**
-     * Top-left, the one corner no block ever puts a handle in: the cross and the grip both hug the
-     * right edge. Being outside the grid, the button stays tappable over any arrangement. The side is
-     * deliberately absolute — the car home keeps its cards left to right in Arabic too.
+     * The rail is the only place the editor's button can sit without covering something: the cards
+     * tile the whole grid, so every corner of the screen belongs to one of them. From another screen
+     * it first brings the driver back to the home the grid is drawn on.
      */
-    @android.annotation.SuppressLint("RtlHardcoded")
-    private FrameLayout.LayoutParams editPillParams() {
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP | Gravity.LEFT);
-        params.setMargins(dp(10), dp(10), dp(10), dp(10));
-        return params;
+    private void editFromRail() {
+        if (railActive != TAB_HOME) {
+            showHome();
+            setRailActive(TAB_HOME);
+        }
+        toggleHomeEditor();
     }
 
-    private void paintHomeEditPill() {
-        if (homeEditPill == null) {
+    /** The same rail button is the way out, so while the grid is open it says "done" instead. */
+    private void paintRailEdit() {
+        if (homeEditItem == null) {
             return;
         }
         int accent = Theme.color(activity, R.color.deck_accent);
-        int surface = Theme.color(activity, R.color.deck_surface_elevated);
-        homeEditPill.setText(getStringSafe(homeEditing
-                ? R.string.car_edit_done : R.string.car_edit_open));
-        homeEditPill.setTextColor(homeEditing ? accent : Theme.color(activity, R.color.deck_text));
-        homeEditPill.setBackground(UiKit.ripple(
-                UiKit.withAlpha(accent, 0x33),
-                UiKit.withAlpha(surface, 0xF0),
-                dp(18),
-                UiKit.withAlpha(accent, homeEditing ? 0xFF : 0x99),
-                homeEditing ? dp(2) : dp(1)));
+        String text = getStringSafe(homeEditing ? R.string.car_edit_done : R.string.car_edit_open);
+        homeEditIcon.setText(homeEditing ? "\u2713" : "\u270E");
+        homeEditLabel.setText(text);
+        homeEditItem.setContentDescription(text);
+        homeEditItem.setBackground(UiKit.ripple(
+                homeEditing ? accent : 0x00000000,
+                homeEditing ? (Theme.isDark(activity) ? 0xFF7DE9FF : 0xFF9CD3EE)
+                        : Theme.color(activity, R.color.deck_surface_elevated),
+                dp(12), homeEditing ? accent : 0x00000000, dp(1)));
+        int tint = homeEditing ? Theme.color(activity, R.color.deck_accent_dark)
+                : Theme.color(activity, R.color.deck_muted);
+        homeEditIcon.setTextColor(tint);
+        homeEditLabel.setTextColor(tint);
     }
 
     private void toggleHomeEditor() {
@@ -1394,7 +1395,7 @@ public final class CarMediaBrowser {
             homeEditor.setVisibility(View.VISIBLE);
             homeEditor.follow();
         }
-        paintHomeEditPill();
+        paintRailEdit();
     }
 
     private void closeHomeEditor() {
@@ -1402,7 +1403,7 @@ public final class CarMediaBrowser {
         if (homeEditor != null) {
             homeEditor.setVisibility(View.GONE);
         }
-        paintHomeEditPill();
+        paintRailEdit();
     }
 
     /** The home screen as the overlay sees it: the grid, the boxes it drew, and where to save. */
@@ -1497,10 +1498,17 @@ public final class CarMediaBrowser {
         return CarHomeCards.shown(activity, homeCardKey(key));
     }
 
-    /** What the button may give back, which never includes a plate live driving has no use for. */
+    /**
+     * What the button may give back: only what this screen's own cross took away. A card switched
+     * off from the phone stays off, because bringing back what was hidden here is no licence to
+     * overrule what was decided there.
+     */
     private boolean homeBlockRestorable(int index) {
-        if (CarHomeLayout.SIGN.equals(CarHomeLayout.BLOCKS[index])
-                && !CarSpeedPrefs.live(activity)) {
+        String key = CarHomeLayout.BLOCKS[index];
+        if (!CarHomeLayout.hiddenOnCar(activity, key)) {
+            return false;
+        }
+        if (CarHomeLayout.SIGN.equals(key) && !CarSpeedPrefs.live(activity)) {
             return false;
         }
         return !homeBlockShown(index);
@@ -1541,6 +1549,7 @@ public final class CarMediaBrowser {
     /** The switch the phone editor throws too, so hiding a card means the same thing on both ends. */
     private void setHomeBlockShown(int index, boolean shown) {
         String key = CarHomeLayout.BLOCKS[index];
+        CarHomeLayout.setHiddenOnCar(activity, key, !shown);
         if (CarHomeLayout.SIGN.equals(key)) {
             CarHomeLayout.setSignShown(activity, shown);
         } else if (CarHomeLayout.CLOCK.equals(key)) {
@@ -1584,6 +1593,7 @@ public final class CarMediaBrowser {
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         rail = bar;
         addRailItem("\u2302", getStringSafe(R.string.car_home), TAB_HOME, v -> showHome());
+        addRailEdit();
         addRailItem("\u25AD", getStringSafe(R.string.iptv_live), TAB_LIVE, v -> showIptv());
         addRailItem("\u25A6", getStringSafe(R.string.car_rail_vod), TAB_VOD,
                 v -> showIptvVod());
@@ -1599,6 +1609,27 @@ public final class CarMediaBrowser {
     }
 
     private void addRailItem(String icon, String label, int tab, View.OnClickListener listener) {
+        LinearLayout item = buildRailItem(icon, label);
+        item.setOnClickListener(v -> {
+            listener.onClick(v);
+            setRailActive(tab);
+        });
+    }
+
+    /**
+     * The rail button that opens and closes the arrangement. It looks like the tabs and sits among
+     * them, but it never becomes the active screen: the home it edits stays highlighted behind it.
+     */
+    private void addRailEdit() {
+        LinearLayout item = buildRailItem("\u270E", getStringSafe(R.string.car_edit_open));
+        item.setOnClickListener(v -> editFromRail());
+        homeEditItem = item;
+        homeEditIcon = (TextView) item.getChildAt(0);
+        homeEditLabel = (TextView) item.getChildAt(1);
+        paintRailEdit();
+    }
+
+    private LinearLayout buildRailItem(String icon, String label) {
         LinearLayout item = new LinearLayout(activity);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
@@ -1617,10 +1648,6 @@ public final class CarMediaBrowser {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         item.addView(labelView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        item.setOnClickListener(v -> {
-            listener.onClick(v);
-            setRailActive(tab);
-        });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         params.setMargins(0, 0, 0, dp(2));
@@ -1628,6 +1655,7 @@ public final class CarMediaBrowser {
         railItems.add(item);
         railIcons.add(iconView);
         railLabels.add(labelView);
+        return item;
     }
 
     private void setRailActive(int tab) {
@@ -1653,6 +1681,7 @@ public final class CarMediaBrowser {
             railIcons.get(index).setTextColor(active ? accentDark : muted);
             railLabels.get(index).setTextColor(active ? accentDark : muted);
         }
+        paintRailEdit();
     }
 
     private static String destinationForTab(int tab) {

@@ -46,6 +46,8 @@ public final class CarHomeLayout {
     private static final int[] SIGN_MAX_SIZE = {6, 6};
     /** Whether the plate is on the screen at all, which is a separate wish from the limit itself. */
     private static final String SIGN_SHOWN = "sign_shown";
+    /** The blocks this screen's own cross took away, which is a different wish from a phone switch. */
+    private static final String CAR_HIDDEN = "car_hidden";
 
     private CarHomeLayout() {
     }
@@ -80,6 +82,17 @@ public final class CarHomeLayout {
         preferences(context).edit().putBoolean(SIGN_SHOWN, shown).apply();
     }
 
+    /** True when it was the car's own cross that took this block away, not a switch on the phone. */
+    public static boolean hiddenOnCar(Context context, String key) {
+        return listed(preferences(context).getString(CAR_HIDDEN, ""), key);
+    }
+
+    public static void setHiddenOnCar(Context context, String key, boolean hidden) {
+        SharedPreferences prefs = preferences(context);
+        prefs.edit().putString(CAR_HIDDEN, listing(prefs.getString(CAR_HIDDEN, ""), key, hidden))
+                .apply();
+    }
+
     public static void setEnabled(Context context, boolean enabled) {
         preferences(context).edit().putBoolean("enabled", enabled).apply();
     }
@@ -107,6 +120,7 @@ public final class CarHomeLayout {
             editor.remove(key);
         }
         editor.remove(SIGN_SHOWN);
+        editor.remove(CAR_HIDDEN);
         editor.apply();
     }
 
@@ -442,6 +456,35 @@ public final class CarHomeLayout {
 
     static String encode(int[] rect) {
         return rect[0] + "," + rect[1] + "," + rect[2] + "," + rect[3];
+    }
+
+    /** True when a key is one of the comma separated names, an empty or missing list holding none. */
+    static boolean listed(String csv, String key) {
+        if (csv == null || key == null || key.isEmpty()) {
+            return false;
+        }
+        for (String part : csv.split(",")) {
+            if (part.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The list with one name put in or taken out, keeping the order the rest were saved in. */
+    static String listing(String csv, String key, boolean wanted) {
+        StringBuilder kept = new StringBuilder();
+        if (csv != null && key != null) {
+            for (String part : csv.split(",")) {
+                if (!part.isEmpty() && !part.equals(key)) {
+                    kept.append(kept.length() == 0 ? part : "," + part);
+                }
+            }
+        }
+        if (wanted && key != null && !key.isEmpty()) {
+            kept.append(kept.length() == 0 ? key : "," + key);
+        }
+        return kept.toString();
     }
 
     /** Returns null for anything unreadable, so a damaged entry falls back to the default. */

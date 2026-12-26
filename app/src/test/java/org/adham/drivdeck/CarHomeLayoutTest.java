@@ -307,6 +307,28 @@ public class CarHomeLayoutTest {
         assertEquals(0f, CarHomeLayout.cornerReach(0f, 400f, 20f), 0.001f);
     }
 
+    /** A restore tab may only offer what this screen's own cross took away, never a phone switch. */
+    @Test
+    public void only_the_names_in_a_list_count_as_hidden_on_the_car() {
+        assertFalse(CarHomeLayout.listed("", CarHomeLayout.CLOCK));
+        assertFalse(CarHomeLayout.listed(null, CarHomeLayout.CLOCK));
+        assertFalse(CarHomeLayout.listed("clock", CarHomeLayout.CLOCK + "x"));
+        assertTrue(CarHomeLayout.listed("weather,clock", CarHomeLayout.CLOCK));
+        assertFalse(CarHomeLayout.listed("clock", ""));
+    }
+
+    @Test
+    public void the_hidden_list_gains_and_loses_one_name_without_disturbing_the_rest() {
+        assertEquals("clock", CarHomeLayout.listing("", CarHomeLayout.CLOCK, true));
+        assertEquals("weather,clock,hero",
+                CarHomeLayout.listing("weather,clock", CarHomeLayout.HERO, true));
+        assertEquals("weather", CarHomeLayout.listing("clock,weather", CarHomeLayout.CLOCK, false));
+        assertEquals("weather", CarHomeLayout.listing("weather", CarHomeLayout.CLOCK, false));
+        assertEquals("", CarHomeLayout.listing("clock", CarHomeLayout.CLOCK, false));
+        assertEquals("pressing twice changes nothing",
+                "clock", CarHomeLayout.listing("clock", CarHomeLayout.CLOCK, true));
+    }
+
     private static int zone(float x, float y) {
         return zone(x, y, 400f, 200f);
     }
