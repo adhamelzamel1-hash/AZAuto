@@ -80,6 +80,57 @@ install keeps the look, the layout and the preferences it already had until you 
   وتنبيه عند ضيق المساحة، وتقرير جهاز واتصال وتشغيل مبني على قيم حقيقية، وملف نسخة احتياطية واحد
   قسمًا قسمًا مع كلمة مرور اختيارية تشفّر الأجزاء الحسّاسة.
 
+## What's new in 0.7.30 / الجديد في 0.7.30
+
+Every one of these is optional and starts switched off or at the behaviour you already had.
+
+- **Data saver with a number behind it.** A daily count of what the app pulled for itself, reason
+  by reason: provider lists, programme guide, street limits, news, weather, updates. A switch holds
+  all of it back until the phone is on Wi-Fi. Channels, films and videos you choose still play on
+  mobile data.
+- **The speed limit from the driver's seat.** Tap the sign on the car screen and a panel opens with
+  big steppers, the common limits, and a switch to take the sign away. The same panel waits in the
+  side rail for when no sign is showing.
+- **Arranging the car screen from the car.** An Edit button in the side rail opens the same grid the
+  phone editor uses: a card slides where the finger takes it, grows when its edge is pulled, and
+  goes away under the cross in its corner. While editing, a "bring back what you hid" tab undoes
+  every cross in one press, so the home can never be left empty by mistake.
+- **A quieter now-playing strip.** The bar that follows the driver home is thinner and lets the
+  screen through, so what sits underneath it stays visible.
+- **Headlines without the strip.** One switch takes the ticker's glass, its edge and its badge
+  away, leaving the crawling words on the scene itself with a soft shadow to keep them readable.
+- **A failure that says why, in your language.** A channel list that will not load, or a download
+  that stops, names the reason in the language the app is showing — and never repeats the login
+  that was hidden inside a link.
+- **An alert you can hear before you drive.** The over-limit tone is long enough to read as a
+  warning, and a test button plays it through the head unit. The alert judges the road on its own
+  clock, and admits when there is no speed reading instead of showing zero.
+
+كل ما في هذا القسم اختياري ويبدأ مغلقًا أو بنفس السلوك الذي كان لديك.
+
+- **موفر البيانات مع عدّاد وراءه.** عدّاد يومي للحجم اللي التطبيق سحبه لنفسه، سبب
+  سبب: قوائم المزودين، دليل البرامج، حدود الشوارع، الأخبار، الطقس، التحديثات. ومفتاح
+  يحتجز كل ده لحد ما الموبايل يبقى على واي فاي. القنوات والأفلام والفيديوهات اللي انت
+  تختارها بتشتغل عادي على بيانات الهاتف.
+- **حد السرعة من مكان السواقة.** دوس على اللافتة على شاشة السيارة تفتح لوحة فيها
+  أزرار كبيرة للزيادة والإنقاص وأرقام جاهزة وزر يطفي اللافتة. ونفس اللوحة
+  موجودة في الشريط الجانبي لو ماكانش لافتة ظاهرة.
+- **ترتيب شاشة السيارة من نفس الشاشة.** زرار «تعديل» في الشريط الجانبي
+  يفتح نفس الشبكة اللي بيتظبط من الموبايل: الكارت بيروح مكان ما صوابعك تاخده، ولو
+  شددت من طرفه يتوسع، والعلامة في ركنه تخفيه. وطول ما انت في وضع التعديل
+  بيظهر زرار «ارجع اللي خزّيته» يرجّع كل شيء بضغطة، فمستحيل الشاشة تفضل
+  فاضية بالغلط.
+- **شريط التشغيل اهدأ.** الشريط اللي بيتبع صفحة الرئيسية بقى أرقّ وشفاف،
+  فاللي تحته يظل ظاهر.
+- **العناوين من غير شريط.** مفتاح واحد يشيل زجاج شريط الأخبار وإطاره وعلامته
+  ويسيب الكلام بيتحرك على المنظر نفسه مع ظل خفيف يخليه مقروء.
+- **الغلطة بتقول سببها بلغتك.** قائمة قنوات مش عاملة أو تنزيل وقف، بيقولوا
+  السبب بنفس اللغة اللي التطبيق عامل بها، ومبينوا مرة تانية بيانات الدخول
+  اللي جوا غميض ظهر في رابط.
+- **التنبيه الصوتي يتسمع له قبل الطريق.** نغمة تجاوز السرعة بقت أطول فبتتحسّ
+  كإنها تنبيه حقيقي، وزر اختبار يشغلها على شاشة السيارة نفسها. والتنبيه بيحكم
+  على السرعة بساعته هو، ويعرف لو ماكانش في قراءة بدل ما يبان صفر.
+
 ## Screenshots / لقطات الشاشة
 
 ### Car screen / شاشة السيارة
