@@ -555,6 +555,11 @@ public final class DriveCarActivity extends CarActivity {
             mediaItems.add(item.toMediaItem());
         }
         int index = Math.max(0, Math.min(startIndex, mediaItems.size() - 1));
+        // The picture goes on the screen before the sound starts. A surface handed over after
+        // play() has the voice running ahead of the frame the viewer finally gets.
+        CarSessionState.showPlayer = true;
+        CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
+        updateScreen();
         controller.setMediaItems(mediaItems, index, 0);
         controller.prepare();
         controller.play();
@@ -563,10 +568,7 @@ public final class DriveCarActivity extends CarActivity {
             float saved = mediaHistory.fractionFor(items.get(index).id);
             applyResumeChoice(items.get(index), saved);
         }
-        CarSessionState.showPlayer = true;
-        CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
         setPlayerChromeVisible(true);
-        updateScreen();
     }
 
     private void persistHistoryFraction() {
@@ -1563,12 +1565,12 @@ public final class DriveCarActivity extends CarActivity {
         carQueueItems = null;
         pendingResumeId = null;
         DeckItem item = DeckItem.demo(this);
-        controller.setMediaItem(item.toMediaItem(), true);
-        controller.prepare();
-        controller.play();
         CarSessionState.showPlayer = true;
         CarSessionState.lastCarMessage = getString(R.string.car_player_opened);
         updateScreen();
+        controller.setMediaItem(item.toMediaItem(), true);
+        controller.prepare();
+        controller.play();
     }
 
     private void togglePlayback() {

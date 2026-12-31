@@ -1,6 +1,7 @@
 package org.adham.drivdeck;
 
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -21,14 +22,19 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.video.VideoRendererEventListener;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
 import java.io.IOException;
+import java.util.ArrayList;
 
 @OptIn(markerClass = UnstableApi.class)
 public final class PlaybackService extends MediaSessionService {
@@ -62,9 +68,13 @@ public final class PlaybackService extends MediaSessionService {
         return false;
     }
 
-    private static final long RECLAIM_DELAY_MS = 400;
-    private static final int MAX_RECLAIMS = 6;
     private static final float DUCK_FACTOR = 0.25f;
+    /**
+     * How long the picture is allowed to stay behind the sound after a channel opens. The player's
+     * own five seconds is what a head unit decoder spends showing a voice with the wrong lips on
+     * it, so the picture is told to catch up inside just over a second.
+     */
+    private static final long VIDEO_JOINING_MS = 1200L;
 
     private static volatile PlaybackService instance;
 
@@ -77,7 +87,7 @@ public final class PlaybackService extends MediaSessionService {
     private boolean transientPause;
     private boolean ducked;
     private float volumeBeforeDuck = 1f;
-    private int reclaims;
+    private int focusAttempts;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable connectionWatchdog = new Runnable() {
         @Override
@@ -97,41 +107,29 @@ public final class PlaybackService extends MediaSessionService {
         }
         CarSessionState.lastCarMessage = getString(R.string.playback_sleep_done);
     };
-    private final Runnable reclaim = () -> {
-        if (!wantsPlayback()) {
+    private final Runnable focusRetry = () -> {
+        if (!needsFocus()) {
             return;
         }
-        if (!CarConnectionState.isConnected(PlaybackService.this) || reclaims >= MAX_RECLAIMS) {
-            player.pause();
-            return;
-        }
-        reclaims++;
-        int result = audioManager.requestAudioFocus(focusRequest);
-        Log.d(TAG, "reclaim focus: " + result + " attempt " + reclaims);
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            hasFocus = true;
-        } else {
-            player.pause();
-        }
+        ensureFocus();
     };
     private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
         switch (focusChange) {
             case AudioManager.AUDIOFOCUS_GAIN:
+                handler.removeCallbacks(focusRetry);
+                focusAttempts = 0;
                 hasFocus = true;
-                if (ducked) {
-                    ducked = false;
-                    player.setVolume(volumeBeforeDuck);
-                }
-                if (transientPause) {
-                    transientPause = false;
-                    player.play();
-                }
+                takeFocusBack();
                 break;
             case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
                 hasFocus = false;
                 if (wantsPlayback()) {
                     transientPause = true;
                     player.pause();
+                    // A head unit that borrows the sound for its own prompt does not always say
+                    // it gave it back, so the pause is asked about rather than waited for.
+                    focusAttempts = 0;
+                    askForFocusAgain();
                 }
                 break;
             case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
@@ -143,11 +141,14 @@ public final class PlaybackService extends MediaSessionService {
                 break;
             case AudioManager.AUDIOFOCUS_LOSS:
                 hasFocus = false;
-                if (wantsPlayback() && CarConnectionState.isConnected(PlaybackService.this)) {
-                    Log.d(TAG, "focus stolen while playing on car, reclaiming");
-                    handler.removeCallbacks(reclaim);
-                    handler.postDelayed(reclaim, RECLAIM_DELAY_MS);
-                } else if (wantsPlayback()) {
+                if (!wantsPlayback()) {
+                    break;
+                }
+                if (CarConnectionState.isConnected(PlaybackService.this)) {
+                    Log.d(TAG, "focus stolen while playing on car, asking again");
+                    focusAttempts = 0;
+                    askForFocusAgain();
+                } else {
                     transientPause = false;
                     player.pause();
                 }
@@ -158,7 +159,7 @@ public final class PlaybackService extends MediaSessionService {
         @Override
         public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
             if (playWhenReady) {
-                reclaims = 0;
+                focusAttempts = 0;
                 transientPause = false;
                 ensureFocus();
             } else if (!transientPause) {
@@ -376,7 +377,7 @@ public final class PlaybackService extends MediaSessionService {
                             .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
                             .build())
-                    .setAcceptsDelayedFocusGain(false)
+                    .setAcceptsDelayedFocusGain(true)
                     .setWillPauseWhenDucked(false)
                     .setOnAudioFocusChangeListener(focusListener, handler)
                     .build();
@@ -385,6 +386,7 @@ public final class PlaybackService extends MediaSessionService {
         sources.setLoadErrorHandlingPolicy(new RetryPolicy());
         player = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(sources)
+                .setRenderersFactory(new CarVideoRenderersFactory(this))
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -459,7 +461,7 @@ public final class PlaybackService extends MediaSessionService {
         sleepAtMillis = 0L;
         handler.removeCallbacks(sleepRunnable);
         handler.removeCallbacks(connectionWatchdog);
-        handler.removeCallbacks(reclaim);
+        handler.removeCallbacks(focusRetry);
         if (player != null) {
             player.removeListener(playerListener);
         }
@@ -488,13 +490,55 @@ public final class PlaybackService extends MediaSessionService {
             return;
         }
         int result = audioManager.requestAudioFocus(focusRequest);
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            hasFocus = true;
+        Log.d(TAG, "request focus: " + result + " attempt " + focusAttempts);
+        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            askForFocusAgain();
+            return;
+        }
+        handler.removeCallbacks(focusRetry);
+        focusAttempts = 0;
+        hasFocus = true;
+        takeFocusBack();
+    }
+
+    /**
+     * A refused request is not the end of it. A head unit is often still handing the stream over
+     * when the first play is asked for, or is holding it for its own message, so the ask is
+     * repeated on a short ladder instead of leaving the picture running without a sound.
+     */
+    private void askForFocusAgain() {
+        long delay = PlaybackPolicy.focusRetryDelayMs(focusAttempts + 1);
+        if (delay < 0) {
+            Log.d(TAG, "no sound to ask for after " + focusAttempts + " tries");
+            return;
+        }
+        focusAttempts++;
+        handler.removeCallbacks(focusRetry);
+        handler.postDelayed(focusRetry, delay);
+    }
+
+    /** Sound is wanted and has not been handed back yet. */
+    private boolean needsFocus() {
+        return player != null && (wantsPlayback() || transientPause);
+    }
+
+    /** Whatever a loss or a duck took away comes back: the level, then the playing. */
+    private void takeFocusBack() {
+        if (player == null) {
+            return;
+        }
+        if (ducked) {
+            ducked = false;
+            player.setVolume(volumeBeforeDuck);
+        }
+        if (transientPause) {
+            transientPause = false;
+            player.play();
         }
     }
 
     private void abandonFocus() {
-        handler.removeCallbacks(reclaim);
+        handler.removeCallbacks(focusRetry);
         if (hasFocus && focusRequest != null && audioManager != null) {
             audioManager.abandonAudioFocusRequest(focusRequest);
         }
@@ -502,6 +546,24 @@ public final class PlaybackService extends MediaSessionService {
         if (ducked && player != null) {
             ducked = false;
             player.setVolume(volumeBeforeDuck);
+        }
+    }
+
+    /** The player's own video renderers, with a shorter window for staying behind the sound. */
+    private static final class CarVideoRenderersFactory extends DefaultRenderersFactory {
+        CarVideoRenderersFactory(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void buildVideoRenderers(Context context, int decoderReuseBehavior,
+                                           MediaCodecSelector selector, boolean decoderFallback,
+                                           Handler eventHandler,
+                                           VideoRendererEventListener listener,
+                                           long allowedVideoJoiningTimeMs,
+                                           ArrayList<Renderer> out) {
+            super.buildVideoRenderers(context, decoderReuseBehavior, selector, decoderFallback,
+                    eventHandler, listener, VIDEO_JOINING_MS, out);
         }
     }
 }

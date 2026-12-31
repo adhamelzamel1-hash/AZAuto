@@ -59,6 +59,23 @@ public final class PlaybackPolicyTest {
     }
 
     @Test
+    public void a_refused_sound_is_asked_for_again_until_the_ladder_runs_out() {
+        assertEquals(400L, PlaybackPolicy.focusRetryDelayMs(1));
+        assertEquals(800L, PlaybackPolicy.focusRetryDelayMs(2));
+        assertEquals(1600L, PlaybackPolicy.focusRetryDelayMs(3));
+        assertEquals(3200L, PlaybackPolicy.focusRetryDelayMs(4));
+        assertEquals(6400L, PlaybackPolicy.focusRetryDelayMs(5));
+        assertEquals(-1L, PlaybackPolicy.focusRetryDelayMs(0));
+        assertEquals(-1L, PlaybackPolicy.focusRetryDelayMs(-3));
+        assertEquals(-1L, PlaybackPolicy.focusRetryDelayMs(PlaybackPolicy.FOCUS_RETRIES + 1));
+        long total = 0L;
+        for (int attempt = 1; attempt <= PlaybackPolicy.FOCUS_RETRIES; attempt++) {
+            total += PlaybackPolicy.focusRetryDelayMs(attempt);
+        }
+        assertEquals(12400L, total);
+    }
+
+    @Test
     public void a_skip_lands_between_the_start_and_a_known_duration() {
         assertEquals(9000L, PlaybackPolicy.seekTarget(19_000L, -10_000L, 0L));
         assertEquals(0L, PlaybackPolicy.seekTarget(3_000L, -10_000L, 0L));

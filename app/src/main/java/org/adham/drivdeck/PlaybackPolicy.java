@@ -65,6 +65,21 @@ public final class PlaybackPolicy {
         return Math.min(delay, PATIENT_MAX_DELAY_MS);
     }
 
+    /** How many extra times the service asks the head unit for its sound before it gives up. */
+    public static final int FOCUS_RETRIES = 5;
+
+    /**
+     * Delay before focus attempt {@code attempt} (1-based), or -1 when the asking is finished.
+     * The first wait is short because a head unit commonly still holds the stream for a moment
+     * after the session opens; after that the waits double up to twelve seconds in all.
+     */
+    public static long focusRetryDelayMs(int attempt) {
+        if (attempt < 1 || attempt > FOCUS_RETRIES) {
+            return -1L;
+        }
+        return 400L << (attempt - 1);
+    }
+
     /** Where a skip lands: never before the start, never past a known duration. */
     public static long seekTarget(long positionMs, long deltaMs, long durationMs) {
         long target = Math.max(0L, positionMs + deltaMs);
