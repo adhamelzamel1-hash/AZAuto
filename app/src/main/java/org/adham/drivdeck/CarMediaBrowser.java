@@ -144,24 +144,26 @@ public final class CarMediaBrowser {
     private final List<View> railItems = new ArrayList<>();
     private final List<TextView> railIcons = new ArrayList<>();
     private final List<TextView> railLabels = new ArrayList<>();
+    /** Which screen each rail row answers for, in the order the rows were built. */
+    private final List<int[]> railTabs = new ArrayList<>();
     private boolean railCompact;
     private int railActive = -1;
     private boolean buildComplete;
     private static final int TAB_HOME = 0;
-    /** Not a destination either: it edits the home the shelf is already showing. */
-    private static final int TAB_EDIT = 1;
-    private static final int TAB_LIVE = 2;
-    private static final int TAB_VOD = 3;
-    private static final int TAB_YOUTUBE = 4;
-    private static final int TAB_OFFLINE = 5;
-    private static final int TAB_NEWS = 6;
+    private static final int TAB_LIVE = 1;
+    private static final int TAB_VOD = 2;
+    private static final int TAB_YOUTUBE = 3;
+    private static final int TAB_OFFLINE = 4;
+    private static final int TAB_NEWS = 5;
     /** Not a destination: it lifts the limit panel over the home scene the shelf does. */
-    private static final int TAB_LIMIT = 7;
+    private static final int TAB_LIMIT = 6;
+    private static final int[] NO_TAB = new int[0];
     private int iptvTab = TAB_LIVE;
     private IptvMode pendingIptvMode;
     private CarLimitPanel limitPanel;
     private View limitOverlay;
     private int limitReturnTab = TAB_HOME;
+    private int railLimitRow = -1;
 
     private View homeView;
     private View localView;
@@ -1292,6 +1294,7 @@ public final class CarMediaBrowser {
 
     /** Follows the phone editor: rectangles live, switching the arrangement rebuilds the screen. */
     private void applyHomeLayout() {
+        syncRailLimitRow();
         boolean arranged = homeStage != null;
         if (CarHomeLayout.enabled(activity) != arranged) {
             rebuildHomeView();
@@ -1592,28 +1595,71 @@ public final class CarMediaBrowser {
         bar.setOrientation(LinearLayout.VERTICAL);
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         rail = bar;
-        addRailItem("\u2302", getStringSafe(R.string.car_home), TAB_HOME, v -> showHome());
+        addRailItem("\u2302", getStringSafe(R.string.car_home), new int[]{TAB_HOME},
+                v -> showHome());
         addRailEdit();
-        addRailItem("\u25AD", getStringSafe(R.string.iptv_live), TAB_LIVE, v -> showIptv());
-        addRailItem("\u25A6", getStringSafe(R.string.car_rail_vod), TAB_VOD,
-                v -> showIptvVod());
-        addRailItem("\u25B6", getStringSafe(R.string.youtube_title), TAB_YOUTUBE,
+        addRailIptv();
+        addRailItem("\u25B6", getStringSafe(R.string.youtube_title), new int[]{TAB_YOUTUBE},
                 v -> showYouTube());
-        addRailItem("\u2193", getStringSafe(R.string.car_rail_offline), TAB_OFFLINE,
+        addRailItem("\u2193", getStringSafe(R.string.car_rail_offline), new int[]{TAB_OFFLINE},
                 v -> showLocalVideos());
-        addRailItem("\u2261", getStringSafe(R.string.news_weather_title), TAB_NEWS,
+        addRailItem("\u2261", getStringSafe(R.string.news_weather_title), new int[]{TAB_NEWS},
                 v -> showNews());
-        addRailItem("\u25CE", getStringSafe(R.string.car_rail_limit), TAB_LIMIT,
+        railLimitRow = railItems.size();
+        addRailItem("\u25CE", getStringSafe(R.string.car_rail_limit), new int[]{TAB_LIMIT},
                 v -> openLimitPanel());
+        syncRailLimitRow();
         return bar;
     }
 
-    private void addRailItem(String icon, String label, int tab, View.OnClickListener listener) {
+    private void addRailItem(String icon, String label, int[] tabs,
+                             View.OnClickListener listener) {
         LinearLayout item = buildRailItem(icon, label);
+        railTabs.add(tabs);
         item.setOnClickListener(v -> {
             listener.onClick(v);
-            setRailActive(tab);
+            setRailActive(tabs[0]);
         });
+    }
+
+    /**
+     * Live television and films, series and downloads were two rows for one screen whose own bar
+     * already moves between them. One row opens the mode the viewer last watched there.
+     */
+    private void addRailIptv() {
+        LinearLayout item = buildRailItem("\u25AD", getStringSafe(R.string.iptv_title));
+        railTabs.add(new int[]{TAB_LIVE, TAB_VOD});
+        item.setOnClickListener(v -> {
+            showIptvWhereILeftOff();
+            setRailActive(iptvTab);
+        });
+    }
+
+    /** Opens the television screen the way the viewer left it: live, or on demand. */
+    private void showIptvWhereILeftOff() {
+        if (CarDisplayPrefs.VOD.equals(CarDisplayPrefs.lastDestination(activity))) {
+            showIptvVod();
+        } else {
+            showIptv();
+        }
+    }
+
+    /**
+     * The sign plate carries the limit on its own, so the shelf only repeats the button while the
+     * plate is away. Hiding the sign never leaves the limit out of reach on the head unit.
+     */
+    private void syncRailLimitRow() {
+        if (railLimitRow < 0 || railLimitRow >= railItems.size()) {
+            return;
+        }
+        View item = railItems.get(railLimitRow);
+        int wanted = homeBlockShown(CarHomeLayout.indexFor(CarHomeLayout.SIGN))
+                ? View.GONE : View.VISIBLE;
+        if (item.getVisibility() == wanted) {
+            return;
+        }
+        item.setVisibility(wanted);
+        applyRailLabel(railLabels.get(railLimitRow), item);
     }
 
     /**
@@ -1622,6 +1668,7 @@ public final class CarMediaBrowser {
      */
     private void addRailEdit() {
         LinearLayout item = buildRailItem("\u270E", getStringSafe(R.string.car_edit_open));
+        railTabs.add(NO_TAB);
         item.setOnClickListener(v -> editFromRail());
         homeEditItem = item;
         homeEditIcon = (TextView) item.getChildAt(0);
@@ -1668,11 +1715,12 @@ public final class CarMediaBrowser {
 
     private void paintRail(int tab) {
         railActive = tab;
+        syncRailLimitRow();
         int accent = Theme.color(activity, R.color.deck_accent);
         int accentDark = Theme.color(activity, R.color.deck_accent_dark);
         int muted = Theme.color(activity, R.color.deck_muted);
         for (int index = 0; index < railItems.size(); index++) {
-            boolean active = index == tab;
+            boolean active = answersFor(railTabs.get(index), tab);
             railItems.get(index).setBackground(UiKit.ripple(
                     active ? accent : 0x00000000,
                     active ? (Theme.isDark(activity) ? 0xFF7DE9FF : 0xFF9CD3EE)
@@ -1682,6 +1730,16 @@ public final class CarMediaBrowser {
             railLabels.get(index).setTextColor(active ? accentDark : muted);
         }
         paintRailEdit();
+    }
+
+    /** A row can stand for more than one screen: the television row covers live and on demand. */
+    private static boolean answersFor(int[] tabs, int tab) {
+        for (int value : tabs) {
+            if (value == tab) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String destinationForTab(int tab) {
@@ -1709,12 +1767,18 @@ public final class CarMediaBrowser {
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) rail.getLayoutParams();
         params.width = dp(compact ? 44 : 62);
         rail.setLayoutParams(params);
-        for (TextView label : railLabels) {
-            label.setVisibility(compact ? View.GONE : View.VISIBLE);
+        for (int index = 0; index < railLabels.size(); index++) {
+            applyRailLabel(railLabels.get(index), railItems.get(index));
         }
         for (TextView icon : railIcons) {
             UiKit.sp(icon, compact ? 19 : 16);
         }
+    }
+
+    /** Words only show on a row that is itself showing, and never in the narrow shelf. */
+    private void applyRailLabel(TextView label, View item) {
+        label.setVisibility(railCompact || item.getVisibility() == View.GONE
+                ? View.GONE : View.VISIBLE);
     }
 
     /** What the shared cards mean on the head unit: taps open real screens, the crawl runs here. */
