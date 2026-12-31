@@ -131,6 +131,36 @@ Every one of these is optional and starts switched off or at the behaviour you a
   كإنها تنبيه حقيقي، وزر اختبار يشغلها على شاشة السيارة نفسها. والتنبيه بيحكم
   على السرعة بساعته هو، ويعرف لو ماكانش في قراءة بدل ما يبان صفر.
 
+## What's new in 0.7.31 / الجديد في 0.7.31
+
+Nothing here takes a screen away: the same places, the same limits, fewer buttons doing the same job.
+
+- **One button for the television.** Live TV and "Movies & Series" were two side buttons for one
+  screen that already moves between live, films, series, favourites and downloads on its own. One
+  button now, and it opens on whichever you were last watching.
+- **The shelf stops repeating the speed limit.** While the sign is on the car screen the limit
+  button is not there, because tapping the sign opens that very panel. Hide the sign and the button
+  comes back, so the limit is never out of reach.
+- **Sound that comes with the picture, not ahead of it.** The car screen and the surface it draws
+  on are ready before a channel starts, so the voice no longer runs on its own. Sound the head unit
+  has not handed over yet is asked for again instead of once, and a handover that arrives late
+  brings the volume and the playing back with it. The picture gets just over a second to catch up
+  after a channel opens, instead of five seconds of talking out of step with the lips.
+
+كل ما في هذا القسم بيترك اللي عندك زي ما هو: نفس الأماكن ونفس الحدود، بس زراير أقل بتعمل نفس الشغل.
+
+- **زرار واحد للتلفاز.** «تلفاز مباشر» و«أفلام ومسلسلات» كانوا زرايرين في الشريط
+  الجانبي لصفحة واحدة أصلًا فيها شريط يقلّب بين المباشر والأفلام والمسلسلات والمفضلة
+  والتنزيلات. بقى زرار واحد، وبيفتحك على اللي كنت بتتفرج عليه آخر مرة.
+- **الشريط الجانبي مابيرجعش يكرر حد السرعة.** طالعة لافتة السرعة على شاشة السيارة،
+  زرار الحد بيكون مش موجود لأن الضغط على اللافتة نفسه بيفتح نفس اللوحة. لو أخفيت
+  اللافتة الزرار بيرجع تاني، فحد السرعة مابيضيعش.
+- **الصوت مع الصورة مش قدامها.** شاشة المشغّل والسطح اللي بترسم عليه بيجهزوا قبل ما
+  القناة تبدأ، فالصوت مابقاش يسبق لوحده. والصوت اللي الراس يونيت لسه ماسكه بيتطلب
+  أكتر من مرة بدل مرة واحدة، ولو اتسلّم متأخر بيرجّع مستوى الصوت والتشغيل معاه.
+  والصورة بقى عندها ثانية ونص تلحق الصوت بعد ما القناة تفتح، بدل خمس ثواني كلام
+  من غير توقيت الشفايف.
+
 ## Screenshots / لقطات الشاشة
 
 ### Car screen / شاشة السيارة

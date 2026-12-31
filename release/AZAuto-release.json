@@ -1,7 +1,7 @@
 {
-  "versionCode": 43,
-  "versionName": "0.7.30",
-  "apk": "AZAuto-0.7.30.apk",
-  "sha256": "6b6c802549f708eafd6e88f5881919973922ac0090078f87c08d38f4955c2cd1",
-  "notes": "The car screen runs the drive on its own: tap the speed-limit sign and a panel opens with big steppers, the common limits and a switch to take the sign away, and the same panel waits in the side rail. An Edit button in that rail opens the arranging grid on the head unit itself, so a card slides where your finger takes it, grows when its edge is pulled, and hides under the cross in its corner, with one press bringing back everything you hid. The now-playing strip is thinner and translucent, so the cards under it stay readable, and a new switch lets the news headlines crawl straight over the scene with no strip, no edge and no badge. The app now counts what it pulls for itself each day, reason by reason, and can hold all of it back until the phone is on Wi-Fi. A channel list that will not load, or a download that stops, says why in the language you are reading and never repeats a login that was hidden inside a link. The over-limit tone is long enough to be heard as a warning, and can be tested through the head unit before you set off. All of it starts switched off or exactly as before, so updating keeps your current layout and preferences until you turn something on."
+  "versionCode": 44,
+  "versionName": "0.7.31",
+  "apk": "AZAuto-0.7.31.apk",
+  "sha256": "0f0951b494a7b2b00ab44ba49eb821d895411c1a462ab70e93c413b1b7a421ed",
+  "notes": "The side shelf got shorter and stopped repeating itself. Live television and films, series, favourites and downloads are one button now, and it opens on whichever you were last watching. The speed-limit button stands aside while the sign is on the screen, because tapping the sign opens that very panel; hide the sign and the button comes back, so the limit is never out of reach. Playback starts with the picture instead of ahead of it: the car screen and the surface it draws on are ready before a channel begins, sound the head unit has not handed over yet is asked for again instead of once, a handover that arrives late brings the volume and the playing back with it, and the picture catches up inside a second rather than staying out of step with the voice. Nothing was taken away and nothing is switched off for you — the same screens and the same limits, with fewer buttons doing the same job."
 }
